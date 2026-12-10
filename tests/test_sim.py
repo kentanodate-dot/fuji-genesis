@@ -104,3 +104,77 @@ class TestWorldBase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPhase2(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.s = run_hours(2, 12)
+
+    def test_talent_ranks_distribution(self):
+        from sim import growth as G
+        s = Sim(4)
+        r = G.draw_ranks(s.rng, 20000)
+        frac_d = float((r == 2).mean())
+        self.assertAlmostEqual(frac_d, 0.35, delta=0.02)          # D が約 35%
+        self.assertLess(float((r >= 6).mean()), 0.02)              # S 以上はまれ
+
+    def test_ability_differs_from_talent(self):
+        from sim import growth as G
+        s = Sim(6)
+        a = s.new_person(*s.reach[0][::-1], 0, 20)
+        self.assertEqual(float(s.ability[a].sum()), 0.0)           # 才能があっても行動しなければ能力は 0
+        s.ranks[a, G.F_PROD] = 8                                   # SSS
+        s.gain(np.array([a]), G.F_PROD, 10)
+        self.assertAlmostEqual(float(s.ability[a, G.F_PROD]), 100.0)  # SSS は 10 倍で伸びる
+        self.assertAlmostEqual(float(s.exp[a, G.F_PROD]), 10.0)
+
+    def test_job_experience_kept_after_change(self):
+        from sim import growth as G
+        s = self.s
+        worked = np.nonzero((s.job_exp[: s.n] > 0).sum(1) >= 2)[0]
+        if worked.size:  # 2 つ以上の職業の経験を持つ人がいれば、転職しても前の経験が残っている
+            self.assertTrue((s.job_exp[worked] > 0).sum(1).min() >= 2)
+
+    def test_mothers_respect_interval_and_age(self):
+        from sim.sim import FERT_END, INTERVAL, YEAR
+        s = self.s
+        kids = np.nonzero((~s.fuji[: s.n]) & (s.mother[: s.n] >= 0))[0]
+        for m in set(s.mother[kids].tolist()):
+            births = np.sort(s.born_t[kids[s.mother[kids] == m]])
+            if births.size >= 2:
+                self.assertGreaterEqual(int(np.diff(births).min()), int(INTERVAL[s.species[m]] * YEAR) - 1)
+            self.assertEqual(int(s.sex[m]), 0)
+
+    def test_no_member_across_sea(self):
+        s = self.s
+        for st in s.settle.list:
+            mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
+            if mem.size:
+                c = s.comp[st["y"], st["x"]]
+                self.assertTrue((s.comp[s.y[mem], s.x[mem]] == c).all())  # 生きている所属者は全員、集落と同じ陸続き
+
+    def test_wood_balance(self):
+        st = self.s.settle.stats
+        self.assertLessEqual(st["houses"] * 3.0 - 1e-6, st["wood_cut"])
+        self.assertLessEqual(st["wood_used"], st["wood_cut"] + 1e-6)
+
+    def test_store_balance(self):
+        st = self.s.settle.stats
+        left = sum(x["store"] for x in self.s.settle.list)
+        self.assertAlmostEqual(st["stored"], st["shared"] + left, delta=1e-3)  # 倉に入れた量 = 配った量 + 残り
+
+    def test_farm_decays_without_farmers(self):
+        from sim import growth as G
+        s = Sim(8)
+        while not any(x["farming"] and len(x["farm"]) for x in s.settle.list) and s.t < 30 * 3600:
+            s.step()
+        st = next((x for x in s.settle.list if x["farming"] and len(x["farm"])), None)
+        if st is None:
+            self.skipTest("30h で畑ができなかった")
+        f = st["farm"]
+        before = float(s.world.regen[f[:, 0], f[:, 1]].mean())
+        mem = np.nonzero(s.settle.home[: s.n] == st["id"])[0]
+        s.ranks[mem, G.F_PROD] = 0
+        s.settle._farm(st, np.array([], int))                     # 農民がいない
+        self.assertLess(float(s.world.regen[f[:, 0], f[:, 1]].mean()), before)

@@ -11,17 +11,26 @@ import time
 from .sim import Sim
 
 
-def run(seed: int, hours: float, every_h: float = 6) -> dict:
+def run(seed: int, hours: float, every_h: float = 2, live: str | None = None) -> dict:
+    """live を指定すると、途中経過を 1 行ずつ追記する（長い検証の途中でも確認できる）。"""
     import resource
     s = Sim(seed)
     t0 = time.time(); c0 = time.process_time()
     rows = []
     nxt = 0.0
+    out = open(live, "w") if live else None
     while s.t < hours * 3600:
         s.step()
         if s.t / 3600 >= nxt:
-            rows.append(s.snapshot()); nxt += every_h
+            row = s.snapshot()
+            row["wall_s"] = round(time.time() - t0, 1); row["cpu_s"] = round(time.process_time() - c0, 1)
+            row["rss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+            rows.append(row); nxt += every_h
+            if out:
+                out.write(json.dumps(row, ensure_ascii=False) + "\n"); out.flush()
     rows.append(s.snapshot())
+    if out:
+        out.close()
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
     return {"seed": seed, "wall_s": round(time.time() - t0, 1), "cpu_s": round(time.process_time() - c0, 1), "max_rss_mb": rss,
             "fuji": s.world.fuji, "timeline": rows, "events": s.events[:30]}
@@ -52,14 +61,21 @@ def main():
     a = ap.parse_args()
     if a.bench:
         print(json.dumps(bench(a.bench), ensure_ascii=False)); return
-    res = [run(sd, a.hours) for sd in a.seeds]
+    import os
+    os.makedirs("docs/runs", exist_ok=True)
+    res = []
+    for sd in a.seeds:  # シードごとに保存（途中経過は docs/runs/seed{N}_live.jsonl）
+        r = run(sd, a.hours, live=f"docs/runs/seed{sd}_live.jsonl")
+        json.dump(r, open(f"docs/runs/seed{sd}.json", "w"), ensure_ascii=False, indent=1)
+        res.append(r)
     for r in res:
         last = r["timeline"][-1]
         peak = max(x["pop"] for x in r["timeline"])
         print(f"seed {r['seed']}: {r['wall_s']}s（CPU {r['cpu_s']}s・最大メモリ {r['max_rss_mb']}MB）で {a.hours}h 分 / 最終人口 {last['pop']}（最大 {peak}） 富士誕生 {last['fuji_births']} "
               f"餓死 {last['deaths_starve']} 寿命 {last['deaths_age']} 採集 {last['gather']} 狩猟 {last['hunt']} 探索率 {last['explored']} "
               f"集落 {last['settlements']}（残 {last['living_settlements']}） 家 {last['houses']} 農業 {last['farms_discovered']} 畑 {last['farm_tiles']} 木材 {round(last['wood_cut'])} "
-              f"自然出生 {last['natural_births']} 子ども {last['children']} 種族 {last['species']} 同時採食で食べられず {last['eat_blocked']}")
+              f"自然出生 {last['natural_births']} 子ども {last['children']} 種族 {last['species']} 同時採食で食べられず {last['eat_blocked']} "
+              f"移住 {last['migrations']} 倉に入れた {round(last['stored'])} 配った {round(last['shared'])} 学習 {last['learning']}")
     if a.out:
         json.dump(res, open(a.out, "w"), ensure_ascii=False, indent=1)
 

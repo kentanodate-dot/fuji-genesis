@@ -6,13 +6,14 @@ PROVISIONAL_* は「テスト用の仮設定」。本番の確定値ではない
 from __future__ import annotations
 
 SPECIES = [
-    # name, 寿命(年), 成人年齢(年・暫定), 食料の必要量(人間=1・暫定)
-    {"name": "人間", "life": 80, "adult": 15, "food": 1.0},
-    {"name": "獣人", "life": 100, "adult": 15, "food": 1.2},
-    {"name": "ドワーフ", "life": 200, "adult": 30, "food": 1.1},
-    {"name": "魔族", "life": 400, "adult": 50, "food": 0.8},
-    {"name": "エルフ", "life": 600, "adult": 60, "food": 0.7},
-    {"name": "龍族", "life": 1500, "adult": 100, "food": 2.0},
+    # 寿命(年)・成人年齢(年・暫定)・食料の必要量(人間=1・暫定)
+    # fert: 自然繁殖能力（人間=1.0。GPT の暫定倍率）／fert_end: 繁殖できる年齢の終わり（暫定）／interval: 出産間隔（年・暫定）
+    {"name": "人間", "life": 80, "adult": 15, "food": 1.0, "fert": 1.0, "fert_end": 45, "interval": 2},
+    {"name": "獣人", "life": 100, "adult": 15, "food": 1.2, "fert": 1.2, "fert_end": 50, "interval": 1.5},
+    {"name": "ドワーフ", "life": 200, "adult": 30, "food": 1.1, "fert": 0.4, "fert_end": 120, "interval": 5},
+    {"name": "魔族", "life": 400, "adult": 50, "food": 0.8, "fert": 0.2, "fert_end": 250, "interval": 10},
+    {"name": "エルフ", "life": 600, "adult": 60, "food": 0.7, "fert": 0.12, "fert_end": 350, "interval": 20},
+    {"name": "龍族", "life": 1500, "adult": 100, "food": 2.0, "fert": 0.03, "fert_end": 800, "interval": 50},
 ]
 
 # 富士出生の種族抽選（暫定・テスト用。SPEC で「種族別抽選比率は未決定」）

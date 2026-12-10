@@ -1,16 +1,19 @@
-"""集落・農業・建築・繁殖（Issue #1・#7）。10 分ごと（60 ティック）にまとめて処理する。
+"""集落・農業・建築・繁殖・職業（Issue #1・#7・#8）。10 分ごと（60 ティック）にまとめて処理する。
 
-- 集落の誕生: 満腹の大人が近く（半径 3 マス）に 5 人以上いる場所（実際に集まった時だけ）
-- 所属: 1 人 1 つの集落だけ。近くの無所属の大人は、社交性に応じた確率で入る（無条件ではない）。子どもは母の集落に入る
-- 領域: 集落の周り半径 6 マスのうち、まだ持ち主がいないマスだけがその集落の土地（重なりなし）
-- 建築: 建築の才能がある大人が、自分たちの土地の森の木材を実際に切って家を建てる（家 1 軒 = 木材 3・4 人分）。最初の家も建てる
-- 農業: 農の才能がある大人がいる集落は時々「農業」を発見する。畑は大人の農民 1 人につき 4 マスまで（働き手がいる分だけ）
-- 繁殖: 大人の組と、食料・住宅・幸福度で出生。家に空きが無ければ生まれない。子は 0 歳・親 ID つき・種族は母と同じ（混血は後で）
+集落: 満腹の大人 5 人以上が集まった場所にできる。所属は 1 人 1 つ。同じ陸続き（海を挟まない）の人だけが入れる
+領域: 人口に応じて広がる（まだ持ち主のいないマスだけ。重ならない）
+職業: 大人を 集落の需要（畑・家・食料）と 本人の能力・才能 で振り分ける。乳児の母は育児で働かない。転職しても経験は残る
+建築: 大工が自分の土地の木を切って家を建てる。家は古くなり、木材で修繕する。直せないと壊れる
+農業: 農の才能がある者が発見。畑は農民の数だけ。農民がいなくなった畑は少しずつ元に戻る
+備蓄と分配: 農民が畑の収穫を集落の倉に入れ、空腹の者（子ども優先）に配る
+移住: 食料不足が続くと、一部の大人が集落を出て新しい土地へ（新しい集落ができ得る）
+繁殖: 繁殖年齢の女性（出産間隔あり）と男性。種族の繁殖能力・食料・住宅・幸福度で決まる。家の空きが無いと生まれない
 """
 from __future__ import annotations
 
 import numpy as np
 
+from . import growth as G
 from .config import PARAMS
 from .world import T
 
@@ -19,15 +22,20 @@ HOUSE_CAP = 4
 WOOD_PER_HOUSE = 3.0
 FARM_PER_FARMER = 4
 RADIUS = 6
+HOUSE_DECAY = 0.02       # 10 分ごとの家の傷み（約 80 年で壊れる）
+INFANT_YEARS = 3
 
 
 class Settlements:
     def __init__(self, sim):
         self.sim = sim
         self.list: list[dict] = []
-        self.home = np.full(sim.cap, -1, np.int32)   # 所属する集落（-1 = 無所属）。1 人 1 つ
-        self.stats = {"settlements": 0, "natural_births": 0, "houses": 0, "farms_discovered": 0, "wood_cut": 0.0,
-                      "farm_tiles": 0, "join_refused": 0}
+        self.home = np.full(sim.cap, -1, np.int32)
+        w = sim.world
+        self.base_cap, self.base_regen = w.food_cap.copy(), w.regen.copy()  # 畑にする前の土地の値（放置で戻る先）
+        self.stats = {"settlements": 0, "natural_births": 0, "houses": 0, "houses_lost": 0, "repairs": 0, "farms_discovered": 0,
+                      "wood_cut": 0.0, "wood_used": 0.0, "farm_tiles": 0, "farm_decayed": 0, "join_refused": 0,
+                      "stored": 0.0, "shared": 0.0, "migrations": 0, "expansions": 0, "job_changes": 0}
 
     def grow(self, new_cap: int):
         a = np.full(new_cap, -1, np.int32)
@@ -41,11 +49,18 @@ class Settlements:
         idx = np.nonzero(s.alive[: s.n])[0]
         if idx.size == 0:
             return
+        self._jobs_free(idx)
         self._found(idx)
         self._join(idx)
         for st in self.list:
             if st["alive"]:
                 self._live(st)
+
+    # ---- 無所属の大人の仕事（狩人か採集者） ----
+    def _jobs_free(self, idx):
+        s = self.sim
+        free = idx[(self.home[idx] < 0) & s.adults(idx)]
+        s.job[free] = np.where(s.bravery[free] > 0.5, G.J_HUNTER, G.J_GATHER)
 
     # ---- 集落ができる ----
     def _found(self, idx):
@@ -69,12 +84,14 @@ class Settlements:
             if near.size < 5:
                 dens[max(0, cy - 6):cy + 7, max(0, cx - 6):cx + 7] = 0
                 continue
-            founder = int(near[s.bravery[near].argmax()])
-            cx, cy = int(s.x[founder]), int(s.y[founder])  # 集落の中心は創設者がいる陸地
+            founder = int(near[s.ability[near, G.F_LEAD].argmax() if s.ability[near, G.F_LEAD].any() else s.bravery[near].argmax()])
+            cx, cy = int(s.x[founder]), int(s.y[founder])
+            near = near[s.comp[s.y[near], s.x[near]] == s.comp[cy, cx]]
             sid = len(self.list)
             name = f"集落{sid + 1}"
-            st = {"id": sid, "name": name, "x": int(cx), "y": int(cy), "wood": 0.0, "houses": 0, "farming": False,
-                  "founded_t": s.t, "alive": True, "happy": 0.6, "born": 0, "farm_tiles": 0}
+            st = {"id": sid, "name": name, "x": cx, "y": cy, "wood": 0.0, "houses": 0, "house_cond": 1.0, "farming": False,
+                  "founded_t": s.t, "alive": True, "happy": 0.6, "born": 0, "farm": np.zeros((0, 2), int), "store": 0.0,
+                  "hungry_checks": 0, "radius": RADIUS, "research": 0.0, "peak": int(near.size)}
             self.list.append(st)
             self._claim(st)
             self.stats["settlements"] += 1
@@ -83,11 +100,12 @@ class Settlements:
             dens[max(0, cy - 6):cy + 7, max(0, cx - 6):cx + 7] = 0
 
     def _claim(self, st: dict):
-        """まだ持ち主のいないマスだけを、その集落の土地にする（重ならない）。"""
-        w = self.sim.world
-        y0, y1, x0, x1 = max(0, st["y"] - RADIUS), st["y"] + RADIUS + 1, max(0, st["x"] - RADIUS), st["x"] + RADIUS + 1
+        """まだ持ち主のいない・同じ陸続きのマスだけを、その集落の土地にする（重ならない）。"""
+        w, s, r = self.sim.world, self.sim, st["radius"]
+        y0, y1, x0, x1 = max(0, st["y"] - r), st["y"] + r + 1, max(0, st["x"] - r), st["x"] + r + 1
         own = w.owner[y0:y1, x0:x1]
-        own[(own < 0) & w.walkable[y0:y1, x0:x1]] = st["id"]
+        same = s.comp[y0:y1, x0:x1] == s.comp[st["y"], st["x"]]
+        own[(own < 0) & same] = st["id"]
 
     def _join(self, idx):
         s = self.sim
@@ -103,9 +121,10 @@ class Settlements:
             if not st["alive"] or adults.size == 0:
                 continue
             near = adults[(np.abs(s.x[adults] - st["x"]) <= 8) & (np.abs(s.y[adults] - st["y"]) <= 8)]
+            near = near[s.comp[s.y[near], s.x[near]] == s.comp[st["y"], st["x"]]]  # 海を挟んだ人は入れない
             if near.size == 0:
                 continue
-            p = 0.15 + 0.6 * s.social[near] * st["happy"]  # 社交的で、幸せな集落ほど入りやすい
+            p = 0.15 + 0.6 * s.social[near] * st["happy"]
             join = s.rng.random(near.size) < p
             self.home[near[join]] = st["id"]
             self.stats["join_refused"] += int((~join).sum())
@@ -118,59 +137,234 @@ class Settlements:
         if mem.size == 0:
             st["alive"] = False
             w.owner[w.owner == st["id"]] = -1
+            self._release_farm(st)
             s.event(f"{st['name']}は誰もいなくなった", settlement=st["id"])
             return
+        st["peak"] = max(st["peak"], int(mem.size))
         adult = mem[s.adults(mem)]
-        calm = mem[s.hunger[mem] < 50]  # 空腹でない者は集落の近くで暮らす（空腹の者は食べ物を探しに行ける）
-        tx = np.clip(st["x"] + s.rng.integers(-RADIUS, RADIUS + 1, calm.size), 0, w.w - 1)
-        ty = np.clip(st["y"] + s.rng.integers(-RADIUS, RADIUS + 1, calm.size), 0, w.h - 1)
+        # 乳児の母は育児で働かない
+        infant = mem[~s.adults(mem) & (s.age[mem] < INFANT_YEARS * PARAMS["game_year_s"])]
+        caring = np.isin(adult, s.mother[infant])
+        workers = adult[~caring]
+        self._assign_jobs(st, workers, mem)
+        self._home_range(st, mem)
+        self._expand(st, mem)
+        self._build(st, workers, mem)
+        self._farm(st, workers)
+        self._store_and_share(st, workers, mem)
+        self._research_and_lead(st, workers)
+        fed = float((s.hunger[mem] < 50).mean())
+        room = min(1.0, st["houses"] * HOUSE_CAP / mem.size)
+        st["happy"] = 0.7 * st["happy"] + 0.3 * (0.6 * fed + 0.4 * room)
+        self._migrate(st, adult, fed)
+        self._breed(st, mem, adult, fed)
+
+    def _assign_jobs(self, st, workers, mem):
+        """集落の需要（畑・家・食料）と本人の能力・才能で職業を決める。転職しても職業ごとの経験は残る。"""
+        s = self.sim
+        if workers.size == 0:
+            return
+        old = s.job[workers].copy()
+        need_houses = max(0, (mem.size + HOUSE_CAP - 1) // HOUSE_CAP + 1 - st["houses"])
+        n_build = min(workers.size, max(1, need_houses // 2 + (1 if st["house_cond"] < 0.6 else 0)))
+        n_farm = min(workers.size - n_build, max(0, workers.size // 3)) if st["farming"] else 0
+        n_res = min(workers.size - n_build - n_farm, max(0, workers.size // 12))
+        # 適性 = 能力 + 才能（能力が同じなら才能の高い人）
+        prod = s.ability[workers, G.F_PROD] + s.ranks[workers, G.F_PROD] * 2
+        res = s.ability[workers, G.F_RESEARCH] + s.ranks[workers, G.F_RESEARCH] * 2
+        order = list(np.argsort(-prod))
+        jobs = np.where(s.bravery[workers] > 0.5, G.J_HUNTER, G.J_GATHER).astype(np.int8)
+        taken = np.zeros(workers.size, bool)
+        for want, j in ((n_build, G.J_BUILDER), (n_farm, G.J_FARMER)):
+            k = 0
+            for i in order:
+                if k >= want:
+                    break
+                if not taken[i]:
+                    jobs[i] = j; taken[i] = True; k += 1
+        k = 0
+        for i in np.argsort(-res):
+            if k >= n_res:
+                break
+            if not taken[i]:
+                jobs[i] = G.J_RESEARCH; taken[i] = True; k += 1
+        lead = s.ability[workers, G.F_LEAD] + s.ranks[workers, G.F_LEAD] * 2
+        li = int(np.argmax(np.where(taken, -1e9, lead))) if (~taken).any() else None
+        if li is not None:
+            jobs[li] = G.J_LEADER
+        s.job[workers] = jobs
+        self.stats["job_changes"] += int((old != jobs).sum() - (old == G.J_NONE).sum())
+        for j, f in G.JOB_FIELD.items():  # その職業で働いた経験（転職しても job_exp は残る）
+            ids = workers[jobs == j]
+            s.job_exp[ids, j] += 1
+
+    def _home_range(self, st, mem):
+        s, w, r = self.sim, self.sim.world, st["radius"]
+        calm = mem[s.hunger[mem] < 50]
+        tx = np.clip(st["x"] + s.rng.integers(-r, r + 1, calm.size), 0, w.w - 1)
+        ty = np.clip(st["y"] + s.rng.integers(-r, r + 1, calm.size), 0, w.h - 1)
         ok = s.comp[ty, tx] == s.comp[st["y"], st["x"]]
-        s.tx[calm[ok]], s.ty[calm[ok]] = tx[ok], ty[ok]
-        y0, y1, x0, x1 = max(0, st["y"] - RADIUS), st["y"] + RADIUS + 1, max(0, st["x"] - RADIUS), st["x"] + RADIUS + 1
+        kid = ~s.adults(calm)  # 子どもは母についていく（sim.py）
+        s.tx[calm[ok & ~kid]], s.ty[calm[ok & ~kid]] = tx[ok & ~kid], ty[ok & ~kid]
+
+    def _expand(self, st, mem):
+        r = min(14, RADIUS + mem.size // 25)  # 人口が増えたら土地を広げる
+        if r > st["radius"]:
+            st["radius"] = r
+            self._claim(st)
+            self.stats["expansions"] += 1
+
+    def _area(self, st):
+        r = st["radius"]
+        return max(0, st["y"] - r), st["y"] + r + 1, max(0, st["x"] - r), st["x"] + r + 1
+
+    def _build(self, st, workers, mem):
+        s, w = self.sim, self.sim.world
+        builders = workers[s.job[workers] == G.J_BUILDER]
+        y0, y1, x0, x1 = self._area(st)
         mine = w.owner[y0:y1, x0:x1] == st["id"]
-        # 建築: 建築の才能がある大人が、自分の土地の森の木を実際に切る
-        builders = int((s.talent[adult] == 3).sum())
-        if builders:
+        if builders.size:
+            power = float((1 + s.ability[builders, G.F_PROD] / 200).sum()) * 0.6  # 腕のいい大工ほど多く切れる
             wood = w.wood[y0:y1, x0:x1]
             forest = mine & (wood > 0.5)
             avail = float(wood[forest].sum())
-            cut = min(avail, builders * 0.6)
+            cut = min(avail, power)
             if cut > 0:
                 wood[forest] -= wood[forest] * (cut / avail)
                 st["wood"] += cut
                 self.stats["wood_cut"] += cut
+            s.gain(builders, G.F_PROD, 2.0)
+        # 家の傷みと修繕
+        if st["houses"]:
+            st["house_cond"] -= HOUSE_DECAY
+            if st["house_cond"] < 0.6 and builders.size:
+                cost = st["houses"] * 0.3
+                if st["wood"] >= cost:
+                    st["wood"] -= cost; self.stats["wood_used"] += cost
+                    st["house_cond"] = 1.0; self.stats["repairs"] += 1
+            if st["house_cond"] <= 0:
+                st["houses"] -= 1; st["house_cond"] = 0.5; self.stats["houses_lost"] += 1
         need = (mem.size + HOUSE_CAP - 1) // HOUSE_CAP
-        while st["wood"] >= WOOD_PER_HOUSE and st["houses"] < need + 2:
-            st["wood"] -= WOOD_PER_HOUSE; st["houses"] += 1; self.stats["houses"] += 1
-        # 農業の発見（農の才能がある大人がいる時だけ・確率）
-        farmers = int((s.talent[adult] == 2).sum())
-        if not st["farming"] and farmers and s.rng.random() < 0.01 * farmers:
-            st["farming"] = True
-            self.stats["farms_discovered"] += 1
-            s.event(f"{st['name']}で農業が始まった", settlement=st["id"], person=int(adult[s.talent[adult] == 2][0]))
-        if st["farming"]:
-            want = farmers * FARM_PER_FARMER  # 働き手がいる分だけ畑にできる
-            plains = np.argwhere(mine & (w.terrain[y0:y1, x0:x1] == T["平原"]))
-            if plains.size:
-                d = np.abs(plains[:, 0] + y0 - st["y"]) + np.abs(plains[:, 1] + x0 - st["x"])
-                sel = plains[np.argsort(d)[:want]] + [y0, x0]
-                w.food_cap[sel[:, 0], sel[:, 1]] = np.maximum(w.food_cap[sel[:, 0], sel[:, 1]], 10)
-                w.regen[sel[:, 0], sel[:, 1]] = np.maximum(w.regen[sel[:, 0], sel[:, 1]], 0.06)
-                self.stats["farm_tiles"] += max(0, len(sel) - st["farm_tiles"])
-                st["farm_tiles"] = max(st["farm_tiles"], len(sel))
-        # 幸福度: 満腹・家に余裕
-        fed = float((s.hunger[mem] < 50).mean())
-        room = min(1.0, st["houses"] * HOUSE_CAP / mem.size)
-        st["happy"] = 0.7 * st["happy"] + 0.3 * (0.6 * fed + 0.4 * room)
-        # 繁殖: 大人の組 × 出生率（食料・住宅・幸福度）。家に空きが無ければ生まれない
+        while builders.size and st["wood"] >= WOOD_PER_HOUSE and st["houses"] < need + 2:
+            st["wood"] -= WOOD_PER_HOUSE; st["houses"] += 1
+            self.stats["houses"] += 1; self.stats["wood_used"] += WOOD_PER_HOUSE
+
+    def _farm(self, st, workers):
+        s, w = self.sim, self.sim.world
+        farmers = workers[s.job[workers] == G.J_FARMER]
+        if not st["farming"]:
+            gifted = workers[s.ranks[workers, G.F_PROD] >= 3]  # 生産の才能（C 以上）がある大人が時々発見
+            if gifted.size and s.rng.random() < 0.004 * gifted.size:
+                st["farming"] = True
+                self.stats["farms_discovered"] += 1
+                s.event(f"{st['name']}で農業が始まった", settlement=st["id"], person=int(gifted[0]))
+            return
+        y0, y1, x0, x1 = self._area(st)
+        want = int(farmers.size * FARM_PER_FARMER)
+        if want <= 0:  # 農民がいない畑は少しずつ元の土地に戻る
+            if len(st["farm"]):
+                f = st["farm"]
+                w.regen[f[:, 0], f[:, 1]] = np.maximum(self.base_regen[f[:, 0], f[:, 1]], w.regen[f[:, 0], f[:, 1]] * 0.8)
+                self.stats["farm_decayed"] += 1
+            return
+        plains = np.argwhere((w.owner[y0:y1, x0:x1] == st["id"]) & (w.terrain[y0:y1, x0:x1] == T["平原"])) + [y0, x0]
+        if plains.size == 0:
+            return
+        d = np.abs(plains[:, 0] - st["y"]) + np.abs(plains[:, 1] - st["x"])
+        sel = plains[np.argsort(d)[:want]]
+        skill = float(1 + s.ability[farmers, G.F_PROD].mean() / 300)
+        w.food_cap[sel[:, 0], sel[:, 1]] = np.maximum(self.base_cap[sel[:, 0], sel[:, 1]], 10)
+        w.regen[sel[:, 0], sel[:, 1]] = np.maximum(self.base_regen[sel[:, 0], sel[:, 1]], 0.05 * skill)
+        if len(sel) > len(st["farm"]):
+            self.stats["farm_tiles"] += len(sel) - len(st["farm"])
+        if len(st["farm"]) > len(sel):  # 減った分の畑は放置
+            gone = st["farm"][len(sel):]
+            w.regen[gone[:, 0], gone[:, 1]] = np.maximum(self.base_regen[gone[:, 0], gone[:, 1]], w.regen[gone[:, 0], gone[:, 1]] * 0.8)
+        st["farm"] = sel
+        s.gain(farmers, G.F_PROD, 2.0)
+
+    def _release_farm(self, st):
+        w = self.sim.world
+        if len(st["farm"]):
+            f = st["farm"]
+            w.regen[f[:, 0], f[:, 1]] = self.base_regen[f[:, 0], f[:, 1]]
+            w.food_cap[f[:, 0], f[:, 1]] = self.base_cap[f[:, 0], f[:, 1]]
+
+    def _store_and_share(self, st, workers, mem):
+        """農民と採集者が畑・土地の余った食べ物を倉に入れ、空腹の者（子ども優先）に配る。"""
+        s, w = self.sim, self.sim.world
+        from .sim import NEED
+        gatherers = workers[np.isin(s.job[workers], (G.J_FARMER, G.J_GATHER))]
+        if gatherers.size and len(st["farm"]):
+            f = st["farm"]
+            take = np.maximum(0, w.food[f[:, 0], f[:, 1]] - 3) * 0.5   # 在庫の半分を超えた分の半分を収穫
+            w.food[f[:, 0], f[:, 1]] -= take
+            st["store"] += float(take.sum())
+            self.stats["stored"] += float(take.sum())
+        hungry = mem[s.hunger[mem] > 55]
+        if hungry.size and st["store"] > 0:
+            order = hungry[np.lexsort((-s.hunger[hungry], s.adults(hungry)))]  # 子ども→空腹の強い順
+            for i in order:
+                need = float(NEED[s.species[i]])
+                if st["store"] < need:
+                    break
+                st["store"] -= need
+                s.hunger[i] = max(0.0, s.hunger[i] - PARAMS["eat_amount"])
+                self.stats["shared"] += need
+
+    def _research_and_lead(self, st, workers):
+        s = self.sim
+        res = workers[s.job[workers] == G.J_RESEARCH]
+        st["research"] += float((1 + s.ability[res, G.F_RESEARCH] / 100).sum())
+        s.gain(res, G.F_RESEARCH, 2.0)
+        lead = workers[s.job[workers] == G.J_LEADER]
+        s.gain(lead, G.F_LEAD, 2.0)
+        s.gain(workers[np.isin(s.job[workers], (G.J_HUNTER,))], G.F_COMBAT, 0.5)
+
+    def _migrate(self, st, adult, fed):
+        """食料不足が 3 回続いたら、大人の一部が集落を出て遠くの土地へ（新しい集落を作ることがある）。"""
+        s = self.sim
+        st["hungry_checks"] = st["hungry_checks"] + 1 if fed < 0.35 else 0
+        if st["hungry_checks"] < 3 or adult.size < 4:
+            return
+        go = adult[s.rng.random(adult.size) < 0.25 * (1.2 - s.social[adult])]  # 社交性の低い人ほど出ていく
+        if go.size == 0:
+            return
+        self.home[go] = -1
+        cand = s.reach if len(s.reach) else np.argwhere(s.world.walkable)
+        pick = cand[s.rng.integers(0, len(cand), go.size)]
+        same = s.comp[pick[:, 0], pick[:, 1]] == s.comp[s.y[go], s.x[go]]
+        s.ty[go[same]], s.tx[go[same]] = pick[same, 0], pick[same, 1]
+        st["hungry_checks"] = 0
+        self.stats["migrations"] += int(go.size)
+        s.event(f"{st['name']}から{go.size}人が食料を求めて移住した", settlement=st["id"])
+
+    def _breed(self, st, mem, adult, fed):
+        """繁殖年齢の女性が、出産間隔を空けて子を産む（種族の繁殖能力・食料・住宅・幸福度）。"""
+        s = self.sim
+        from .sim import FERT, FERT_END, INTERVAL, YEAR
         space = st["houses"] * HOUSE_CAP - mem.size
         if space <= 0 or adult.size < 2:
             return
-        rate = PARAMS["birth_rate"] * fed * st["happy"]
-        births = min(space, int(s.rng.binomial(adult.size // 2, min(1.0, rate))))
-        for _ in range(births):
-            mother, father = s.rng.choice(adult, 2, replace=False)
-            i = s.new_person(int(s.x[mother]), int(s.y[mother]), int(s.species[mother]), 0.0, int(mother), int(father))  # 母のいる場所に 0 歳で
+        sp = s.species[adult]
+        age_y = s.age[adult] / YEAR
+        mothers = adult[(s.sex[adult] == 0) & (age_y <= FERT_END[sp]) & (s.t - s.last_birth[adult] >= INTERVAL[sp] * YEAR)]
+        fathers = adult[(s.sex[adult] == 1) & (age_y <= FERT_END[sp] * 1.2)]
+        if mothers.size == 0 or fathers.size == 0:
+            return
+        p = PARAMS["birth_rate"] * FERT[s.species[mothers]] * fed * st["happy"]
+        p *= 1 + s.ability[mothers, G.F_FERT] / 500
+        give = mothers[s.rng.random(mothers.size) < np.minimum(1.0, p)][:space]
+        for mother in give:
+            same_sp = fathers[s.species[fathers] == s.species[mother]]
+            pool = same_sp if same_sp.size else fathers
+            father = int(pool[s.rng.integers(0, pool.size)])
+            gm = int(s.mother[mother])
+            grand = s.ranks[gm] if gm >= 0 else None
+            ranks = G.inherit_ranks(s.rng, s.ranks[mother], s.ranks[father], grand)
+            i = s.new_person(int(s.x[mother]), int(s.y[mother]), int(s.species[mother]), 0.0, int(mother), father, ranks=ranks)
+            s.last_birth[mother] = s.t
+            s.gain(np.array([mother]), G.F_FERT, 1.0)
             self.home[i] = st["id"]
             st["born"] += 1
             self.stats["natural_births"] += 1
