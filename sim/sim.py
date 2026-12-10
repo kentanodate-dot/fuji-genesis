@@ -1,21 +1,35 @@
-"""原始人生活の最小シミュレーション（描画・音声・LLM なし。高速に回せる）。
+"""世界基盤と生活のシミュレーション（描画・音声・LLM なし。高速に回せる）。
 
-人間は配列（numpy）でまとめて処理する（1 人ずつ LLM を使わない。7,200 人でも軽い）。
-1 ティック = 現実時間 PARAMS["tick_s"] 秒。富士山から現実時間 1 分に 1 人生まれ、最初の行き先はランダム。
-行動（効用で選ぶ）: 空腹なら食べ物の多い方へ移動して採集・狩猟、満腹なら探索（最初はランダムな行き先へ）。
+- 個体は配列（numpy）でまとめて処理する（個体ごとに LLM を使わない）
+- 個体 ID は配列の番号で、一度使った番号は再利用しない（永続 ID）。配列は足りなくなったら倍に広げる（累計出生数に上限なし）
+- 富士出生: 現実 1 分に 1 個体（全種族合計）。種族と最初の行き先はランダム（行き先は富士山から歩いて行ける陸地）
+  富士出生は種族の成人年齢で生まれる。自然出生は 0 歳。寿命は総年齢
+- 子ども（成人前）は働かず・子を作らない。親 ID（母・父）を保存する
+- 同じマスで同時に食べる時は、そのマスの在庫の数だけが食べられる（食べられた者だけ空腹が減る）
 """
 from __future__ import annotations
+
+from collections import deque
 
 import numpy as np
 
 from .config import FIXED, PARAMS
-from .world import T, World
+from . import growth as G
+from .species import PROVISIONAL_FUJI_WEIGHTS, SPECIES
+from .world import T
 
 NB = np.array([(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)])
+YEAR = PARAMS["game_year_s"]
+LIFE = np.array([s["life"] for s in SPECIES], np.float32)
+ADULT = np.array([s["adult"] for s in SPECIES], np.float32)
+NEED = np.array([s["food"] for s in SPECIES], np.float32)
+FERT = np.array([s["fert"] for s in SPECIES], np.float32)
+FERT_END = np.array([s["fert_end"] for s in SPECIES], np.float32)
+INTERVAL = np.array([s["interval"] for s in SPECIES], np.float32)
 
 
 def box_blur(a: np.ndarray, r: int) -> np.ndarray:
-    """半径 r の平均（食べ物の「気配」: 遠くの食べ物の方へ向かうため）。"""
+    """半径 r の平均（食べ物の「気配」）。"""
     p = np.pad(a, r, mode="constant")
     c = p.cumsum(0).cumsum(1)
     c = np.pad(c, ((1, 0), (1, 0)))
@@ -23,65 +37,128 @@ def box_blur(a: np.ndarray, r: int) -> np.ndarray:
     return (c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]) / (k * k)
 
 
-class Sim:
-    CAP = FIXED["fuji_births_per_season"] + 50000  # 配列の大きさ（自然出生の分も余裕を持つ）
+def land_components(walkable: np.ndarray) -> np.ndarray:
+    """歩いてつながっている陸地ごとの番号（海で分断された陸には行けない）。"""
+    h, w = walkable.shape
+    lab = np.full((h, w), -1, np.int32)
+    n = 0
+    for sy, sx in zip(*np.nonzero(walkable)):
+        if lab[sy, sx] >= 0:
+            continue
+        q = deque([(sy, sx)]); lab[sy, sx] = n
+        while q:
+            y, x = q.popleft()
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):  # 斜めにも歩けるので 8 方向
+                yy, xx = y + dy, x + dx
+                if 0 <= yy < h and 0 <= xx < w and walkable[yy, xx] and lab[yy, xx] < 0:
+                    lab[yy, xx] = n; q.append((yy, xx))
+        n += 1
+    return lab
 
-    def __init__(self, seed: int):
+
+class Sim:
+    FIELDS = {"alive": bool, "x": np.int16, "y": np.int16, "tx": np.int16, "ty": np.int16, "hunger": np.float32,
+              "starve": np.int16, "age": np.float32, "life": np.float32, "wait": np.int8, "curiosity": np.float32,
+              "bravery": np.float32, "social": np.float32, "talent": np.int8, "species": np.int8,
+              "mother": np.int64, "father": np.int64, "born_t": np.int64, "gathered": np.int32, "hunted": np.int32, "fuji": bool,
+              "sex": np.int8, "last_birth": np.int64, "fail_x": np.int16, "fail_y": np.int16, "pref": np.float32, "job": np.int8}
+    MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
+              "job_exp": (len(G.JOBS), np.float32)}
+
+    def __init__(self, seed: int, cap: int = 20000):
+        from .world import World
         self.seed = seed
         self.rng = np.random.default_rng(seed + 1)
         self.world = World(seed)
-        n = self.CAP
-        self.n = 0                                   # これまでに生まれた人数
-        self.alive = np.zeros(n, bool)
-        self.x = np.zeros(n, np.int16); self.y = np.zeros(n, np.int16)
-        self.tx = np.zeros(n, np.int16); self.ty = np.zeros(n, np.int16)   # 探索の行き先
-        self.hunger = np.zeros(n, np.float32)
-        self.starve = np.zeros(n, np.int16)
-        self.age = np.zeros(n, np.float32)           # 秒
-        self.life = np.zeros(n, np.float32)          # 寿命（秒）
-        self.wait = np.zeros(n, np.int8)             # 移動の待ち（地形コスト）
-        self.curiosity = np.zeros(n, np.float32); self.bravery = np.zeros(n, np.float32); self.talent = np.zeros(n, np.int8)
-        self.gathered = np.zeros(n, np.int32); self.hunted = np.zeros(n, np.int32)
-        self.t = 0                                   # 経過秒
+        self.cap = 0
+        self.n = 0
+        for f, dt in self.FIELDS.items():
+            setattr(self, f, np.zeros(0, dt))
+        for f, (k, dt) in self.MATRIX.items():
+            setattr(self, f, np.zeros((0, k), dt))
+        self._grow(cap)
+        self.t = 0
+        self.ticks = 0
         self.next_birth = 0
-        self.stats = {"fuji_births": 0, "deaths_starve": 0, "deaths_age": 0, "gather": 0, "hunt": 0}
-        self.events: list[dict] = []                 # 歴史（実際に起きた事だけ）
+        self.stats = {"fuji_births": 0, "deaths_starve": 0, "deaths_age": 0, "gather": 0, "hunt": 0, "eat_blocked": 0,
+                      "food_eaten": 0.0, "grows": 0, "fail_memories": 0, "avoided_by_memory": 0, "crowd_avoid": 0}
+        self.events: list[dict] = []
         self.explored = np.zeros_like(self.world.walkable)
         self._scent = None
+        self.comp = land_components(self.world.walkable)
+        fx, fy = self.world.fuji
+        self.fuji_comp = self.comp[fy, fx]
+        self.reach = np.argwhere(self.comp == self.fuji_comp)  # 富士山から歩いて行ける陸地（y, x）
         from .settle import Settlements
         self.settle = Settlements(self)
-        self.ticks = 0
 
-    # ---- 誕生 ----
-    def new_person(self, x: int, y: int, parents: bool = False) -> int:
-        """新しい人（富士山からの誕生・自然出生の共通部分）。"""
+    # ---- 配列 ----
+    def _grow(self, new_cap: int):
+        """配列を広げる（ID は配列の番号のまま。中身はそのまま移す）。"""
+        for f, dt in self.FIELDS.items():
+            old = getattr(self, f)
+            fill = -1 if f in ("mother", "father", "fail_x", "fail_y") else 0
+            a = np.full(new_cap, fill, dt)
+            a[: old.size] = old
+            setattr(self, f, a)
+        for f, (k, dt) in self.MATRIX.items():
+            old = getattr(self, f)
+            a = np.zeros((new_cap, k), dt)
+            a[: old.shape[0]] = old
+            setattr(self, f, a)
+        self.cap = new_cap
+        if hasattr(self, "settle"):
+            self.settle.grow(new_cap)
+            self.stats["grows"] += 1
+
+    def new_person(self, x: int, y: int, species: int, age_years: float, mother: int = -1, father: int = -1, ranks=None) -> int:
+        if self.n >= self.cap:
+            self._grow(self.cap * 2)
         i = self.n
         self.n += 1
         self.alive[i] = True
         self.x[i], self.y[i] = x, y
         self.tx[i], self.ty[i] = x, y
         self.hunger[i] = 20
-        self.age[i] = 0
-        self.life[i] = max(20.0, self.rng.normal(PARAMS["lifespan_years_mean"], PARAMS["lifespan_years_sd"])) * PARAMS["game_year_s"]
-        self.curiosity[i], self.bravery[i] = self.rng.random(), self.rng.random()
-        self.talent[i] = self.rng.integers(0, 6)
+        self.species[i] = species
+        self.age[i] = age_years * YEAR
+        self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
+        self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
+        self.talent[i] = self.rng.integers(0, 6)  # （旧）0 狩り 1 採集 2 農 3 建築 4 研究 5 統率
+        self.mother[i], self.father[i] = mother, father
+        self.born_t[i] = self.t
+        self.sex[i] = self.rng.integers(0, 2)        # 0 女 1 男
+        self.last_birth[i] = -10 ** 9
+        self.fail_x[i] = self.fail_y[i] = -1
+        self.pref[i] = 0.0
+        self.job[i] = G.J_NONE
+        self.ranks[i] = ranks if ranks is not None else G.draw_ranks(self.rng, 1)[0]
+        self.exp[i] = 0; self.ability[i] = 0; self.job_exp[i] = 0
         return i
+
+    def gain(self, ids: np.ndarray, field: int, amount: float):
+        """経験値と能力を伸ばす（能力の伸びは才能の倍率で変わる。才能と能力は別）。"""
+        if ids.size == 0:
+            return
+        self.exp[ids, field] += amount
+        self.ability[ids, field] += amount * G.RANK_MULT[self.ranks[ids, field]]
 
     def spawn_fuji(self):
         fx, fy = self.world.fuji
-        i = self.new_person(fx, fy)
-        w = self.world
-        while True:  # 最初の行き先は毎回ランダム（歩ける場所）
-            tx, ty = int(self.rng.integers(0, w.w)), int(self.rng.integers(0, w.h))
-            if w.walkable[ty, tx]:
-                break
+        sp = int(self.rng.choice(len(SPECIES), p=PROVISIONAL_FUJI_WEIGHTS))
+        i = self.new_person(fx, fy, sp, float(ADULT[sp]))  # 富士出生は成人年齢で生まれる
+        self.fuji[i] = True
+        ty, tx = self.reach[self.rng.integers(0, len(self.reach))]  # 最初の行き先は毎回ランダム（歩いて行ける陸地）
         self.tx[i], self.ty[i] = tx, ty
         self.stats["fuji_births"] += 1
         if self.stats["fuji_births"] == 1:
-            self.event("最初の人間が富士山から生まれた", person=i)
+            self.event(f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
 
     def event(self, text: str, **kw):
         self.events.append({"t": self.t, "text": text, **kw})
+
+    def adults(self, idx: np.ndarray) -> np.ndarray:
+        return self.age[idx] >= ADULT[self.species[idx]] * YEAR
 
     # ---- 1 ティック ----
     def step(self):
@@ -92,7 +169,7 @@ class Sim:
             self.next_birth += FIXED["fuji_birth_interval_s"]
         w = self.world
         w.tick()
-        if self._scent is None or self.t % 300 == 0:
+        if self._scent is None or self.ticks % 30 == 0:
             self._scent = box_blur(w.food, PARAMS["sight"])
         idx = np.nonzero(self.alive[: self.n])[0]
         if idx.size:
@@ -101,6 +178,43 @@ class Sim:
         self.ticks += 1
         self.t += dt
 
+    def _eat(self, idx: np.ndarray, x: np.ndarray, y: np.ndarray):
+        """同じマスの在庫の数だけ食べられる（順番はランダム）。食べた者だけ空腹が減る。"""
+        w = self.world
+        want = self.hunger[idx] > 30
+        if not want.any():
+            return
+        e, ex, ey = idx[want], x[want], y[want]
+        cell = ey.astype(np.int64) * w.w + ex
+        order = np.lexsort((self.rng.random(e.size), cell))
+        e, ex, ey, cell = e[order], ex[order], ey[order], cell[order]
+        first = np.r_[True, cell[1:] != cell[:-1]]
+        start = np.maximum.accumulate(np.where(first, np.arange(cell.size), 0))
+        rank = np.arange(cell.size) - start                        # そのマスで何番目か
+        need = NEED[self.species[e]]
+        # 同じマスでは在庫を順番に分ける（必要量が違う種族が混ざっても、累計が在庫を超えない人までが食べられる）
+        cum = np.cumsum(need)
+        base = np.where(first, cum - need, 0.0)
+        base = np.maximum.accumulate(base)
+        ok = (cum - base) <= w.food[ey, ex] + 1e-6
+        self.stats["eat_blocked"] += int((~ok).sum())
+        if not ok.any():
+            return
+        e2, x2, y2, n2 = e[ok], ex[ok], ey[ok], need[ok]
+        np.subtract.at(w.food, (y2, x2), n2)
+        w.food = np.maximum(w.food, 0)
+        self.stats["food_eaten"] += float(n2.sum())
+        self.hunger[e2] = np.maximum(0, self.hunger[e2] - PARAMS["eat_amount"])
+        terr = w.terrain[y2, x2]
+        hunt = ((terr == T["森林"]) | (terr == T["山岳"])) & (self.bravery[e2] > 0.5)
+        self.hunted[e2[hunt]] += 1; self.gathered[e2[~hunt]] += 1
+        ad = self.adults(e2)  # 子どもは経験を積まない（働かない）
+        self.gain(e2[hunt & ad], G.F_COMBAT, 1.0); self.gain(e2[~hunt & ad], G.F_PROD, 1.0)
+        wild = (terr == T["森林"]) | (terr == T["山岳"]) | (terr == T["河川"])
+        self.pref[e2] = np.clip(self.pref[e2] + np.where(wild, 0.05, -0.05), -1, 1)  # うまくいった場所の種類を覚える
+        self.stats["hunt"] += int(hunt.sum()); self.stats["gather"] += int((~hunt).sum())
+        del rank
+
     def _act(self, idx: np.ndarray, dt: int):
         w = self.world
         self.hunger[idx] += PARAMS["hunger_per_tick"]
@@ -108,17 +222,9 @@ class Sim:
         x, y = self.x[idx].astype(np.int32), self.y[idx].astype(np.int32)
         self.explored[y, x] = True
         hungry = self.hunger[idx] > 40
-        # 食べる（今いるマスに食べ物があれば）
-        can_eat = (self.hunger[idx] > 30) & (w.food[y, x] >= 1)
-        if can_eat.any():
-            e = idx[can_eat]
-            np.subtract.at(w.food, (y[can_eat], x[can_eat]), 1)
-            w.food = np.maximum(w.food, 0)
-            self.hunger[e] = np.maximum(0, self.hunger[e] - PARAMS["eat_amount"])
-            terr = w.terrain[y[can_eat], x[can_eat]]
-            hunt = ((terr == T["森林"]) | (terr == T["山岳"])) & (self.bravery[e] > 0.5)  # 勇敢な者は森・山で狩り、それ以外は採集
-            self.hunted[e[hunt]] += 1; self.gathered[e[~hunt]] += 1
-            self.stats["hunt"] += int(hunt.sum()); self.stats["gather"] += int((~hunt).sum())
+        self._occ = np.zeros((w.h, w.w), np.float32)
+        np.add.at(self._occ, (y, x), 1)
+        self._eat(idx, x, y)
         # 移動（地形コストのぶん待つ）
         self.wait[idx] = np.maximum(0, self.wait[idx] - 1)
         mv = self.wait[idx] == 0
@@ -128,22 +234,33 @@ class Sim:
             cand_x = np.clip(mx[:, None] + NB[:, 0][None, :], 0, w.w - 1)
             cand_y = np.clip(my[:, None] + NB[:, 1][None, :], 0, w.h - 1)
             ok = w.walkable[cand_y, cand_x]
-            # 空腹: 食べ物の気配が強い方へ / 満腹: 行き先へ（好奇心が強いほど寄り道が少ない）
             scent = self._scent[cand_y, cand_x]
+            crowd = self._occ[cand_y, cand_x]  # 人が多いマスは避ける
             dist = np.hypot(cand_x - self.tx[m][:, None], cand_y - self.ty[m][:, None])
             noise = self.rng.random(cand_x.shape) * 0.8
-            score = np.where(hungry[mv][:, None], scent * 3 - dist * 0.01, -dist * (0.5 + self.curiosity[m][:, None]) ) + noise
-            score[~ok] = -1e9
+            base = np.where(hungry[mv][:, None], scent * 3 - dist * 0.01, -dist * (0.5 + self.curiosity[m][:, None])) + noise
+            base[~ok] = -1e9
+            score = base - crowd * 0.4
             best = score.argmax(1)
+            # 混雑回避の回数: 混雑を考えなければ別のマスへ行っていた人数
+            self.stats["crowd_avoid"] += int((base.argmax(1) != best).sum())
             nx, ny = cand_x[np.arange(m.size), best], cand_y[np.arange(m.size), best]
             self.x[m], self.y[m] = nx, ny
             self.wait[m] = w.cost[ny, nx].astype(np.int8) - 1
-            # 行き先に着いたら、新しい行き先（近くの未探索の方）
             arrived = np.hypot(nx - self.tx[m], ny - self.ty[m]) < 2
             if arrived.any():
-                a = m[arrived]
-                self.tx[a] = np.clip(self.x[a] + self.rng.integers(-20, 21, a.size), 0, w.w - 1)
-                self.ty[a] = np.clip(self.y[a] + self.rng.integers(-15, 16, a.size), 0, w.h - 1)
+                self._new_targets(m[arrived])
+        # 子どもは母のそばにいる（親による保護）
+        kid = idx[~self.adults(idx)]
+        mom = self.mother[kid]
+        ok = (mom >= 0)
+        ok[ok] &= self.alive[mom[ok]]
+        self.tx[kid[ok]], self.ty[kid[ok]] = self.x[mom[ok]], self.y[mom[ok]]
+        # 失敗の記憶: ひどく飢えた場所を覚える（次から行き先に選ばない）
+        bad = idx[(self.hunger[idx] >= 95) & (self.starve[idx] == 0)]
+        if bad.size:
+            self.fail_x[bad], self.fail_y[bad] = self.x[bad], self.y[bad]
+            self.stats["fail_memories"] += int(bad.size)
         # 死亡（飢え・寿命）
         full = self.hunger[idx] >= 100
         self.hunger[idx] = np.minimum(self.hunger[idx], 100)
@@ -153,14 +270,54 @@ class Sim:
         dead = idx[starve | old]
         if dead.size:
             self.alive[dead] = False
+            first_starve = self.stats["deaths_starve"] == 0 and starve.any()
             self.stats["deaths_starve"] += int(starve.sum()); self.stats["deaths_age"] += int((old & ~starve).sum())
-            if self.stats["deaths_starve"] and self.stats["deaths_starve"] == int(starve.sum()) and starve.any():
+            if first_starve:
                 self.event("初めて餓死者が出た", person=int(idx[starve][0]))
+
+    def _new_targets(self, a: np.ndarray):
+        """行き先の選び直し: 候補 3 つから、失敗した場所の近くを避け、うまくいった地形を選ぶ（学習の反映）。"""
+        w = self.world
+        k = 3
+        tx = np.clip(self.x[a][:, None] + self.rng.integers(-20, 21, (a.size, k)), 0, w.w - 1)
+        ty = np.clip(self.y[a][:, None] + self.rng.integers(-15, 16, (a.size, k)), 0, w.h - 1)
+        same = self.comp[ty, tx] == self.comp[self.y[a], self.x[a]][:, None]  # 海の向こうは行き先にしない
+        terr = w.terrain[ty, tx]
+        wild = ((terr == T["森林"]) | (terr == T["山岳"]) | (terr == T["河川"])).astype(np.float32)
+        near_fail = (self.fail_x[a][:, None] >= 0) & (np.abs(tx - self.fail_x[a][:, None]) + np.abs(ty - self.fail_y[a][:, None]) < 12)
+        score = self.pref[a][:, None] * (wild * 2 - 1) + self.rng.random((a.size, k)) * 0.5 - near_fail * 5 - (~same) * 100
+        self.stats["avoided_by_memory"] += int((near_fail & same).sum())
+        b = score.argmax(1)
+        r = np.arange(a.size)
+        good = same[r, b]
+        self.tx[a[good]], self.ty[a[good]] = tx[r, b][good], ty[r, b][good]
 
     # ---- 集計 ----
     def snapshot(self) -> dict:
         a = self.alive[: self.n]
-        return {"t_h": round(self.t / 3600, 2), "pop": int(a.sum()), **self.stats, **self.settle.stats,
-                "living_settlements": sum(1 for x in self.settle.list if x["alive"]),
+        ids = np.nonzero(a)[0]
+        sp = np.bincount(self.species[ids], minlength=len(SPECIES)) if ids.size else np.zeros(len(SPECIES), int)
+        child = int((~self.adults(ids)).sum()) if ids.size else 0
+        ages = (self.age[ids] / (LIFE[self.species[ids]] * YEAR)) if ids.size else np.zeros(0)
+        age_dist = {"子ども": child, "若年(寿命の0〜40%)": int(((ages < 0.4)).sum() - child), "中年(40〜70%)": int(((ages >= 0.4) & (ages < 0.7)).sum()),
+                    "高齢(70%〜)": int((ages >= 0.7).sum())}
+        st = self.settle.list
+        alive_st = [x for x in st if x["alive"]]
+        lv = G.level_of(self.exp[ids]) if ids.size else np.zeros((0, len(G.FIELDS)))
+        learn = {"失敗の記憶": self.stats["fail_memories"], "記憶で避けた行き先": self.stats["avoided_by_memory"],
+                 "場所の好みの平均": round(float(self.pref[ids].mean()), 3) if ids.size else None,
+                 "平均レベル(戦闘・生産・研究・統率)": [round(float(lv[:, f].mean()), 2) if ids.size else None for f in (G.F_COMBAT, G.F_PROD, G.F_RESEARCH, G.F_LEAD)],
+                 "最高レベル": int(lv.max()) if lv.size else 0,
+                 "職業": {G.JOBS[j]: int((self.job[ids] == j).sum()) for j in range(len(G.JOBS))}}
+        sett = {"生存": len(alive_st), "消滅": sum(1 for x in st if not x["alive"]),
+                "最大人口": max((x["peak"] for x in st), default=0),
+                "衰退中(最大の半分未満)": sum(1 for x in alive_st if np.count_nonzero((self.settle.home[: self.n] == x["id"]) & a) < x["peak"] / 2),
+                "倉の合計": round(sum(x["store"] for x in alive_st))}
+        return {"t_h": round(self.t / 3600, 2), "year": int(self.t / YEAR), "pop": int(a.sum()), "children": child,
+                "age_dist": age_dist, "learning": learn, "settlement_detail": sett,
+                "wood_stock": round(float(self.world.wood.sum())),
+                "species": {SPECIES[i]["name"]: int(c) for i, c in enumerate(sp)}, **self.stats, **self.settle.stats,
+                "food_eaten": round(self.stats["food_eaten"]),
+                "living_settlements": sum(1 for s in self.settle.list if s["alive"]),
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

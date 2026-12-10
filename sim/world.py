@@ -65,6 +65,11 @@ class World:
         self.regen = np.array([PARAMS["food_regen"][n] for n in TERRAINS], np.float32)[t]
         self.cost = np.array([PARAMS["move_cost"][n] for n in TERRAINS], np.float32)[t]
         self.walkable = t != T["海洋"]
+        # 木材（森の木。切ると減り、ゆっくり育つ）と、マスの持ち主（どの集落の畑・領域か。-1 = なし）
+        self.wood = np.where(t == T["森林"], 20.0, 0.0).astype(np.float32)
+        self.wood_cap = self.wood.copy()
+        self.owner = np.full((h, w), -1, np.int32)
 
     def tick(self):
         self.food = np.minimum(self.food_cap, self.food + self.regen)
+        self.wood = np.minimum(self.wood_cap, self.wood + self.wood_cap * 0.0002)
