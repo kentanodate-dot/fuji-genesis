@@ -178,3 +178,14 @@ class TestPhase2(unittest.TestCase):
         s.ranks[mem, G.F_PROD] = 0
         s.settle._farm(st, np.array([], int))                     # 農民がいない
         self.assertLess(float(s.world.regen[f[:, 0], f[:, 1]].mean()), before)
+
+
+class TestCrowd(unittest.TestCase):
+    def test_crowd_avoid_counted(self):
+        s = Sim(9)
+        y, x = s.reach[len(s.reach) // 2]
+        for _ in range(40):
+            s.new_person(x, y, 0, 20)                              # 同じマスに 40 人
+        for _ in range(30):
+            s.step()
+        self.assertGreater(s.stats["crowd_avoid"], 0)              # 混雑を避けた回数が数えられている

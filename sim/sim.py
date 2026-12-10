@@ -238,9 +238,12 @@ class Sim:
             crowd = self._occ[cand_y, cand_x]  # 人が多いマスは避ける
             dist = np.hypot(cand_x - self.tx[m][:, None], cand_y - self.ty[m][:, None])
             noise = self.rng.random(cand_x.shape) * 0.8
-            score = np.where(hungry[mv][:, None], scent * 3 - dist * 0.01, -dist * (0.5 + self.curiosity[m][:, None])) + noise - crowd * 0.4
-            score[~ok] = -1e9
+            base = np.where(hungry[mv][:, None], scent * 3 - dist * 0.01, -dist * (0.5 + self.curiosity[m][:, None])) + noise
+            base[~ok] = -1e9
+            score = base - crowd * 0.4
             best = score.argmax(1)
+            # 混雑回避の回数: 混雑を考えなければ別のマスへ行っていた人数
+            self.stats["crowd_avoid"] += int((base.argmax(1) != best).sum())
             nx, ny = cand_x[np.arange(m.size), best], cand_y[np.arange(m.size), best]
             self.x[m], self.y[m] = nx, ny
             self.wait[m] = w.cost[ny, nx].astype(np.int8) - 1
