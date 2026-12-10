@@ -165,7 +165,7 @@ class Settlements:
         if workers.size == 0:
             return
         old = s.job[workers].copy()
-        need_houses = max(0, (mem.size + HOUSE_CAP - 1) // HOUSE_CAP + 1 - st["houses"])
+        need_houses = max(0, (int(mem.size * 1.2) + HOUSE_CAP - 1) // HOUSE_CAP + 1 - st["houses"])
         n_build = min(workers.size, max(1, need_houses // 2 + (1 if st["house_cond"] < 0.6 else 0)))
         n_farm = min(workers.size - n_build, max(0, workers.size // 3)) if st["farming"] else 0
         n_res = min(workers.size - n_build - n_farm, max(0, workers.size // 12))
@@ -245,7 +245,7 @@ class Settlements:
             if st["house_cond"] <= 0:
                 st["houses"] -= 1; st["house_cond"] = 0.5; self.stats["houses_lost"] += 1
         need = (mem.size + HOUSE_CAP - 1) // HOUSE_CAP
-        while builders.size and st["wood"] >= WOOD_PER_HOUSE and st["houses"] < need + 2:
+        while builders.size and st["wood"] >= WOOD_PER_HOUSE and st["houses"] < need + max(2, mem.size // 20):  # 人口の 2 割ほど空き家を用意
             st["wood"] -= WOOD_PER_HOUSE; st["houses"] += 1
             self.stats["houses"] += 1; self.stats["wood_used"] += WOOD_PER_HOUSE
 
@@ -294,10 +294,16 @@ class Settlements:
         """農民と採集者が畑・土地の余った食べ物を倉に入れ、空腹の者（子ども優先）に配る。"""
         s, w = self.sim, self.sim.world
         from .sim import NEED
+        st["store"] *= 0.97                         # 倉の食料は少しずつ傷む
+        self.stats["spoiled"] = self.stats.get("spoiled", 0.0) + st["store"] / 0.97 * 0.03
+        cap = 20.0 * mem.size                       # 倉の上限（所属人数 × 20）
         gatherers = workers[np.isin(s.job[workers], (G.J_FARMER, G.J_GATHER))]
-        if gatherers.size and len(st["farm"]):
+        if gatherers.size and len(st["farm"]) and st["store"] < cap:
             f = st["farm"]
-            take = np.maximum(0, w.food[f[:, 0], f[:, 1]] - 3) * 0.5   # 在庫の半分を超えた分の半分を収穫
+            take = np.maximum(0, w.food[f[:, 0], f[:, 1]] - 3) * 0.5   # 余った分の半分を収穫（倉の上限まで）
+            room = cap - st["store"]
+            if take.sum() > room:
+                take *= room / take.sum()
             w.food[f[:, 0], f[:, 1]] -= take
             st["store"] += float(take.sum())
             self.stats["stored"] += float(take.sum())

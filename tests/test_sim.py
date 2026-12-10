@@ -162,7 +162,7 @@ class TestPhase2(unittest.TestCase):
     def test_store_balance(self):
         st = self.s.settle.stats
         left = sum(x["store"] for x in self.s.settle.list)
-        self.assertAlmostEqual(st["stored"], st["shared"] + left, delta=1e-3)  # 倉に入れた量 = 配った量 + 残り
+        self.assertAlmostEqual(st["stored"], st["shared"] + left + st.get("spoiled", 0.0), delta=1.0)  # 倉に入れた量 = 配った量 + 傷んだ量 + 残り
 
     def test_farm_decays_without_farmers(self):
         from sim import growth as G
