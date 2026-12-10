@@ -44,7 +44,7 @@ class World:
         t[(moist > 0.75) & (elev < 0.5)] = T["沼地"]
         t[temp < 0.12] = T["雪原"]
         t[elev > 0.78] = T["山岳"]
-        t[elev < 0.42] = T["海洋"]
+        t[elev < np.quantile(elev, 1 - PARAMS["land_ratio"])] = T["海洋"]  # 陸地が全体の 30% になる高さで海にする
         # 川: 富士山から下る道を何本か
         for _ in range(4):
             x, y = fx + int(rng.integers(-3, 4)), fy + int(rng.integers(-3, 4))

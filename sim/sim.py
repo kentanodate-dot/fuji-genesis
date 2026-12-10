@@ -62,7 +62,7 @@ class Sim:
         self.tx[i], self.ty[i] = x, y
         self.hunger[i] = 20
         self.age[i] = 0
-        self.life[i] = max(4.0, self.rng.normal(PARAMS["lifespan_hours_mean"], PARAMS["lifespan_hours_sd"])) * 3600
+        self.life[i] = max(20.0, self.rng.normal(PARAMS["lifespan_years_mean"], PARAMS["lifespan_years_sd"])) * PARAMS["game_year_s"]
         self.curiosity[i], self.bravery[i] = self.rng.random(), self.rng.random()
         self.talent[i] = self.rng.integers(0, 6)
         return i

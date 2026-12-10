@@ -109,7 +109,8 @@ class Settlements:
         room = min(1.0, st["houses"] * HOUSE_CAP / mem.size)
         st["happy"] = 0.7 * st["happy"] + 0.3 * (0.6 * fed + 0.4 * room)
         # 繁殖: 大人の組 × 出生率（食料・住宅・幸福度）。家の空きが無ければ生まれない
-        adults = int((s.age[mem] > 3 * 3600).sum())
+        from .config import PARAMS
+        adults = int((s.age[mem] > PARAMS["adult_years"] * PARAMS["game_year_s"]).sum())
         space = st["houses"] * HOUSE_CAP - mem.size
         rate = 0.02 * fed * st["happy"]
         births = min(space, int(s.rng.binomial(adults // 2, min(1.0, rate)))) if space > 0 and adults >= 2 else 0
