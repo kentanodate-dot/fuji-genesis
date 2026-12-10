@@ -48,24 +48,34 @@ class Sim:
         self.events: list[dict] = []                 # 歴史（実際に起きた事だけ）
         self.explored = np.zeros_like(self.world.walkable)
         self._scent = None
+        from .settle import Settlements
+        self.settle = Settlements(self)
+        self.ticks = 0
 
     # ---- 誕生 ----
-    def spawn_fuji(self):
+    def new_person(self, x: int, y: int, parents: bool = False) -> int:
+        """新しい人（富士山からの誕生・自然出生の共通部分）。"""
         i = self.n
         self.n += 1
-        fx, fy = self.world.fuji
         self.alive[i] = True
-        self.x[i], self.y[i] = fx, fy
+        self.x[i], self.y[i] = x, y
+        self.tx[i], self.ty[i] = x, y
+        self.hunger[i] = 20
+        self.age[i] = 0
+        self.life[i] = max(4.0, self.rng.normal(PARAMS["lifespan_hours_mean"], PARAMS["lifespan_hours_sd"])) * 3600
+        self.curiosity[i], self.bravery[i] = self.rng.random(), self.rng.random()
+        self.talent[i] = self.rng.integers(0, 6)
+        return i
+
+    def spawn_fuji(self):
+        fx, fy = self.world.fuji
+        i = self.new_person(fx, fy)
         w = self.world
         while True:  # 最初の行き先は毎回ランダム（歩ける場所）
             tx, ty = int(self.rng.integers(0, w.w)), int(self.rng.integers(0, w.h))
             if w.walkable[ty, tx]:
                 break
         self.tx[i], self.ty[i] = tx, ty
-        self.hunger[i] = 20
-        self.life[i] = max(4.0, self.rng.normal(PARAMS["lifespan_hours_mean"], PARAMS["lifespan_hours_sd"])) * 3600
-        self.curiosity[i], self.bravery[i] = self.rng.random(), self.rng.random()
-        self.talent[i] = self.rng.integers(0, 6)  # 0 狩り 1 採集 2 農 3 建築 4 研究 5 統率（あとで使う）
         self.stats["fuji_births"] += 1
         if self.stats["fuji_births"] == 1:
             self.event("最初の人間が富士山から生まれた", person=i)
@@ -87,6 +97,8 @@ class Sim:
         idx = np.nonzero(self.alive[: self.n])[0]
         if idx.size:
             self._act(idx, dt)
+        self.settle.step(self.ticks)
+        self.ticks += 1
         self.t += dt
 
     def _act(self, idx: np.ndarray, dt: int):
@@ -148,6 +160,7 @@ class Sim:
     # ---- 集計 ----
     def snapshot(self) -> dict:
         a = self.alive[: self.n]
-        return {"t_h": round(self.t / 3600, 2), "pop": int(a.sum()), **self.stats,
+        return {"t_h": round(self.t / 3600, 2), "pop": int(a.sum()), **self.stats, **self.settle.stats,
+                "living_settlements": sum(1 for x in self.settle.list if x["alive"]),
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

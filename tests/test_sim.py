@@ -29,6 +29,14 @@ class TestSim(unittest.TestCase):
         a = s.alive[: s.n]
         self.assertTrue(s.world.walkable[s.y[: s.n][a], s.x[: s.n][a]].all())
 
+    def test_settlement_forms_and_births_need_houses(self):
+        s = self.run_hours(1, 12)
+        self.assertGreater(s.settle.stats["settlements"], 0)          # 集落ができる
+        for st in s.settle.list:                                       # 家の数を超えて人が増えない
+            mem = int(((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n]).sum())
+            if st["born"]:
+                self.assertLessEqual(st["born"], st["houses"] * 4 + 4)
+
     def test_season_birth_total(self):
         self.assertEqual(FIXED["fuji_birth_interval_s"] * FIXED["fuji_births_per_season"], FIXED["season_hours"] * 3600)
 

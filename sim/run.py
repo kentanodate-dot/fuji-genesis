@@ -35,7 +35,8 @@ def main():
         last = r["timeline"][-1]
         peak = max(x["pop"] for x in r["timeline"])
         print(f"seed {r['seed']}: {r['wall_s']}s 実時間で {a.hours}h 分 / 最終人口 {last['pop']}（最大 {peak}） 富士誕生 {last['fuji_births']} "
-              f"餓死 {last['deaths_starve']} 寿命 {last['deaths_age']} 採集 {last['gather']} 狩猟 {last['hunt']} 探索率 {last['explored']}")
+              f"餓死 {last['deaths_starve']} 寿命 {last['deaths_age']} 採集 {last['gather']} 狩猟 {last['hunt']} 探索率 {last['explored']} "
+              f"集落 {last['settlements']}（残 {last['living_settlements']}） 家 {last['houses']} 農業 {last['farms_discovered']} 自然出生 {last['natural_births']}")
     if a.out:
         json.dump(res, open(a.out, "w"), ensure_ascii=False, indent=1)
 
