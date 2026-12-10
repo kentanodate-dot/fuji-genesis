@@ -7,8 +7,8 @@
 |---|---|---|
 | ローカルファイルの読み書き | 可能 | VPS のホーム配下で実施済み |
 | VPS へのアクセス・コマンド実行 | 可能 | このセッション自体が VPS 上（sudo は不可） |
-| GitHub リポジトリの作成 | 不可 | gh コマンドなし・GitHub アカウント未連携（list_repos で確認） |
-| GitHub の読み書き・Issue・PR | 条件付き | claude.ai で GitHub を連携し、既存リポジトリを追加すれば可能（add_repo） |
+| GitHub リポジトリの作成 | 不可 | 作成する手段がない（作成はプロデューサー） |
+| GitHub の読み書き・Issue・PR | 可能 | このリポジトリ専用トークン（VPS の ~/.config/fuji-genesis/github.env、2027-03-10 期限）で push・Issue 作成 |
 | GitHub Actions の設定 | 条件付き | リポジトリ連携後、ファイルとして追加は可能。実行の確認は Actions の権限次第 |
 | Cloudflare へのアクセス・デプロイ | 不可（現状） | API トークン・wrangler なし。トークンを VPS のファイルに置けば可能 |
 | 既存 YouTube 配信設定の参照 | 可能 | ~/.config/openttd-stream/youtube.env（中身は表示しない）。今は防衛王3の配信が使用中 |
@@ -18,7 +18,7 @@
 | 負荷試験 | 可能 | 高速シミュレーション（sim/run.py）で計測 |
 | 定期実行・常駐 | 可能 | systemd --user（sudo なし） |
 | Codex との連携 | 未確認 | この環境に Codex の接続は見当たらない |
-| GPT との情報共有 | 条件付き | GitHub 連携後はリポジトリ経由。それまではプロデューサー経由 |
+| GPT との情報共有 | 可能 | GitHub（kentanodate-dot/fuji-genesis）経由 |
 | ユーザー承認が必要な操作 | — | 既存配信の切り替え・停止、課金、認証権限の拡大、削除 |
 | API 料金・制限 | 可能 | OpenAI キーは既存（月の上限を設定して管理） |
 
