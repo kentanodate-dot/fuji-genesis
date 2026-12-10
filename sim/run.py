@@ -12,8 +12,9 @@ from .sim import Sim
 
 
 def run(seed: int, hours: float, every_h: float = 6) -> dict:
+    import resource
     s = Sim(seed)
-    t0 = time.time()
+    t0 = time.time(); c0 = time.process_time()
     rows = []
     nxt = 0.0
     while s.t < hours * 3600:
@@ -21,7 +22,25 @@ def run(seed: int, hours: float, every_h: float = 6) -> dict:
         if s.t / 3600 >= nxt:
             rows.append(s.snapshot()); nxt += every_h
     rows.append(s.snapshot())
-    return {"seed": seed, "wall_s": round(time.time() - t0, 1), "fuji": s.world.fuji, "timeline": rows, "events": s.events[:20]}
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+    return {"seed": seed, "wall_s": round(time.time() - t0, 1), "cpu_s": round(time.process_time() - c0, 1), "max_rss_mb": rss,
+            "fuji": s.world.fuji, "timeline": rows, "events": s.events[:30]}
+
+
+def bench(n_alive: int, ticks: int = 60) -> dict:
+    """負荷試験: 生存個体 n_alive 人を置いて、1 ティックあたりの処理時間を測る。"""
+    import resource
+    s = Sim(11, cap=n_alive + 100)
+    rng = s.rng
+    for k in range(n_alive):
+        y, x = s.reach[rng.integers(0, len(s.reach))]
+        s.new_person(int(x), int(y), int(rng.integers(0, 6)), 20.0)
+    t0 = time.time()
+    for _ in range(ticks):
+        s.step()
+    per = (time.time() - t0) / ticks
+    return {"alive": int(s.alive[: s.n].sum()), "ms_per_tick": round(per * 1000, 1), "realtime_ratio": round(10 / per, 1),
+            "max_rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024}
 
 
 def main():
@@ -29,14 +48,18 @@ def main():
     ap.add_argument("--hours", type=float, default=120)
     ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3])
     ap.add_argument("--out")
+    ap.add_argument("--bench", type=int, default=0, help="負荷試験: 生存個体数")
     a = ap.parse_args()
+    if a.bench:
+        print(json.dumps(bench(a.bench), ensure_ascii=False)); return
     res = [run(sd, a.hours) for sd in a.seeds]
     for r in res:
         last = r["timeline"][-1]
         peak = max(x["pop"] for x in r["timeline"])
-        print(f"seed {r['seed']}: {r['wall_s']}s 実時間で {a.hours}h 分 / 最終人口 {last['pop']}（最大 {peak}） 富士誕生 {last['fuji_births']} "
+        print(f"seed {r['seed']}: {r['wall_s']}s（CPU {r['cpu_s']}s・最大メモリ {r['max_rss_mb']}MB）で {a.hours}h 分 / 最終人口 {last['pop']}（最大 {peak}） 富士誕生 {last['fuji_births']} "
               f"餓死 {last['deaths_starve']} 寿命 {last['deaths_age']} 採集 {last['gather']} 狩猟 {last['hunt']} 探索率 {last['explored']} "
-              f"集落 {last['settlements']}（残 {last['living_settlements']}） 家 {last['houses']} 農業 {last['farms_discovered']} 自然出生 {last['natural_births']}")
+              f"集落 {last['settlements']}（残 {last['living_settlements']}） 家 {last['houses']} 農業 {last['farms_discovered']} 畑 {last['farm_tiles']} 木材 {round(last['wood_cut'])} "
+              f"自然出生 {last['natural_births']} 子ども {last['children']} 種族 {last['species']} 同時採食で食べられず {last['eat_blocked']}")
     if a.out:
         json.dump(res, open(a.out, "w"), ensure_ascii=False, indent=1)
 
