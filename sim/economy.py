@@ -531,7 +531,7 @@ class Economy:
         out["wood"] = wood - (st_["wood_cut"] + s.inheritance.stats.get("ruin_materials", 0.0) - st_["wood_used"] - self.stats["wood_to_tools"] - L["road_wood"] - L["warehouse_wood"]
                               - s.tech.stats.get("school_wood", 0.0) - s.equipment.stats["equip_wood"] - s.equipment.stats["repair_wood"]
                               - s.ocean.stats["port_wood"] - s.ocean.stats["ship_wood"]
-                              - s.underground.stats["support_wood"] - s.underground.stats["upkeep_wood"] - s.underground.stats["entrance_wood"]
+                              - s.underground.stats["support_wood"] - s.underground.stats["upkeep_wood"] - s.underground.stats["entrance_wood"] - s.transport.wood_used()
                               - L["shipped_wood"] + L["arrived_wood"])
         tools = sum(x.get("tools", 0.0) for x in sl)
         out["tools"] = tools - (self.stats["tools_made"] - self.stats["tools_worn"] - L["shipped_tools"] + L["arrived_tools"])

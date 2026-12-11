@@ -78,10 +78,10 @@ class Logistics:
     def has_road(self, a, b) -> bool:
         return (min(a["id"], b["id"]), max(a["id"], b["id"])) in self.roads
 
-    def travel_checks(self, a, b) -> int:
+    def travel_checks(self, a, b, speed=1.0) -> int:
         from .tech import has
         sp = (SPEED_ROAD * (1.3 if has(a, 8) else 1.0)) if self.has_road(a, b) else SPEED
-        sp *= 1.3 if has(a, 7) else 1.0   # 車輪
+        sp *= (1.3 if has(a, 7) else 1.0) * speed   # 車輪・交通の手段
         return max(1, int(round(self.dist(a, b) / (8 * sp))))
 
     def ship(self, good: str, qty: float, src, dst, owner: dict) -> dict | None:
@@ -91,10 +91,13 @@ class Logistics:
         if qty <= 1e-9 or src["id"] == dst["id"]:
             return None
         src[k] = src.get(k, 0.0) - qty
+        tr = getattr(self.sim, "transport", None)
+        plan = tr.plan(good, qty, src, dst) if tr else {"mode": "陸路", "speed": 1.0, "loss": 1.0, "instant": False}   # 交通の手段（燃料・容量）
         if good == "food":
             src["out_ema"] = src.get("out_ema", 0.0) + 0.2 * qty  # 最近の出荷量（毎回 0.8 倍に減る: settle 側）
-        sh = {"good": good, "qty": qty, "src": src["id"], "dst": dst["id"], "left": self.travel_checks(src, dst),
-              "road": self.has_road(src, dst), "owner": owner, "t0": self.sim.t}
+        left = 1 if plan["instant"] else self.travel_checks(src, dst, plan["speed"])
+        sh = {"good": good, "qty": qty, "src": src["id"], "dst": dst["id"], "left": left,
+              "road": self.has_road(src, dst), "owner": owner, "t0": self.sim.t, "mode": plan["mode"], "loss_mult": plan["loss"]}
         self.ships.append(sh)
         self.stats[f"shipped_{good}"] += qty
         key = (min(src["id"], dst["id"]), max(src["id"], dst["id"]))
@@ -117,6 +120,7 @@ class Logistics:
             loss = TRANSIT_LOSS * (0.3 if sh["road"] else 1.0)
             if sh["good"] == "food":
                 loss += self.spoil_rate(src)
+            loss *= sh.get("loss_mult", 1.0)                       # 鉄道・自動車などは失いにくい
             lost = sh["qty"] * loss
             sh["qty"] -= lost
             self.stats[f"lost_{sh['good']}"] += lost
