@@ -5,7 +5,7 @@
   80%（96h）: 予兆（地鳴り・噴煙）。神々が終焉を悟る。研究の進んだ集落は予測して備蓄を増やし、文献や装備を遺そうとする
   90%（108h）: 世界規模の自然災害（富士山の大噴火・大地震・連鎖噴火のどれか）。直接の被害（家・倉・人）と、
               世界の食料生産の崩壊（植物の収容力が数時間でほぼ 0 へ）。魔法や技術で直接の被害を減らすことはできる
-  100%（120h）: 富士山の出生が止まる。残った人は蓄えと代替の食料を使い切り、食料不足で亡くなる（終焉期間。最大 3 時間）
+  100%（120h）: 富士山の出生が止まる。残った人は蓄えと代替の食料を使い切り、食料不足で亡くなる（終焉期間。全滅の確認で終わる。安全の上限 12 時間）
   全滅の確認後: 次のシーズンへ継承（知的種族の人口 0・原始時代から）
   ※ 出生は 120h まで続くため、120h ちょうどに全滅はしない。「120h の後の終焉期間で全滅」を暫定とし、判断を仰ぐ（HANDOFF.md）
 死者は記録なしに消さない（死因は「終焉の飢え」「災害」）。生存者の持ち越しはない。
@@ -19,7 +19,7 @@ from .world import T
 
 OMEN, STRIKE = 0.8, 0.9
 CAUSES = ["富士山の大噴火", "大地震", "連鎖噴火"]
-END_GRACE_H = 3.0
+END_GRACE_H = 12.0         # 安全のための上限。終わりは「全滅の確認」で決める（実測は約 2〜3 時間）
 
 
 class EndTimes:
@@ -54,7 +54,13 @@ class EndTimes:
             s.event(f"知的種族が死に絶えた（{self.cause}の後の食料の崩壊）")
 
     def done(self):
-        return self.phase == "全滅" or self.sim.t >= self.season_s() + END_GRACE_H * 3600
+        """シーズンの終わり = 知的種族の全滅の確認。上限を過ぎても生存者がいれば、その数を記録して止める（消さない）。"""
+        if self.phase == "全滅":
+            return True
+        if self.sim.t >= self.season_s() + END_GRACE_H * 3600:
+            self.stats["survivors_at_cutoff"] = int(self.sim.alive[: self.sim.n].sum())
+            return True
+        return False
 
     # ---------- 予兆 ----------
     def _omen(self):
@@ -154,6 +160,9 @@ class EndTimes:
                     st["store"] -= gone
                     s.settle.stats["spoiled"] = s.settle.stats.get("spoiled", 0.0) + gone
                     self.stats["store_lost"] = self.stats.get("store_lost", 0.0) + gone
+            E = s.ecology                                       # 植物が育たないので、動物も飢えて減る（食物連鎖ごと崩れる）
+            for k in range(E.pop.shape[0]):
+                E._sub(k, E.pop[k] * 0.4, "starved")
 
     def on_starve(self, n):
         if self.phase in ("崩壊", "終焉期間", "全滅"):
@@ -228,6 +237,7 @@ def make_legacy(sim) -> dict:
                "nations": [{k: v for k, v in n.items() if k not in ("pv", "last", "fin_last")} for n in s.nations.list],
                "heroes": {f"S{season}-P{k}": v for k, v in L.heroes.items()}, "titles": L.title_log,
                "endtimes": s.endtimes.summary(), "population_end": int(s.alive[: s.n].sum()),
+               "survivors": [f"S{season}-P{i}" for i in range(s.n) if s.alive[i]],   # 上限で止めた時の生存者（記録する。引き継がない）
                "deaths": {"寿命": s.stats["deaths_age"], "餓死": s.stats["deaths_starve"], "病死": s.tech.stats["deaths_disease"],
                           "戦死": s.nations.stats["deaths_war"], "魔物": s.monsters.stats["deaths_monster"],
                           "災害": s.endtimes.stats["deaths_disaster"], "終焉の飢え": s.endtimes.stats["deaths_end_starve"]}}
