@@ -19,7 +19,8 @@ NATION_TICKS = 120          # 約 3.3 年ごと
 VILLAGE_POP = 30
 NATION_POP = 60
 NEIGHBOR_DIST = 120         # 首都同士がこの距離以内なら外交の相手
-MAX_PARTNERS = 8            # 1 つの国が毎回やり取りする近い国の数の上限（戦争中・属国の相手は別に必ず含む）
+MAX_PARTNERS = 8            # 毎回必ず見る近い国の数（戦争中・属国・条約のある相手は別に必ず含む）
+EXTRA_PARTNERS = 4          # それより遠い（範囲内の）国から毎回くじで選ぶ数。順番に全員と関われる（固定の上限にしない）
 POLICIES = ["開拓", "研究", "軍備", "内政"]
 SELECTS = ["世襲", "選挙", "実力", "合議"]
 LEGIT_CAP = {"世襲": 0.9, "選挙": 0.9, "合議": 0.8, "実力": 0.5}
@@ -119,9 +120,15 @@ class Nations:
             for a, ca in ns:
                 # 本当に距離以内の国のうち、近い順に MAX_PARTNERS か国まで（密集しても組の数は国の数に比例）
                 d = [(abs(ca["x"] - cb["x"]) + abs(ca["y"] - cb["y"]), b["id"]) for b, cb in near if b is not a]
-                d = sorted(x for x in d if x[0] <= NEIGHBOR_DIST)[:MAX_PARTNERS]
-                seen.update((min(a["id"], bid), max(a["id"], bid)) for _, bid in d)
-        seen |= self.active
+                d = sorted(x for x in d if x[0] <= NEIGHBOR_DIST)
+                pick = d[:MAX_PARTNERS]
+                rest = d[MAX_PARTNERS:]
+                if rest:
+                    idx = self.sim.rng.choice(len(rest), min(EXTRA_PARTNERS, len(rest)), replace=False)
+                    pick += [rest[int(i)] for i in idx]
+                seen.update((min(a["id"], bid), max(a["id"], bid)) for _, bid in pick)
+        live = {n["id"] for n in alive}
+        seen |= {k for k in self.active if k[0] in live and k[1] in live}   # 戦争中・属国・条約のある相手は必ず
         self.stats["pairs_checked"] = self.stats.get("pairs_checked", 0) + len(seen)
         return [(self.list[a], self.list[b]) for a, b in sorted(seen)]
 
@@ -423,6 +430,7 @@ class Nations:
         nxt = {None: ("不可侵", 0.1), "不可侵": ("交易", 0.35), "交易": ("同盟", 0.6)}.get(r["treaty"])
         if nxt and t > nxt[1] and rnd < 0.15:
             r["treaty"] = nxt[0]
+            self._mark(r)
             r["trust"] = min(1.0, t + 0.05)
             self.stats["treaties"] += 1
             self.ev(f"{a['name']}と{b['name']}が{nxt[0]}を結んだ", nation=a["id"], other=b["id"])
@@ -491,7 +499,7 @@ class Nations:
         self._mark(r)
 
     def _mark(self, r):
-        if r["war"] or r["vassal"] is not None:
+        if r["war"] or r["vassal"] is not None or r["treaty"]:
             self.active.add(r["k"])
         else:
             self.active.discard(r["k"])
@@ -591,6 +599,7 @@ class Nations:
             self.ev(f"{lose['name']}が{win['name']}の属国となって講和した", nation=win["id"], other=lose["id"])
         else:
             r["treaty"] = "不可侵"
+            self._mark(r)
             self.ev(f"{win['name']}と{lose['name']}が講和し、不可侵を結んだ", nation=win["id"], other=lose["id"])
 
     # ---------- 滅亡・統一 ----------
@@ -603,6 +612,7 @@ class Nations:
             st["nation"] = -1
         for k in [k for k in self.active if n["id"] in k]:
             self.rel[k]["war"] = False
+            self.rel[k]["treaty"] = None   # 滅んだ国との条約は終わる
             self._mark(self.rel[k])
         self._release_vassals(n)
         self.stats["nations_fallen"] += 1
