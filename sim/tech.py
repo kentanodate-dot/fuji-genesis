@@ -40,7 +40,14 @@ TECHS = {
 NAME = {k: v[0] for k, v in TECHS.items()}
 BIT = {k: np.int64(1) << np.int64(k) for k in TECHS}
 MAGIC = {k for k, v in TECHS.items() if v[1] in ("魔法", "融合")}
-CHECK_YEARS = 600 / 360          # 1 回の処理（10 分）＝ 約 1.67 年
+SCHOOL_WOOD = 20.0                       # 学校の建物に使う木材（知識だけでは学校は動かない）
+RES_COST = {"ore": 5.0, "mana": 20.0}   # 発明が成立した時に実際に使う量（研究の材料）
+ACCIDENT_MANA = 5.0                      # 魔法の研究の事故で失われる土地の魔力
+CHECK_YEARS = 600 / 360
+ONSET_K = 3.0       # 発症はもとの病死の率の 3 倍。病人の 3 分の 1 が亡くなるので、医療なしの病死の率は今までと同じ
+P_DIE, P_REC = 0.25, 0.5   # 病人の 10 分ごとの死亡・回復（医療なし）
+BETA = 1.0          # うつる病気の広がりやすさ（暫定）
+OUTBREAK = 0.002    # 100 人あたり 10 分ごとに新しい流行が始まる確率（暫定）          # 1 回の処理（10 分）＝ 約 1.67 年
 # 病気で亡くなる割合（医療なし）を「その時期を通して」で決める。種族の寿命の長さに比例して時期も長いので、
 # 長寿の種族ほど病死しやすい、ということにならない。乳幼児（成人年齢の 3 割まで）・高齢（寿命の 8 割以上）・その他
 HAZARD = {"乳幼児": 0.08, "高齢": 0.25, "その他": 0.08}
@@ -58,7 +65,9 @@ class Tech:
         self.first: dict[int, dict] = {}                  # 世界で最初の発明（発明者・集落・時刻）
         self.lost_once: dict[int, set] = {}               # 集落ごとに一度失った技術（作り直したら「再発明」）
         self.disease_by: dict[str, int] = {}              # 種族・年齢別の病死
-        self.saved_by: dict[str, float] = {}              # 医療で防げた見込みの数（期待値）
+        self.saved_by: dict[str, float] = {}              # 医療で防げた見込みの数（期待値。観測ではない）
+        self.person_years: dict[str, float] = {}          # 観測の分母（年齢・医療の段階別の人年）
+        self.deaths_by_stage: dict[str, int] = {}
 
     # ---------- 集落の知識 ----------
     def known(self, st, mem) -> int:
@@ -79,8 +88,65 @@ class Tech:
         st["known"] = now
         if has(st, 9):                                     # 文字があれば、知っていることを文献に残す
             st["books"] = int(st.get("books", 0)) | now
+        self._build_school(st)
         self._teach(st, mem)
         self._invent(st, mem)
+
+    # ---------- 知っていること と 使えること ----------
+    def usable(self, st, k) -> bool:
+        """知識があり、さらに実際に使うための物（建物・材料・術者）がそろっているか。"""
+        if not has(st, k):
+            return False
+        if k == 10:
+            return bool(st.get("school_built"))
+        if k == 13:
+            return st.get("ore", 0.0) > 0
+        if k in (15, 17):
+            return self.sim.magic.casters(st, k, 2.0 if k == 15 else 5.0).size > 0
+        return True
+
+    def _build_school(self, st):
+        if has(st, 10) and not st.get("school_built") and st["wood"] >= SCHOOL_WOOD + 5:
+            st["wood"] -= SCHOOL_WOOD
+            st["school_built"] = True
+            self.stats["school_wood"] = self.stats.get("school_wood", 0.0) + SCHOOL_WOOD
+            self.sim.event(f"{st['name']}に学校が建った", settlement=st["id"])
+
+    def nation_spread(self):
+        """同じ国の中の伝播: 学校のある集落から教師が出向いて教える。文字を知る集落どうしは文献を写し合う（読めないと写せない）。"""
+        s = self.sim
+        for n in s.nations.list:
+            if not n["alive"]:
+                continue
+            sts = s.nations.sts(n)
+            if len(sts) < 2:
+                continue
+            for a in sts:
+                if self.usable(a, 10) and s.rng.random() < 0.15:          # 教師の往来
+                    b = sts[int(s.rng.integers(len(sts)))]
+                    if b is not a:
+                        self._teacher(a, b)
+                if has(a, 9) and int(a.get("books", 0)) and s.rng.random() < 0.05:   # 文献の写し
+                    b = sts[int(s.rng.integers(len(sts)))]
+                    if b is not a and has(b, 9):
+                        new = int(a["books"]) & ~int(b.get("books", 0))
+                        if new:
+                            b["books"] = int(b.get("books", 0)) | new
+                            self.stats["spread_books"] = self.stats.get("spread_books", 0) + 1
+
+    def _teacher(self, a, b):
+        s = self.sim
+        mem_a = np.nonzero((s.settle.home[: s.n] == a["id"]) & s.alive[: s.n])[0]
+        held = int(np.bitwise_or.reduce(s.know[mem_a])) if mem_a.size else 0     # 教えられるのは生きた人が知っていることだけ
+        ks = [k for k in TECHS if held >> k & 1 and not has(b, k) and all(has(b, q) for q in TECHS[k][2])]  # 前提を理解できること
+        mem_b = np.nonzero((s.settle.home[: s.n] == b["id"]) & s.alive[: s.n] & s.adults(np.arange(s.n)))[0] if ks else []
+        if not ks or len(mem_b) == 0:
+            return
+        k = ks[int(s.rng.integers(len(ks)))]
+        s.know[mem_b[s.rng.random(len(mem_b)) < 0.1]] |= BIT[k]
+        s.know[int(mem_b[0])] |= BIT[k]
+        b["known"] = int(b.get("known", 0)) | (1 << k)
+        self.stats["spread_teacher"] = self.stats.get("spread_teacher", 0) + 1
 
     def _teach(self, st, mem):
         """伝承: 集落の誰か（または文献）が知っていることを、知らない大人・成人した子が少しずつ覚える。"""
@@ -90,7 +156,7 @@ class Tech:
         adults = mem[s.adults(mem)]
         if adults.size == 0:
             return
-        school = 2.0 if has(st, 10) else 1.0
+        school = 2.0 if self.usable(st, 10) else 1.0
         held = int(np.bitwise_or.reduce(s.know[adults]))
         books = int(st.get("books", 0))
         for k in TECHS:
@@ -130,10 +196,24 @@ class Tech:
             return True
         ok = True
         if "ore" in need:
-            ok &= st.get("ore", 0.0) >= 1.0
+            ok &= st.get("ore", 0.0) >= RES_COST["ore"]
         if "mana" in need:
-            ok &= self.sim.magic.land_mana(st) >= 5.0
+            ok &= self.sim.magic.land_mana(st) >= RES_COST["mana"]
         return ok
+
+    def _consume(self, st, need) -> bool:
+        """発明の材料を使う。全部そろっている時だけ、まとめて使う（一部だけ使って失敗、はしない）。"""
+        if need is None:
+            return True
+        if not self._resources_ok(st, need):
+            return False
+        if "ore" in need:
+            self.sim.magic.use_ore(st, RES_COST["ore"])
+            self.stats["invent_ore"] = self.stats.get("invent_ore", 0.0) + RES_COST["ore"]
+        if "mana" in need:
+            self.sim.magic.use_land(st, RES_COST["mana"])
+            self.stats["invent_mana"] = self.stats.get("invent_mana", 0.0) + RES_COST["mana"]
+        return True
 
     def _invent(self, st, mem):
         """研究者の研究で、選んだ技術の進み具合が貯まる。貯まって資源もあれば発明。魔法の研究は事故もある。"""
@@ -143,7 +223,7 @@ class Tech:
         if res.size == 0 or gain <= 0:
             return
         genius = bool((s.ranks[res, G.F_RESEARCH] >= 7).any())
-        cands = [c for c in self.available(st, genius) if self._resources_ok(st, TECHS[c[0]][4])]
+        cands = self.available(st, genius)   # 研究（理屈）は材料なしでも進む。完成の時に材料がそろうまで待つ
         if not cands:
             return
         if not st.get("target_tech") in [c[0] for c in cands]:
@@ -160,7 +240,13 @@ class Tech:
         rp[k] = rp.get(k, 0.0) + gain
         if k in MAGIC:
             self._accident(st, res)
+            res = res[s.alive[res]]                        # 事故で亡くなった人は発明者にしない
+            if res.size == 0:
+                return
         if rp[k] < cost:
+            return
+        if not self._consume(st, TECHS[k][4]):             # 材料が足りなければ、そろうまで待つ
+            self.stats["invent_wait"] = self.stats.get("invent_wait", 0) + 1
             return
         who = int(res[np.argmax(s.ability[res, G.F_RESEARCH] + s.ranks[res, G.F_RESEARCH] * 10)])
         s.know[res] |= BIT[k]                              # 発明者と研究者仲間が知る
@@ -185,13 +271,16 @@ class Tech:
             return
         v = int(res[int(s.rng.integers(res.size))])
         self.stats["magic_accidents"] += 1
-        if s.rng.random() < 0.15:
+        lost = self.sim.magic.use_land(st, ACCIDENT_MANA)          # 事故の費用: 失われた魔力
+        self.stats["accident_mana"] = self.stats.get("accident_mana", 0.0) + lost
+        dmg = float(s.rng.uniform(20, 120))                         # けがの重さ（HP が 0 以下で死亡）
+        s.hp[v] = max(0.0, float(s.hp[v]) - dmg)
+        if s.hp[v] <= 0:
             s.alive[v] = False
             self.stats["deaths_magic"] += 1
             s.event(f"{st['name']}で魔法の研究中に事故が起き、研究者 {v} が亡くなった", settlement=st["id"], person=v)
         else:
-            s.hunger[v] = min(100.0, float(s.hunger[v]) + 40.0)
-            s.event(f"{st['name']}で魔法の研究中に事故が起き、研究者 {v} がけがをした", settlement=st["id"], person=v)
+            s.event(f"{st['name']}で魔法の研究中に事故が起き、研究者 {v} がけがをした（HP {s.hp[v]:.0f}）", settlement=st["id"], person=v)
 
     # ---------- 伝播 ----------
     def spread(self, src_person: int, dst):
@@ -249,47 +338,119 @@ class Tech:
         elif has(st, 4):
             m = 0.7
         if has(st, 17) and st.get("healing"):
-            m *= 0.6
+            m *= 1 - 0.4 * float(st["healing"])   # 術者の数と適性による効き
         return m
 
+    def med_stage(self, st) -> str:
+        return "衛生" if has(st, 6) else ("医術" if has(st, 5) else ("薬草学" if has(st, 4) else "なし"))
+
+    def hygiene(self, st) -> float:
+        return 0.6 if has(st, 6) else (0.3 if has(st, 5) else 0.0)
+
     def disease(self):
-        """病気（10 分ごと・全員）。乳幼児と高齢者で高い。住む集落の医療で下がる。種族別・年齢別に記録する。"""
+        """病気（10 分ごと・全員）: 発症 → 回復 か 死亡。乳幼児と高齢者は発症しやすい。
+        うつる病気は、集落の中で病人の割合・混み具合・衛生で広がり、病人が移動すれば一緒に運ばれる。
+        医療は 死亡を減らし回復を早める。観測（実際の発症・回復・死亡・人年）と、医療の期待値を分けて記録する。"""
         from .species import SPECIES
-        from .sim import LIFE, YEAR
+        from .sim import ADULT, LIFE, YEAR
         s = self.sim
         idx = np.nonzero(s.alive[: s.n])[0]
         if idx.size == 0:
             return
-        from .sim import ADULT
         sp = s.species[idx]
         age_y = s.age[idx] / YEAR
         frac = s.age[idx] / (LIFE[sp] * YEAR)
         band = np.where(age_y < 0.3 * ADULT[sp], 0, np.where(frac >= 0.8, 1, 2))
-        span = np.where(band == 0, 0.3 * ADULT[sp], np.where(band == 1, 0.2 * LIFE[sp], 0.5 * LIFE[sp]))  # その時期の長さ（年）
-        base = np.array([HAZARD["乳幼児"], HAZARD["高齢"], HAZARD["その他"]])[band] / span  # 1 年あたり
+        span = np.where(band == 0, 0.3 * ADULT[sp], np.where(band == 1, 0.2 * LIFE[sp], 0.5 * LIFE[sp]))
+        base = np.array([HAZARD["乳幼児"], HAZARD["高齢"], HAZARD["その他"]])[band] / span
         home = s.settle.home[idx]
         mult = np.ones(idx.size)
+        stage = np.full(idx.size, "なし", dtype=object)
         for st in s.settle.list:
-            if st["alive"] and st.get("med_mult", 1.0) != 1.0:
-                mult[home == st["id"]] = st["med_mult"]
-        p = 1 - (1 - base * mult) ** CHECK_YEARS
-        dead = idx[s.rng.random(idx.size) < p]
+            if st["alive"]:
+                m = home == st["id"]
+                if m.any():
+                    mult[m] = st.get("med_mult", 1.0)
+                    stage[m] = self.med_stage(st)
         names = ("乳幼児", "高齢", "その他")
-        saved = (1 - (1 - base) ** CHECK_YEARS) - p
+        # 人年（観測の分母）
+        for b in range(3):
+            for stg in ("なし", "薬草学", "医術", "衛生"):
+                k = (b == band) & (stage == stg)
+                if k.any():
+                    key = f"{names[b]}・{stg}"
+                    self.person_years[key] = self.person_years.get(key, 0.0) + float(k.sum()) * CHECK_YEARS
+        sick = s.sick[idx] > 0
+        # 発症（うつらない病気）
+        p_on = 1 - (1 - base * ONSET_K) ** CHECK_YEARS
+        on = ~sick & (s.rng.random(idx.size) < p_on)
+        s.sick[idx[on]] = 1
+        self.stats["onsets"] = self.stats.get("onsets", 0) + int(on.sum())
+        self._infect(idx, home, sick)
+        # 病人: 回復か死亡（医療で死亡が減り、回復が早まる）
+        ill = sick
+        r = s.rng.random(idx.size)
+        p_die = P_DIE * mult
+        p_rec = P_REC + (1 - mult) * 0.3
+        die = ill & (r < p_die)
+        rec = ill & ~die & (r < p_die + p_rec)
+        s.sick[idx[rec]] = 0
+        self.stats["recoveries"] = self.stats.get("recoveries", 0) + int(rec.sum())
+        # 期待値（医療がなければ亡くなっていた見込み − 実際の見込み）。観測とは別に記録する
+        saved = ill * (P_DIE - p_die)
         for b in range(3):
             self.saved_by[names[b]] = self.saved_by.get(names[b], 0.0) + float(saved[band == b].sum())
+        dead = idx[die]
         if dead.size:
             s.alive[dead] = False
+            s.sick[dead] = 0
             self.stats["deaths_disease"] += int(dead.size)
-            db = band[np.isin(idx, dead)]
-            for d, b in zip(dead, db):
+            for d, b, stg in zip(dead, band[die], stage[die]):
                 key = f"{SPECIES[int(s.species[d])]['name']}・{names[int(b)]}"
                 self.disease_by[key] = self.disease_by.get(key, 0) + 1
+                k2 = f"{names[int(b)]}・{stg}"
+                self.deaths_by_stage[k2] = self.deaths_by_stage.get(k2, 0) + 1
+
+    def _infect(self, idx, home, sick_before):
+        """うつる病気（sick=2）: 集落の中で、病人の割合 × 混み具合 ×（1 − 衛生）で広がる。まれに新しく発生する。"""
+        s = self.sim
+        for st in s.settle.list:
+            if not st["alive"]:
+                continue
+            m = home == st["id"]
+            n = int(m.sum())
+            if n == 0:
+                continue
+            mem = idx[m]
+            if s.rng.random() < OUTBREAK * n / 100:                      # 新しい流行の始まり
+                v = int(mem[int(s.rng.integers(n))])
+                if s.sick[v] == 0:
+                    s.sick[v] = 2
+                    self.stats["outbreaks"] = self.stats.get("outbreaks", 0) + 1
+            inf = int((s.sick[mem] == 2).sum())
+            if inf == 0:
+                continue
+            crowd = min(2.0, n / max(1.0, st["houses"] * 4))
+            p = BETA * inf / n * crowd * (1 - self.hygiene(st))
+            new = (s.sick[mem] == 0) & (s.rng.random(n) < p)
+            s.sick[mem[new]] = 2
+            self.stats["infections"] = self.stats.get("infections", 0) + int(new.sum())
+
+    def rates(self) -> dict:
+        """観測: 1000 人年あたりの病死（年齢・医療の段階別）。"""
+        return {k: round(1000 * self.deaths_by_stage.get(k, 0) / v, 2) for k, v in self.person_years.items() if v >= 100}
 
     def summary(self) -> dict:
         s = self.sim
         live = [st for st in s.settle.list if st["alive"]]
         cnt = {NAME[k]: sum(1 for st in live if has(st, k)) for k in TECHS}
+        use = {NAME[k]: sum(1 for st in live if self.usable(st, k)) for k in (10, 13, 15, 17)}
         return {"発明された技術": len(self.first), "技術を持つ集落の数": {k: v for k, v in cnt.items() if v},
+                "実際に使えている集落の数": use,
+                "伝播": {"商人": self.stats["spread_trade"], "条約": self.stats["spread_treaty"], "教師": self.stats.get("spread_teacher", 0),
+                       "文献の写し": self.stats.get("spread_books", 0), "文献から学んだ": self.stats["from_books"]},
                 "病死(種族・年齢)": dict(sorted(self.disease_by.items(), key=lambda x: -x[1])[:8]),
-                "医療で防げた見込み": {k: round(v, 1) for k, v in self.saved_by.items()}}
+                "医療で防げた見込み(期待値)": {k: round(v, 1) for k, v in self.saved_by.items()},
+                "病死/1000人年(観測)": self.rates(),
+                "発症・感染・回復": {"発症": self.stats.get("onsets", 0), "感染": self.stats.get("infections", 0),
+                                 "流行": self.stats.get("outbreaks", 0), "回復": self.stats.get("recoveries", 0)}}

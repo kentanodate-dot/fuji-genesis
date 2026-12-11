@@ -174,6 +174,8 @@ class Settlements:
         n_farm = min(workers.size - n_build, max(0, workers.size // 3)) if st["farming"] else 0
         n_res = min(workers.size - n_build - n_farm, max(0, workers.size // 12))
         n_mer = min(workers.size - n_build - n_farm - n_res, workers.size // 15) if st.get("econ", 0) >= 2 else 0  # 貨幣ができたら商人
+        mine_ok = (int(st.get("known", 0)) >> 12 & 1) and self.sim.magic.deposits_in(st)
+        n_mine = min(workers.size - n_build - n_farm - n_res - n_mer, workers.size // 12) if mine_ok else 0  # 採掘を知り鉱脈があれば鉱夫
         # 適性 = 能力 + 才能（能力が同じなら才能の高い人）
         prod = s.ability[workers, G.F_PROD] + s.ranks[workers, G.F_PROD] * 2
         res = s.ability[workers, G.F_RESEARCH] + s.ranks[workers, G.F_RESEARCH] * 2
@@ -194,6 +196,12 @@ class Settlements:
                 break
             if not taken[i]:
                 jobs[i] = G.J_RESEARCH; taken[i] = True; k += 1
+        k = 0
+        for i in order:  # 鉱夫（生産の能力の高い順で、まだ仕事のない人）
+            if k >= n_mine:
+                break
+            if not taken[i]:
+                jobs[i] = G.J_MINER; taken[i] = True; k += 1
         trade = s.ability[workers, G.F_TRADE] + s.ranks[workers, G.F_TRADE] * 2
         k = 0
         for i in np.argsort(-trade):

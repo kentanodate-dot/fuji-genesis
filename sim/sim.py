@@ -63,7 +63,8 @@ class Sim:
               "mother": np.int64, "father": np.int64, "born_t": np.int64, "gathered": np.int32, "hunted": np.int32, "fuji": bool,
               "sex": np.int8, "last_birth": np.int64, "fail_x": np.int16, "fail_y": np.int16, "pref": np.float32, "job": np.int8,
               "cash": np.float64, "cur": np.int16, "deposit": np.float64,  # 所持金・持っている通貨（-1 なし）・預金
-              "know": np.int64, "mana": np.float32, "mana_max": np.float32, "affinity": np.int8}  # 知っている技術（ビット）・魔力・属性
+              "know": np.int64, "mana": np.float32, "mana_max": np.float32, "affinity": np.int8,  # 知っている技術（ビット）・魔力・属性
+              "hp": np.float32, "sick": np.int8}  # 体力（けが・戦闘）・病気（0 健康 1 病気）
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32)}
 
@@ -144,6 +145,7 @@ class Sim:
         self.job[i] = G.J_NONE
         self.cash[i], self.cur[i], self.deposit[i] = 0.0, -1, 0.0
         self.know[i] = 0
+        self.hp[i], self.sick[i] = 100.0, 0
         if hasattr(self, "magic"):
             self.magic.born(i)
         self.ranks[i] = ranks if ranks is not None else G.draw_ranks(self.rng, 1)[0]
@@ -194,6 +196,7 @@ class Sim:
         if self.ticks % CHECK_TICKS == 0 and self.ticks:
             self.magic.step()
             self.tech.disease()
+            self.tech.nation_spread()
         self.nations.step(self.ticks)
         self.ticks += 1
         self.t += dt

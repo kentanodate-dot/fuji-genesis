@@ -34,7 +34,8 @@ class Magic:
         self.cap = np.where(w.walkable, base, 0.0).astype(np.float64)
         self.mana = self.cap * 0.5
         self.initial = float(self.mana.sum())
-        self.stats = {"mana_regen": 0.0, "mana_used": 0.0, "cooled_food": 0.0, "heal_checks": 0, "ore_mined": 0.0, "ore_used": 0.0}
+        self.stats = {"mana_regen": 0.0, "mana_used": 0.0, "cooled_food": 0.0, "heal_checks": 0, "ore_mined": 0.0, "ore_used": 0.0,
+                      "p_born": 0.0, "p_regen": 0.0, "p_used": 0.0, "cool_fail": 0, "heal_fail": 0, "smelt_wood": 0.0}
         self.deposits = self._deposits(rng)
         self.ore_initial = float(sum(dp["amount"] for dp in self.deposits))
 
@@ -59,6 +60,7 @@ class Magic:
         else:
             s.mana_max[i] = 10.0 * SPECIES_MANA[s.species[i]] * G.RANK_MULT[s.ranks[i, G.F_MAGIC]]
         s.mana[i] = s.mana_max[i]
+        self.stats["p_born"] += float(s.mana[i])   # 個体の魔力の収支: 生まれた時の量
         s.affinity[i] = int(s.rng.integers(len(ELEMENTS)))
 
     # ---------- 土地の魔力 ----------
@@ -89,7 +91,11 @@ class Magic:
         self.mana = np.minimum(self.cap, self.mana + self.cap * MANA_REGEN)
         self.stats["mana_regen"] += float(self.mana.sum()) - before
         n = s.n
-        s.mana[:n] = np.minimum(s.mana_max[:n], s.mana[:n] + s.mana_max[:n] * 0.1)
+        a = s.alive[:n]
+        new = np.where(a, np.minimum(s.mana_max[:n], s.mana[:n] + s.mana_max[:n] * 0.1), s.mana[:n]).astype(np.float32)
+        self.stats["p_regen"] += float(new.astype(np.float64).sum() - s.mana[:n].astype(np.float64).sum())  # 生きている人だけ回復
+        s.mana[:n] = new
+        s.hp[:n] = np.where(a, np.minimum(100.0, s.hp[:n] + 5.0), s.hp[:n])   # けがは少しずつ治る
         from .tech import has
         for st in s.settle.list:
             if not st["alive"]:
@@ -99,35 +105,72 @@ class Magic:
             if has(st, 15) and st["store"] > 1:
                 self._cool(st)
             if has(st, 17):
-                st["healing"] = self.use_land(st, 5.0) >= 5.0 - 1e-9
-                self.stats["heal_checks"] += int(st["healing"])
+                self._heal(st)
             if has(st, 12):
                 self._mine(st)
 
-    def _cool(self, st):
-        """生活魔法: 魔力のある所属者が、自分の魔力と土地の魔力で倉を冷やす（その回の傷みが 3 割減る）。"""
+    def casters(self, st, bit, cost):
+        """その魔法を知り、魔力が足りる生きた所属者（魔力を持たない人は使えない）。"""
         s = self.sim
-        mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.mana[: s.n] >= 2.0))[0]
-        if mem.size == 0:
-            return
+        from .tech import BIT
+        return np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.mana[: s.n] >= cost)
+                          & ((s.know[: s.n] & BIT[bit]) != 0))[0]
+
+    def spend(self, ids, cost):
+        s = self.sim
+        s.mana[ids] -= cost
+        self.stats["p_used"] += float(cost) * len(ids)
+
+    def _cool(self, st):
+        """生活魔法: 生活魔法を知る術者が、自分の魔力と土地の魔力で倉を冷やす（その回の傷みが 3 割減る）。
+        術者がいない・土地の魔力が足りない時は、どちらも使わずに不発（一部だけ使うことはない）。"""
+        s = self.sim
+        who = self.casters(st, 15, 2.0)
         need = 0.01 * st["store"]
-        used = self.use_land(st, need)
-        if used < need - 1e-9:
+        if who.size == 0 or self.land_mana(st) < need:
+            self.stats["cool_fail"] += 1
             return
-        s.mana[mem[: max(1, mem.size // 5)]] -= 2.0
+        who = who[: max(1, who.size // 5)]
+        self.use_land(st, need)
+        self.spend(who, 2.0)
         st["cooled"] = True
         self.stats["cooled_food"] += st["store"]
-        s.gain(mem[: max(1, mem.size // 5)], G.F_MAGIC, 1.0)
+        s.gain(who, G.F_MAGIC, 1.0)
+
+    def _heal(self, st):
+        """治癒魔法: 治癒魔法を知る術者（最大 3 人）が自分の魔力 5 と土地の魔力 5 を使う。水・光の適性は効きが良い。
+        術者も土地の魔力もそろった時だけ発動（不発なら何も使わない）。効き（0〜1）を医療に反映する。"""
+        s = self.sim
+        who = self.casters(st, 17, 5.0)[:3]
+        if who.size == 0 or self.land_mana(st) < 5.0:
+            self.stats["heal_fail"] += 1
+            st["healing"] = 0.0
+            return
+        self.use_land(st, 5.0)
+        self.spend(who, 5.0)
+        good = np.isin(s.affinity[who], (1, 4))          # 水・光
+        st["healing"] = min(1.0, float((0.3 + 0.2 * good).sum()))
+        self.stats["heal_checks"] += 1
+        s.gain(who, G.F_MAGIC, 2.0)
 
     # ---------- 鉱物 ----------
-    def _mine(self, st):
-        s = self.sim
+    def deposits_in(self, st):
         y0, y1, x0, x1 = self.area(st)
-        mine = [dp for dp in self.deposits if dp["amount"] > 0 and y0 <= dp["y"] < y1 and x0 <= dp["x"] < x1]
+        return [dp for dp in self.deposits if dp["amount"] > 0 and y0 <= dp["y"] < y1 and x0 <= dp["x"] < x1]
+
+    def _mine(self, st):
+        """鉱夫の労働で掘る。鉱脈が集落の中心から遠いほど運ぶ手間で減る。"""
+        s = self.sim
+        mine = self.deposits_in(st)
         if not mine:
             return
-        rate = 0.05 * st.get("members", 0)
+        miners = int(np.count_nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] == G.J_MINER)))
+        if miners == 0:
+            return                                       # 鉱夫がいなければ掘れない
+        r = max(1, st.get("radius", 6))
         for dp in mine:
+            d = abs(dp["x"] - st["x"]) + abs(dp["y"] - st["y"])
+            rate = 0.5 * miners * max(0.2, 1 - 0.5 * d / r) / len(mine)
             take = min(dp["amount"], rate)
             dp["amount"] -= take
             st["ore"] = st.get("ore", 0.0) + take
@@ -147,16 +190,19 @@ class Magic:
 
     def audit(self) -> dict:
         s = self.sim
+        held = float(s.mana[: s.n].astype(np.float64).sum())    # 亡くなった人の分も含む（持ち主の死で使われなくなった魔力）
         ore_left = sum(dp["amount"] for dp in self.deposits)
         ore_held = sum(st.get("ore", 0.0) for st in s.settle.list)
         return {"mana": float(self.mana.sum()) - (self.initial + self.stats["mana_regen"] - self.stats["mana_used"]),
                 "mana_over_cap": float(max(0.0, (self.mana - self.cap).max())),
                 "ore_ground": self.ore_initial - (ore_left + self.stats["ore_mined"]),
-                "ore_flow": self.stats["ore_mined"] - (ore_held + self.stats["ore_used"])}
+                "ore_flow": self.stats["ore_mined"] - (ore_held + self.stats["ore_used"]),
+                "person_mana": held - (self.stats["p_born"] + self.stats["p_regen"] - self.stats["p_used"])}
 
     def audit_scale(self) -> dict:
         return {"mana": max(1.0, self.initial + self.stats["mana_regen"]), "mana_over_cap": 1.0,
-                "ore_ground": max(1.0, self.ore_initial), "ore_flow": max(1.0, self.stats["ore_mined"])}
+                "ore_ground": max(1.0, self.ore_initial), "ore_flow": max(1.0, self.stats["ore_mined"]),
+                "person_mana": max(1.0, self.stats["p_born"] + self.stats["p_regen"])}
 
     def summary(self) -> dict:
         s = self.sim

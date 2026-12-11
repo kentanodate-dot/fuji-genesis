@@ -53,5 +53,12 @@ class TestRuntime(unittest.TestCase):
         self.assertEqual(b.economy.audit_ok(), {})
 
 
+    def test_checkpoint_refuses_untrusted_places(self):
+        with self.assertRaises(PermissionError):
+            checkpoint.load("https://example.com/cp.pkl.gz")
+        with self.assertRaises(PermissionError):
+            checkpoint.load("/etc/passwd")
+
+
 if __name__ == "__main__":
     unittest.main()

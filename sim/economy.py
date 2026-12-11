@@ -287,11 +287,13 @@ class Economy:
         if k < 1:
             return
         k = float(int(k))
-        ore = self.sim.magic.use_ore(st, k) if metal else 0.0   # 冶金: 鉱石 1 で木材 1 を置き換える
-        st["wood"] -= 2 * k - ore
+        ore = self.sim.magic.use_ore(st, k) if metal else 0.0   # 冶金: 鉱石 1 で木材 1 を置き換え、燃料に木材 0.5
+        fuel = min(0.5 * ore, max(0.0, st["wood"] - (2 * k - ore)))
+        st["wood"] -= 2 * k - ore + fuel
         st["tools"] += k
         self.stats["tools_made"] += k
-        self.stats["wood_to_tools"] += 2 * k - ore
+        self.stats["wood_to_tools"] += 2 * k - ore + fuel
+        self.sim.magic.stats["smelt_wood"] += fuel
         self._pay_income(st, builders, min(st["mcash"] * 0.3, k * st["price"]["tools"] * 0.8), G.F_PROD)
 
     def _prices(self, st, mem):
@@ -526,6 +528,7 @@ class Economy:
         out["food"] = food - (st_["stored"] + L["arrived_food"] - st_["shared"] - st_.get("spoiled", 0.0) - L["shipped_food"])
         wood = sum(x["wood"] for x in sl)
         out["wood"] = wood - (st_["wood_cut"] - st_["wood_used"] - self.stats["wood_to_tools"] - L["road_wood"] - L["warehouse_wood"]
+                              - s.tech.stats.get("school_wood", 0.0)
                               - L["shipped_wood"] + L["arrived_wood"])
         tools = sum(x.get("tools", 0.0) for x in sl)
         out["tools"] = tools - (self.stats["tools_made"] - self.stats["tools_worn"] - L["shipped_tools"] + L["arrived_tools"])

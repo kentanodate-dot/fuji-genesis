@@ -352,7 +352,8 @@ class Firms:
     def _found_bank(self, n):
         s = self.sim
         cap = s.settle.list[n["capital"]]
-        if cap["research"] < BANK_RESEARCH:
+        from .tech import has
+        if cap["research"] < BANK_RESEARCH or not has(cap, 9):   # 銀行には帳簿（文字）が要る
             return
         mem = s.nations.members(n)
         rich = mem[(s.cur[mem] == n["cur"]) & (s.cash[mem] >= BANK_FOUNDER_CASH * self.unit(cap))]

@@ -60,7 +60,8 @@ class Logistics:
     def check_tech(self, st):
         """保存技術・倉庫の解放（研究で決まる。時間だけでは進まない）。"""
         s = self.sim
-        if st["research"] >= WAREHOUSE_RESEARCH and st["wood"] >= WAREHOUSE_WOOD * 2 and st.get("warehouses", 0) < 3:
+        from .tech import has
+        if has(st, 11) and st["wood"] >= WAREHOUSE_WOOD * 2 and st.get("warehouses", 0) < 3:   # 倉庫は石材加工を知る集落が建てる
             cap = 10.0 * st.get("members", 0) + 150.0 * st.get("warehouses", 0)
             if st["store"] > 0.7 * cap:
                 st["wood"] -= WAREHOUSE_WOOD
