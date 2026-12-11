@@ -2,13 +2,16 @@
 
 - 信仰の芽生え: 集落が危機（魔物の襲撃・流行病）を経験したり、豊作が続いたりすると、まれに信仰が生まれる。
   その集落の一部が信者になり、神が生まれる（豊穣・癒し・戦・魔力 の司るもの）。英雄の神格化でも生まれる
-- 信仰の量（有限）: 信者 1 人が 10 分ごとに 0.1 を祈りとして神に届ける。加護に使うと減る。量は「祈りの合計 − 使った量」
+- 信仰の量（有限）: 信者 1 人が 10 分ごとに 0.1 を祈りとして届ける。2 つの神を信じる人は 0.05 ずつに分ける（合計は同じ）。
+  同じ神を 2 重に信じることはない。加護に使うと減る。量は「祈りの合計 ＋ 英雄神になった時に崇敬から移った量 − 使った量」
+- 力の減衰: 加護の効きは今の信者の数に比例して弱まる（信者 20 人で満額）。信者 0 なら休眠して加護は止まる
 - 加護: 神は信者のいる集落に、信仰の量を使って加護を与える（豊穣: 収穫 +10%、癒し: 病気の死亡 −20%、戦: 信者の攻撃 +10%）
 - 信者: 1 人に主な信仰と 2 つ目の信仰（複数信仰）。信仰を持たない人もいる（無宗教）。加護を受けた集落の神に改宗することがある
 - 休眠と復活: 信者がいなくなった神は休眠する（消えない）。再び信じられれば復活する
 - 国教: 国民の 3 割以上が信じる神を国教にする。国教と違う神の信者が多いと不満が増える（反発）。国教が違う国同士は信用が下がる
   （代理戦争の土台。神どうしは直接戦わない・死なない・転生しない）
-- 神格化: 信仰を持つ英雄が亡くなると、その英雄が神になる。信仰のない英雄は転生の候補（legend.py）
+- 神格化: 英雄への人々の崇敬（legend.py の別の帳簿）が十分なら、亡くなった英雄が神になる。英雄本人の信仰は関係ない。
+  崇敬していた人々はその神の 2 つ目の信仰になる（自分で崇敬していた人だけ。強制はしない）
 検算: 信仰の量「祈りの合計 − 加護に使った量 = 全部の神の信仰の量」
 """
 from __future__ import annotations
@@ -25,7 +28,7 @@ class Religion:
         self.sim = sim
         self.gods: list[dict] = []
         self.stats = {"gods_born": 0, "deified": 0, "dormant": 0, "revived": 0, "conversions": 0, "blessings": 0,
-                      "prayer_total": 0.0, "spent_total": 0.0, "state_religions": 0}
+                      "prayer_total": 0.0, "spent_total": 0.0, "state_religions": 0, "from_cult": 0.0}
 
     def new_god(self, domain, origin, name=None):
         s = self.sim
@@ -86,18 +89,21 @@ class Religion:
                 best, bn = int(np.bincount(s.faith[mem]).argmax()), mem.size
         return best
 
-    def deify(self, hero, score):
-        """信仰を持つ英雄が亡くなり、神になる（英雄神）。英雄を慕った集落の人々が信者になる。"""
+    def deify(self, hero, cult, why=""):
+        """亡くなった英雄が神になる（英雄神）。崇敬の量がそのまま神の信仰の量に移る。崇敬していた人々が信者になる。"""
         s = self.sim
-        g = self.new_god("戦", f"英雄 {hero} の神格化", name=f"英雄神{hero}")
+        g = self.new_god("戦", f"英雄 {hero} の神格化（{why}）", name=f"英雄神{hero}")
         g["hero"] = hero
+        g["faith"] += cult
+        self.stats["from_cult"] += cult
         self.stats["deified"] += 1
-        h = int(s.settle.home[hero])
-        if h >= 0:
-            mem = np.nonzero((s.settle.home[: s.n] == h) & s.alive[: s.n])[0]
-            fol = mem[s.rng.random(mem.size) < 0.2]
-            s.faith2[fol] = g["id"]
-        s.event(f"英雄 {hero} が神になった（{g['name']}）", person=hero)
+        fol = np.nonzero(s.alive[: s.n] & (s.revere[: s.n] == hero))[0]
+        main_none = fol[s.faith[fol] < 0]
+        s.faith[main_none] = g["id"]                           # 信仰のなかった崇敬者は主な信仰に
+        rest = fol[(s.faith[fol] >= 0) & (s.faith[fol] != g["id"]) & (s.faith2[fol] < 0)]
+        s.faith2[rest] = g["id"]                               # すでに信仰のある崇敬者は 2 つ目に
+        s.revere[fol] = -1
+        s.event(f"英雄 {hero} が神になった（{g['name']}・{why}）", person=hero)
 
     # ---------- 信者 ----------
     def believers(self, gid):
@@ -120,7 +126,7 @@ class Religion:
                 continue
             free = mem[(f < 0) & (s.rng.random(mem.size) < 0.02 * (1.2 - s.curiosity[mem]))]
             s.faith[free] = top
-            other = mem[(f >= 0) & (f != top) & (s.faith2[mem] < 0) & (s.rng.random(mem.size) < 0.01)]
+            other = mem[(f >= 0) & (f != top) & (s.faith2[mem] < 0) & (s.rng.random(mem.size) < 0.01)]   # 同じ神を 2 重にしない
             s.faith2[other] = top                                  # 2 つ目の信仰（複数信仰）
             self.stats["conversions"] += int(free.size + other.size)
 
@@ -128,12 +134,24 @@ class Religion:
         s = self.sim
         for st in s.settle.list:
             st["bless_harvest"], st["bless_heal"], st["bless_war"] = 1.0, 1.0, False
+        a = s.alive[: s.n]
+        f1, f2 = s.faith[: s.n], s.faith2[: s.n]
+        two = a & (f1 >= 0) & (f2 >= 0) & (f2 != f1)
+        one = a & (f1 >= 0) & ~two
+        share = np.zeros(len(self.gods))                          # 1 人の祈りは 0.1。2 つの神なら 0.05 ずつ
+        if len(self.gods):
+            np.add.at(share, f1[one], PRAYER)
+            np.add.at(share, f1[two], PRAYER / 2)
+            np.add.at(share, f2[two], PRAYER / 2)
+            only2 = a & (f1 < 0) & (f2 >= 0)
+            np.add.at(share, f2[only2], PRAYER)
         for g in self.gods:
             n = self.believers(g["id"])
-            got = n * PRAYER
+            got = float(share[g["id"]])
             g["faith"] += got
             self.stats["prayer_total"] += got
-            if g["state"] != "活動" or g["faith"] < BLESS_COST:
+            g["power"] = min(1.0, n / 20)                           # 信者の数で力が弱まる
+            if g["state"] != "活動" or g["faith"] < BLESS_COST or n == 0:
                 continue
             for st in s.settle.list:                                 # 信者のいる集落に加護（量があるだけ）
                 if not st["alive"] or g["faith"] < BLESS_COST:
@@ -144,14 +162,15 @@ class Religion:
                 g["faith"] -= BLESS_COST
                 self.stats["spent_total"] += BLESS_COST
                 self.stats["blessings"] += 1
+                p = g["power"]
                 if g["domain"] == "豊穣":
-                    st["bless_harvest"] = 1.1
+                    st["bless_harvest"] = max(st["bless_harvest"], 1 + 0.1 * p)
                 elif g["domain"] == "癒し":
-                    st["bless_heal"] = 0.8
+                    st["bless_heal"] = min(st["bless_heal"], 1 - 0.2 * p)
                 elif g["domain"] == "戦":
                     st["bless_war"] = True
                 else:
-                    st["bless_harvest"] = max(st["bless_harvest"], 1.05)
+                    st["bless_harvest"] = max(st["bless_harvest"], 1 + 0.05 * p)
 
     def _dormancy(self):
         s = self.sim
@@ -194,7 +213,10 @@ class Religion:
                 s.nations.rel[k]["trust"] = max(-1.0, s.nations.rel[k]["trust"] - 0.01)
 
     def audit(self) -> dict:
-        return {"faith": (self.stats["prayer_total"] - self.stats["spent_total"]) - sum(g["faith"] for g in self.gods)}
+        L = self.sim.legends
+        return {"faith": (self.stats["prayer_total"] + self.stats["from_cult"] - self.stats["spent_total"]) - sum(g["faith"] for g in self.gods),
+                "cult": (L.stats["cult_total"] - L.stats["cult_to_god"]) - sum(L.cult.values()),
+                "faith_dup": float(((self.sim.faith[: self.sim.n] >= 0) & (self.sim.faith[: self.sim.n] == self.sim.faith2[: self.sim.n])).sum())}
 
     def summary(self) -> dict:
         return {"神": [(g["name"], g["state"], self.believers(g["id"])) for g in self.gods][:10], "加護": self.stats["blessings"],

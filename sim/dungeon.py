@@ -86,16 +86,17 @@ class Dungeons:
     def _guilds(self):
         s = self.sim
         for st in s.settle.list:
-            if not st["alive"] or st.get("guild") or st.get("econ", 0) < 2:
+            if not st["alive"] or st.get("econ", 0) < 2:
                 continue
-            near = [d for d in self.list if d["alive"] and d["comp"] == s.comp[st["y"], st["x"]]
-                    and abs(d["x"] - st["x"]) + abs(d["y"] - st["y"]) <= 60]
-            if near:
-                st["guild"] = True
-                self.stats["guilds"] += 1
-                s.event(f"{st['name']}に冒険者ギルドができた", settlement=st["id"])
+            if not st.get("guild"):
+                near = [d for d in self.list if d["alive"] and d["comp"] == s.comp[st["y"], st["x"]]
+                        and abs(d["x"] - st["x"]) + abs(d["y"] - st["y"]) <= 60]
+                if near:
+                    st["guild"] = True
+                    self.stats["guilds"] += 1
+                    s.event(f"{st['name']}に冒険者ギルドができた", settlement=st["id"])
             if st.get("guild"):
-                self._recruit(st)
+                self._recruit(st)                                # 毎回: 亡くなった・辞めた冒険者の分を補充する
 
     def _recruit(self, st):
         s = self.sim
@@ -105,6 +106,7 @@ class Dungeons:
         free = mem[np.isin(s.job[mem], (G.J_HUNTER, G.J_GATHER)) & (s.bravery[mem] > 0.6)]
         for i in free[:want]:
             s.job[i] = G.J_ADVENTURER
+        self.stats["recruited"] = self.stats.get("recruited", 0) + int(min(want, free.size))
 
     # ---------- 探索 ----------
     def _explore(self):
@@ -134,19 +136,31 @@ class Dungeons:
         for _ in range(k):                                        # ダンジョンの在庫から魔物が出てくる
             m = self._materialize(d, f, fl)
             mons.append(m)
+        if not mons:                                              # 在庫が尽きた階: 逃げた魔物を追って戦う
+            mons = [s.monsters.get(i) for i in fl.get("out", []) if s.monsters.get(i)["alive"]][:3]
+            if not mons:
+                self._clear_floor(d, f, fl, [int(i) for i in party if s.alive[i]], st)
+                return
+            self.stats["pursuits"] = self.stats.get("pursuits", 0) + 1
         s.equipment.arm(party, st)
         people = [C.person(int(i), st) for i in party]
         r = C.battle(people, [C.monster(m) for m in mons], (d["x"], d["y"]), "hunt", names=(f"{st['name']}の冒険者", f"{d['name']}{f + 1}階"))
+        fl.setdefault("out", [])
+        fl["out"].extend(m["id"] for m in mons if m["id"] not in fl["out"])   # この階から出てきた魔物（攻略の条件に使う）
         alive_m = [m for m in mons if m["alive"]]
-        for m in alive_m:                                          # 倒されなかった魔物はダンジョンの外に残る（流出として数える）
-            self.stats["overflow"] += 1
-        if r["winner"] != 0:
+        if r["winner"] != 0:                                       # 負け・引き分け: 撤退。生き残った魔物は外へ出た（流出）
             self.stats["retreats"] += 1
+            self.stats["overflow"] += len(alive_m)
+            for m in alive_m:
+                m["history"].append((s.t, f"{d['name']}{f + 1}階から外へ出た（冒険者の撤退）"))
             return
+        if alive_m:                                                # 勝ったが逃げた魔物がいる: 外へ出た扱い（倒すまで攻略にならない）
+            self.stats["escaped"] = self.stats.get("escaped", 0) + len(alive_m)
         surv = [int(i) for i in party if s.alive[i]]
         for i in surv:
             self._rank(i, 1)
-        if fl["monsters"] == 0:
+        left_out = [i for i in fl.get("out", []) if s.monsters.get(i)["alive"]]
+        if fl["monsters"] == 0 and not left_out:                   # 攻略: 在庫 0、かつこの階から出た魔物が全部倒された
             self._clear_floor(d, f, fl, surv, st)
 
     def _materialize(self, d, f, fl):

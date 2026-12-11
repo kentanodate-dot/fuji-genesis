@@ -66,7 +66,8 @@ class Sim:
               "know": np.int64, "mana": np.float32, "mana_max": np.float32, "affinity": np.int8,  # 知っている技術（ビット）・魔力・属性
               "hp": np.float32, "sick": np.int8, "kills": np.int32, "weapon": np.int32, "armor": np.int32,
               "adv_pts": np.int32, "adv_rank": np.int8,  # 冒険者の功績とランク（F〜S）
-              "faith": np.int16, "faith2": np.int16}  # 主な信仰・2 つ目の信仰（神の ID、-1 なし）  # 持っている武器・鎧（品の ID、-1 なし）  # 体力（けが・戦闘）・病気（0 健康 1 病気 2 うつる病気）・倒した数
+              "faith": np.int16, "faith2": np.int16,  # 主な信仰・2 つ目の信仰（神の ID、-1 なし）
+              "revere": np.int32}  # 崇敬している英雄（人物 ID、-1 なし）  # 持っている武器・鎧（品の ID、-1 なし）  # 体力（けが・戦闘）・病気（0 健康 1 病気 2 うつる病気）・倒した数
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32)}
 
@@ -124,7 +125,7 @@ class Sim:
         """配列を広げる（ID は配列の番号のまま。中身はそのまま移す）。"""
         for f, dt in self.FIELDS.items():
             old = getattr(self, f)
-            fill = -1 if f in ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2") else 0
+            fill = -1 if f in ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere") else 0
             a = np.full(new_cap, fill, dt)
             a[: old.size] = old
             setattr(self, f, a)
@@ -165,6 +166,7 @@ class Sim:
         self.weapon[i] = self.armor[i] = -1
         self.adv_pts[i], self.adv_rank[i] = 0, 0
         self.faith[i] = self.faith2[i] = -1
+        self.revere[i] = -1
         if hasattr(self, "magic"):
             self.magic.born(i)
         self.ranks[i] = ranks if ranks is not None else G.draw_ranks(self.rng, 1)[0]

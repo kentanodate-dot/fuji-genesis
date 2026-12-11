@@ -239,6 +239,8 @@ class Monsters:
             self.stats["raids"] += 1
             st["raided_t"] = s.t
             r = C.battle(mons, people, (st["x"], st["y"]), "monster", names=(f"{m['kind']}の群れ", st["name"]))
+            if r.get("rec"):
+                r["rec"]["defenders"] = [int(i) for i in order[:n]]   # 守り手（防衛の功績に使う）
             if r["winner"] == 0:                              # 守りきれなければ倉が荒らされる（魔物が食べる）
                 loss = st["store"] * 0.2
                 st["store"] -= loss

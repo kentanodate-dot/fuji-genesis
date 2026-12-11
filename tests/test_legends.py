@@ -86,6 +86,42 @@ class TestEquipment(Base):
 
 
 class TestDungeon(Base):
+    def test_guild_keeps_recruiting(self):
+        s, D, st = self.s, self.s.dungeons, self.st
+        self.make()
+        st["econ"] = max(2, st.get("econ", 0)); st["guild"] = True
+        s.bravery[self.mem] = 0.9; s.job[self.mem] = G.J_HUNTER
+        D._guilds()
+        adv = np.nonzero(s.alive[: s.n] & (s.job[: s.n] == G.J_ADVENTURER))[0]
+        self.assertGreater(adv.size, 0)
+        s.alive[adv] = False                                          # 冒険者が全員亡くなっても
+        D._guilds()
+        self.assertGreater(int((s.alive[: s.n] & (s.job[: s.n] == G.J_ADVENTURER)).sum()), 0)   # 補充される
+
+    def test_floor_not_cleared_while_escapees_alive(self):
+        s, D, st = self.s, self.s.dungeons, self.st
+        d = self.make()
+        fl = d["floors"][0]
+        m = D._materialize(d, 0, fl)                                  # 出てきて逃げた魔物
+        fl.setdefault("out", []).append(m["id"])
+        D.stats["dungeon_monsters"] += 0
+        fl["monsters"] = 0
+        party = self.mem[:2]
+        for i in party:
+            s.hp[i] = 1e6
+        m["hp"] = m["hp_max"] = 1e9; m["def"] = 1e6                  # 倒せないほど強い逃げた魔物
+        before = d["cleared"]
+        D._delve(d, party, st)
+        self.assertTrue(m["alive"])
+        self.assertEqual(d["cleared"], before)                        # 逃げた魔物が生きている間は攻略にならない
+        m["hp"] = 1.0; m["def"] = 0.0                                  # 弱れば
+        for _ in range(10):
+            if d["cleared"] > before:
+                break
+            D._delve(d, party, st)
+        self.assertFalse(m["alive"])                                  # 追って倒してから
+        self.assertGreater(d["cleared"], before)                      # 攻略になる
+
     def make(self):
         s, D = self.s, self.s.dungeons
         fx, fy = s.world.fuji
@@ -173,26 +209,49 @@ class TestLegends(Base):
         L._titles()
         self.assertTrue(L.slots["勇者"] is None or L.slots["勇者"] != b)  # 亡くなれば枠が空く
 
-    def test_dead_hero_deify_or_reincarnate(self):
+    def test_veneration_not_own_faith_decides(self):
+        """神格化は英雄本人の信仰ではなく、人々からの崇敬で決まる（005-PARTIAL-1）。"""
         s, L, R = self.s, self.s.legends, self.s.religion
-        a, b = int(self.mem[0]), int(self.mem[1])
-        g = R.new_god("戦", "テスト")
-        s.faith[a] = g["id"]; s.faith[b] = -1
+        a, b = int(self.mem[0]), int(self.mem[1])                     # a: 無宗教だが崇敬される／b: 信者だが崇敬されない
+        g = R.new_god("豊穣", "テスト")
+        s.faith[a] = -1; s.faith[b] = g["id"]
         for i in (a, b):
-            L.heroes[i] = {"t": s.t, "score": 50.0, "faith": int(s.faith[i])}
-            s.alive[i] = False
+            L.heroes[i] = {"t": s.t, "score": 50.0}
+        fans = self.mem[2:40]
+        s.revere[fans] = a
+        for _ in range(10):
+            L._venerate()
+        self.assertGreaterEqual(L.cult.get(a, 0.0), 30.0)
+        s.alive[a] = s.alive[b] = False
         n0 = len(R.gods)
         L._fallen()
-        self.assertEqual(len(R.gods), n0 + 1)                         # 信仰のある英雄は神になる
-        self.assertTrue(any(c["soul"] == b for c in L.reincarnation))  # 信仰のない英雄は転生の候補
+        hero_gods = [x for x in R.gods[n0:] if x.get("hero") is not None]
+        self.assertEqual([x["hero"] for x in hero_gods], [a])         # 崇敬された a だけが神に
+        self.assertTrue(any(c["soul"] == b for c in L.reincarnation))  # 崇敬のない b は転生の候補
+        self.assertTrue((s.revere[fans] == -1).all())
+        self.assertTrue(((s.faith[fans] == hero_gods[0]["id"]) | (s.faith2[fans] == hero_gods[0]["id"])).all())  # 崇敬した人が信者に
+        self.ok()
 
-    def test_same_soul_twice_marks_deify(self):
-        s, L = self.s, self.s.legends
+    def test_same_soul_twice_deifies_without_veneration(self):
+        s, L, R = self.s, self.s.legends, self.s.religion
         i = int(self.mem[0])
         L.souls[i] = {"lives": [i], "hero_count": 1, "deify_next": False}
         L.score[i] = 100.0
         L._recognize()
         self.assertTrue(L.souls[i]["deify_next"])
+        s.alive[i] = False
+        n0 = len(R.gods)
+        L._fallen()                                                   # 崇敬が 0 でも 2 回目の英雄なら神格化
+        self.assertEqual(len(R.gods), n0 + 1)
+
+    def test_posthumous_hero(self):
+        s, L = self.s, self.s.legends
+        i = int(self.mem[0])
+        L.score[i] = 45.0
+        s.alive[i] = False                                            # 認定の前に亡くなった
+        L._fallen()
+        self.assertIn(i, L.heroes)
+        self.assertTrue(L.heroes[i].get("posthumous"))
 
 
 class TestReligion(Base):
@@ -203,8 +262,33 @@ class TestReligion(Base):
         for _ in range(5):
             R._pray_and_bless()
         self.assertGreater(R.stats["blessings"], 0)                   # 祈りが貯まると加護（信仰の量を使う）
-        self.assertEqual(st["bless_harvest"], 1.1)
+        self.assertGreater(st["bless_harvest"], 1.0)
         self.ok()
+
+    def test_prayer_split_between_two_gods(self):
+        """2 つの神を信じる人の祈りは 0.05 ずつ（合計は 1 人分の 0.1）。同じ神の 2 重指定はない（005-PARTIAL-2）。"""
+        s, R = self.s, self.s.religion
+        g1, g2 = R.new_god("豊穣", "テスト"), R.new_god("癒し", "テスト")
+        s.faith[: s.n] = -1; s.faith2[: s.n] = -1
+        a, b = int(self.mem[0]), int(self.mem[1])
+        s.faith[a] = g1["id"]; s.faith2[a] = g2["id"]                 # a は 2 つの神
+        s.faith[b] = g1["id"]                                         # b は 1 つの神
+        f1, f2 = g1["faith"], g2["faith"]
+        R._pray_and_bless()
+        self.assertAlmostEqual(g1["faith"] - f1 + g2["faith"] - f2, 0.2, places=6)   # 2 人分
+        self.assertAlmostEqual(g2["faith"] - f2, 0.05, places=6)
+        for _ in range(50):
+            R._convert()
+        self.assertEqual(R.audit()["faith_dup"], 0.0)
+        self.ok()
+
+    def test_no_blessing_without_believers(self):
+        s, R = self.s, self.s.religion
+        g = R.new_god("豊穣", "テスト")
+        g["faith"] = 1000.0; R.stats["prayer_total"] += 1000.0
+        s.faith[: s.n][s.faith[: s.n] == g["id"]] = -1
+        R._pray_and_bless()
+        self.assertGreaterEqual(g["faith"], 1000.0)                    # 信者 0 なら量があっても加護しない（使わない）
 
     def test_dormancy_and_revival(self):
         s, R = self.s, self.s.religion

@@ -554,6 +554,8 @@ class Economy:
         sc["items"] = 1.0
         sc["double_held"] = 1.0
         sc["faith"] = max(1.0, s.religion.stats["prayer_total"])
+        sc["cult"] = max(1.0, s.legends.stats["cult_total"])
+        sc["faith_dup"] = 1.0
         sc.update(dungeon_monsters=1.0, dungeon_ore=max(1.0, s.dungeons.stats["ore_total"]),
                   dungeon_stone=max(1.0, s.dungeons.stats["stone_total"]), stone_held=max(1.0, s.dungeons.stats["stone_total"]))
         sc.update(food=max(1.0, s.settle.stats["stored"] + L["arrived_food"]),
