@@ -49,6 +49,7 @@ class Economy:
         return o["wallet"].get(c, 0.0)       # 国庫・商会・銀行は通貨ごとの財布
 
     def add(self, acc, c, v):
+        v = float(v)  # お金は必ず float64 で持つ（float32 が混ざると丸めのずれが積み上がる）
         k, o = acc
         if k == "p":
             if self.sim.cur[o] != c:
@@ -63,7 +64,7 @@ class Economy:
 
     def pay(self, src, dst, c, amt) -> float:
         """払えるだけ払う（持っている以上は払わない）。払った額を返す。"""
-        amt = min(amt, self.bal(src, c))
+        amt = float(min(amt, self.bal(src, c)))
         if amt <= 1e-9:
             return 0.0
         self.add(src, c, -amt)
@@ -71,6 +72,7 @@ class Economy:
         return amt
 
     def mint(self, c, dst, amt):
+        amt = float(amt)
         self.cur[c]["minted"] += amt
         self.stats["minted"] += amt
         self.add(dst, c, amt)

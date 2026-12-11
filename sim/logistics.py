@@ -82,7 +82,7 @@ class Logistics:
     def ship(self, good: str, qty: float, src, dst, owner: dict) -> dict | None:
         """src の在庫から qty を積み出す（在庫が足りなければ積めるだけ）。owner は代金の精算に使う。"""
         k = STORE_KEY[good]
-        qty = min(qty, src.get(k, 0.0))
+        qty = float(min(qty, src.get(k, 0.0)))  # 荷の量も float64 で持つ
         if qty <= 1e-9 or src["id"] == dst["id"]:
             return None
         src[k] = src.get(k, 0.0) - qty
