@@ -11,6 +11,11 @@ import time
 from .sim import Sim
 
 
+def _plain(o):
+    """numpy の数値などを JSON に書ける形にする（保存で止まらないように）。"""
+    return o.item() if hasattr(o, "item") else str(o)
+
+
 def run(seed: int, hours: float, every_h: float = 2, live: str | None = None) -> dict:
     """live を指定すると、途中経過を 1 行ずつ追記する（長い検証の途中でも確認できる）。"""
     import resource
@@ -28,7 +33,7 @@ def run(seed: int, hours: float, every_h: float = 2, live: str | None = None) ->
             row["rss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
             rows.append(row); nxt += every_h
             if out:
-                out.write(json.dumps(row, ensure_ascii=False) + "\n"); out.flush()
+                out.write(json.dumps(row, ensure_ascii=False, default=_plain) + "\n"); out.flush()
     rows.append(s.snapshot())
     if out:
         out.close()
@@ -63,13 +68,13 @@ def main():
     ap.add_argument("--bench", type=int, default=0, help="負荷試験: 生存個体数")
     a = ap.parse_args()
     if a.bench:
-        print(json.dumps(bench(a.bench), ensure_ascii=False)); return
+        print(json.dumps(bench(a.bench), ensure_ascii=False, default=_plain)); return
     import os
     os.makedirs("docs/runs", exist_ok=True)
     res = []
     for sd in a.seeds:  # シードごとに保存（途中経過は docs/runs/seed{N}_live.jsonl）
         r = run(sd, a.hours, live=f"docs/runs/seed{sd}_live.jsonl")
-        json.dump(r, open(f"docs/runs/seed{sd}.json", "w"), ensure_ascii=False, indent=1)
+        json.dump(r, open(f"docs/runs/seed{sd}.json", "w"), ensure_ascii=False, default=_plain, indent=1)
         res.append(r)
     for r in res:
         last = r["timeline"][-1]
@@ -81,7 +86,7 @@ def main():
               f"移住 {last['migrations']} 倉に入れた {round(last['stored'])} 配った {round(last['shared'])} 学習 {last['learning']} "
               f"国家 {last['nations']} 建国 {last['nations_founded']} 戦争 {last['wars']} 戦死 {last['deaths_war']} 経済 {last['economy']}")
     if a.out:
-        json.dump(res, open(a.out, "w"), ensure_ascii=False, indent=1)
+        json.dump(res, open(a.out, "w"), ensure_ascii=False, default=_plain, indent=1)
 
 
 if __name__ == "__main__":
