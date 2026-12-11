@@ -151,6 +151,7 @@ class TestFiscalAndTrade(unittest.TestCase):
 
     def test_austerity_cuts_spending(self):
         e, n = self.c.economy, self.ns[0]
+        n["wage_mult"] = 1.0                                              # （fixture の国がすでに緊縮していても、元の水準から）
         e.mint(n["cur"], ("t", n), 1e6)                                   # 国庫に十分なお金がある時
         f0 = n.get("fin", {}).get("wages", 0.0)
         e._budget(n)
