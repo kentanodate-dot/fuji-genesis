@@ -213,6 +213,8 @@ class Monsters:
                     continue
                 if s.comp[st["y"], st["x"]] != m.get("comp"):            # 海の向こうの集落は襲えない
                     continue
+                if st.get("nation", -1) in m.get("pacts", []):            # 争わない取り決めのある国の集落は襲わない
+                    continue
                 p = KINDS[m["kind"]]["aggr"] * (2.0 if m["hungry"] else 1.0)
                 if s.rng.random() < p:
                     self._fight(m, st, raid=True)
@@ -229,6 +231,7 @@ class Monsters:
         from . import growth as G
         order = mem[np.argsort(-(s.job[mem] == G.J_HUNTER).astype(int) * 100 - s.ability[mem, G.F_COMBAT])]
         n = min(len(order), 6 if m["kind"] != "ドラゴン" else 40)
+        s.equipment.arm(order[:n], st)
         people = [C.person(int(i), st) for i in order[:n]]
         pack = [x for x in self.alive_list() if x["kind"] == m["kind"] and abs(x["x"] - m["x"]) + abs(x["y"] - m["y"]) <= 4][:8]
         mons = [C.monster(x) for x in pack]
@@ -236,6 +239,8 @@ class Monsters:
             self.stats["raids"] += 1
             st["raided_t"] = s.t
             r = C.battle(mons, people, (st["x"], st["y"]), "monster", names=(f"{m['kind']}の群れ", st["name"]))
+            if r.get("rec"):
+                r["rec"]["defenders"] = [int(i) for i in order[:n]]   # 守り手（防衛の功績に使う）
             if r["winner"] == 0:                              # 守りきれなければ倉が荒らされる（魔物が食べる）
                 loss = st["store"] * 0.2
                 st["store"] -= loss
@@ -252,7 +257,7 @@ class Monsters:
 
     def audit(self) -> dict:
         alive = len(self.alive_list())
-        return {"monsters": alive - (self.stats["spawned"] + self.stats["bred"] - self.stats["died"])}
+        return {"monsters": alive - (self.stats["spawned"] + self.stats["bred"] + self.stats.get("from_dungeon", 0) - self.stats["died"])}
 
     def summary(self) -> dict:
         al = self.alive_list()

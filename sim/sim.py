@@ -64,7 +64,10 @@ class Sim:
               "sex": np.int8, "last_birth": np.int64, "fail_x": np.int16, "fail_y": np.int16, "pref": np.float32, "job": np.int8,
               "cash": np.float64, "cur": np.int16, "deposit": np.float64,  # 所持金・持っている通貨（-1 なし）・預金
               "know": np.int64, "mana": np.float32, "mana_max": np.float32, "affinity": np.int8,  # 知っている技術（ビット）・魔力・属性
-              "hp": np.float32, "sick": np.int8, "kills": np.int32}  # 体力（けが・戦闘）・病気（0 健康 1 病気 2 うつる病気）・倒した数
+              "hp": np.float32, "sick": np.int8, "kills": np.int32, "weapon": np.int32, "armor": np.int32,
+              "adv_pts": np.int32, "adv_rank": np.int8,  # 冒険者の功績とランク（F〜S）
+              "faith": np.int16, "faith2": np.int16,  # 主な信仰・2 つ目の信仰（神の ID、-1 なし）
+              "revere": np.int32}  # 崇敬している英雄（人物 ID、-1 なし）  # 持っている武器・鎧（品の ID、-1 なし）  # 体力（けが・戦闘）・病気（0 健康 1 病気 2 うつる病気）・倒した数
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32)}
 
@@ -108,13 +111,21 @@ class Sim:
         self.ecology = Ecology(self)
         self.monsters = Monsters(self)
         self.combat = Combat(self)
+        from .equipment import Equipment
+        self.equipment = Equipment(self)
+        from .dungeon import Dungeons
+        self.dungeons = Dungeons(self)
+        from .legend import Legends
+        from .religion import Religion
+        self.legends = Legends(self)
+        self.religion = Religion(self)
 
     # ---- 配列 ----
     def _grow(self, new_cap: int):
         """配列を広げる（ID は配列の番号のまま。中身はそのまま移す）。"""
         for f, dt in self.FIELDS.items():
             old = getattr(self, f)
-            fill = -1 if f in ("mother", "father", "fail_x", "fail_y", "cur") else 0
+            fill = -1 if f in ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere") else 0
             a = np.full(new_cap, fill, dt)
             a[: old.size] = old
             setattr(self, f, a)
@@ -152,6 +163,10 @@ class Sim:
         self.cash[i], self.cur[i], self.deposit[i] = 0.0, -1, 0.0
         self.know[i] = 0
         self.hp[i], self.sick[i], self.kills[i] = 100.0, 0, 0
+        self.weapon[i] = self.armor[i] = -1
+        self.adv_pts[i], self.adv_rank[i] = 0, 0
+        self.faith[i] = self.faith2[i] = -1
+        self.revere[i] = -1
         if hasattr(self, "magic"):
             self.magic.born(i)
         self.ranks[i] = ranks if ranks is not None else G.draw_ranks(self.rng, 1)[0]
@@ -205,6 +220,10 @@ class Sim:
             self.tech.nation_spread()
             self.ecology.step()
             self.monsters.step()
+            self.equipment.step()
+            self.dungeons.step()
+            self.legends.step()
+            self.religion.step()
         self.nations.step(self.ticks)
         self.ticks += 1
         self.t += dt
@@ -354,5 +373,9 @@ class Sim:
                 "economy": self.economy.summary(), **self.economy.stats, **self.economy.firms.stats, **self.economy.log.stats,
                 "tech": self.tech.summary(), "magic": self.magic.summary(), **self.tech.stats, **self.magic.stats,
                 "ecology": self.ecology.summary(), "monsters": self.monsters.summary(), **self.monsters.stats, **self.combat.stats,
+                "equipment": self.equipment.summary(), **self.equipment.stats,
+                "dungeons": self.dungeons.summary(), **{f"dg_{k}": v for k, v in self.dungeons.stats.items()},
+                "legends": self.legends.summary(), **{f"lg_{k}": v for k, v in self.legends.stats.items()},
+                "religion": self.religion.summary(), **{f"rl_{k}": v for k, v in self.religion.stats.items()},
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

@@ -170,6 +170,8 @@ class TestFiscalAndTrade(unittest.TestCase):
         kids = np.nonzero(s.alive[: s.n] & (s.mother[: s.n] >= 0))[0]
         k = next(int(k) for k in kids if s.alive[s.mother[k]] and s.cash[k] <= 1e-9)
         m = int(s.mother[k])
+        if s.cash[m] > 0:
+            e.burn(int(s.cur[m]), ("p", m), float(s.cash[m]))          # 持っていたお金は正式に回収（記録なしに消さない）
         s.cash[m], s.cur[m] = 0.0, -1
         e.mint(st["cur"], ("p", m), 50.0)
         st["store"] += 30.0

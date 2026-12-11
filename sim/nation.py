@@ -561,6 +561,8 @@ class Nations:
         score = (s.job[ids] == G.J_HUNTER) * 100 + s.ability[ids, G.F_COMBAT] + s.rng.random(ids.size)
         pick = ids[np.argsort(-score)[:k]]
         home = {x["id"]: x for x in sts}
+        for x in sts:
+            s.equipment.arm(pick[s.settle.home[pick] == x["id"]], x)   # 武器庫から装備を持たせる
         from .sim import NEED
         for x in sts:                                          # 補給: 出陣する兵の食料を集落の倉から出す。足りなければ空腹で戦う
             mine = pick[s.settle.home[pick] == x["id"]]
