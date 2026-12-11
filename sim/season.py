@@ -15,6 +15,7 @@ from __future__ import annotations
 import numpy as np
 
 from .config import FIXED
+from .underground import SHELTER as SHELTER_UG
 from .world import T
 
 OMEN, STRIKE = 0.8, 0.9
@@ -117,10 +118,13 @@ class EndTimes:
             st["store"] -= gone
             s.settle.stats["spoiled"] = s.settle.stats.get("spoiled", 0.0) + gone   # 倉の食料が失われた（傷んだ扱い）
             mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
-            die = mem[s.rng.random(mem.size) < hit * 0.15]
+            p = np.full(mem.size, hit * 0.15)
+            p[: s.underground.sheltered(st, mem).size] *= SHELTER_UG       # 地下都市に住む人は被害が小さい
+            die = mem[s.rng.random(mem.size) < p]
             s.alive[die] = False
             s.mark_dead(die, 7)
             self.stats["deaths_disaster"] += int(die.size)
+        s.underground.on_strike()                                          # 地下の落盤
         drop = float(s.magic.mana.sum()) * 0.5                             # 終焉で自然の魔力も減る
         s.magic.mana *= 0.5
         s.magic.stats["mana_used"] += drop
@@ -224,6 +228,8 @@ def make_legacy(sim) -> dict:
                       "books": int(st.get("books", 0)), "houses": int(st.get("houses", 0)), "state": 0.6 if st.get("foresee") else 0.4,
                       "materials": float(st.get("houses", 0)) * 0.5, "lang": st.get("lang"),
                       "decoded": 0.0, "found_by": None, "fate": None})
+    ug, ug_ruins = s.underground.legacy(season)                # 坑道は崩れて 6 割が残る。地下都市は遺跡に
+    ruins.extend(ug_ruins)
     roads = [{"a": [k[0], k[1]], "season": season} for k in s.economy.log.roads]
     items = s.equipment.items
     kept, decayed = 0, 0
@@ -288,14 +294,15 @@ def make_legacy(sim) -> dict:
                "survivors": [f"S{season}-P{i}" for i in range(s.n) if s.alive[i]],   # 上限で止めた時の生存者（記録する。引き継がない）
                "deaths": {"寿命": s.stats["deaths_age"], "餓死": s.stats["deaths_starve"], "病死": s.tech.stats["deaths_disease"],
                           "戦死": s.nations.stats["deaths_war"], "魔物": s.monsters.stats["deaths_monster"],
-                          "災害": s.endtimes.stats["deaths_disaster"], "終焉の飢え": s.endtimes.stats["deaths_end_starve"]}}
+                          "災害": s.endtimes.stats["deaths_disaster"], "終焉の飢え": s.endtimes.stats["deaths_end_starve"],
+                          "魔力の枯渇": s.peoples.stats["deaths_mana"], "海難": s.ocean.stats["drowned"], "落盤": s.underground.stats["deaths_cave"]}}
     return {"version": 1, "season": season, "seed": s.seed,
             "world": {"terrain": w.terrain.copy(), "elev": w.elev.copy(), "fuji": w.fuji, "food_cap_end": w.food_cap.copy(),
                       "wood": w.wood.copy(), "wood_cap": w.wood_cap.copy(),
                       "land_ratio": float(w.walkable.mean())},
             "mana": s.magic.mana.copy(),
             # 魔力の容量は災害の前のもの（終焉で一時的に 0 になった容量を引き継ぐと、次の期に魔力が戻らない）。地形の変化（海）は 0
-            "mana_cap": np.where(w.walkable, getattr(s.endtimes, "mcap0", s.magic.cap), 0.0), "deposits": [dict(d) for d in s.magic.deposits],
+            "mana_cap": np.where(w.walkable, getattr(s.endtimes, "mcap0", s.magic.cap), 0.0), "deposits": [dict(d) for d in s.magic.deposits], "underground": ug,
             "animals": s.ecology.pop.copy(), "extinct": dict(s.ecology.extinct),
             "monsters": s.monsters.list, "dungeons": s.dungeons.list, "items": items, "gods": s.religion.gods,
             "fish": s.ocean.fish.copy(),
@@ -379,6 +386,9 @@ def apply_legacy(sim, lg: dict):
         s.ocean.fish = f + rec
         s.season_ledger["fish_interlude"] = float(rec.sum())
         s.ocean.fish_initial = float(s.ocean.fish.sum())
+    if lg.get("underground"):                                 # 古い坑道（崩れた残り）。間の時代に崩れた分は記録
+        s.underground.apply(lg["underground"])
+        s.season_ledger["ug_interlude_collapse"] = lg["underground"].get("collapsed_interlude", 0.0)
     s.language.langs = lg.get("langs", s.language.langs)    # 言語（死語も）を引き継ぐ
     s.peoples.fuji_w = np.array(lg["fuji_w"]) if "fuji_w" in lg else s.peoples.fuji_w   # 富士出生の重み（前の期の繁栄で変わる）
     s.peoples.recognized = dict(lg.get("recognized", {}))    # 過去に認められた新種族
