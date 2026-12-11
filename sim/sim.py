@@ -322,6 +322,8 @@ class Sim:
         self.hunger[idx] += PARAMS["hunger_per_tick"]
         self.hunger[idx[self.species[idx] == 6]] = 0.0   # 不死族は食べ物で生きない（魔力で生きる: peoples.py）
         self.age[idx] += dt
+        everyone = idx
+        idx = idx[~self.aboard[idx]]                       # 船の上の人は陸の行動（採食・移動）をしない（食事は船の備え: ocean）
         x, y = self.x[idx].astype(np.int32), self.y[idx].astype(np.int32)
         self.explored[y, x] = True
         hungry = self.hunger[idx] > 40
@@ -364,7 +366,8 @@ class Sim:
         if bad.size:
             self.fail_x[bad], self.fail_y[bad] = self.x[bad], self.y[bad]
             self.stats["fail_memories"] += int(bad.size)
-        # 死亡（飢え・寿命）
+        # 死亡（飢え・寿命）: 船の上の人も
+        idx = everyone
         full = self.hunger[idx] >= 100
         self.hunger[idx] = np.minimum(self.hunger[idx], 100)
         self.starve[idx] = np.where(full, self.starve[idx] + 1, 0)

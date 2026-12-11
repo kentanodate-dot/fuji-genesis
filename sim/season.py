@@ -143,6 +143,9 @@ class EndTimes:
         s.magic.stats["mana_used"] += over
         from .sim import land_components
         s.comp = land_components(w.walkable)
+        s.ocean.refresh()                                     # 海岸・魚の収容力・航路・港を作り直す
+        if hasattr(self, "fishK0"):
+            self.fishK0 = s.ocean.K.copy()
 
     def _collapse(self):
         """食料生産の崩壊: 災害からシーズンの終わりまでに、植物の収容力と回復がちょうど 0 になる（灰・地割れ・寒冷化）。
@@ -230,6 +233,8 @@ def make_legacy(sim) -> dict:
                       "decoded": 0.0, "found_by": None, "fate": None})
     ug, ug_ruins = s.underground.legacy(season)                # 坑道は崩れて 6 割が残る。地下都市は遺跡に
     ruins.extend(ug_ruins)
+    sea_end, port_ruins = s.ocean.legacy(season)                # 残った船・港（港跡は遺跡に）
+    ruins.extend(port_ruins)
     roads = [{"a": [k[0], k[1]], "season": season} for k in s.economy.log.roads]
     items = s.equipment.items
     kept, decayed = 0, 0
@@ -302,7 +307,7 @@ def make_legacy(sim) -> dict:
                       "land_ratio": float(w.walkable.mean())},
             "mana": s.magic.mana.copy(),
             # 魔力の容量は災害の前のもの（終焉で一時的に 0 になった容量を引き継ぐと、次の期に魔力が戻らない）。地形の変化（海）は 0
-            "mana_cap": np.where(w.walkable, getattr(s.endtimes, "mcap0", s.magic.cap), 0.0), "deposits": [dict(d) for d in s.magic.deposits], "underground": ug,
+            "mana_cap": np.where(w.walkable, getattr(s.endtimes, "mcap0", s.magic.cap), 0.0), "deposits": [dict(d) for d in s.magic.deposits], "underground": ug, "sea_end": sea_end,
             "animals": s.ecology.pop.copy(), "extinct": dict(s.ecology.extinct),
             "monsters": s.monsters.list, "dungeons": s.dungeons.list, "items": items, "gods": s.religion.gods,
             "fish": s.ocean.fish.copy(),
@@ -361,7 +366,7 @@ def apply_legacy(sim, lg: dict):
     Mo.stats.update(spawned=alive, bred=0, died=0, from_dungeon=0)    # 引き継いだ生きている魔物を始まりの数に
     for m in Mo.list:
         m["comp"] = int(s.comp[m["y"], m["x"]]) if 0 <= m["y"] < w.h else -1
-        if m["alive"] and not w.walkable[m["y"], m["x"]]:
+        if m["alive"] and bool(w.walkable[m["y"], m["x"]]) == bool(m.get("sea")):   # 海の魔物は陸に、陸の魔物は海になった所では住めない
             Mo.die(m["id"], "地形の変化で住む場所を失った")
             Mo.stats["spawned"] += 0
     D = s.dungeons

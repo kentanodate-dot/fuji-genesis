@@ -107,10 +107,20 @@ class Monsters:
     # ---------- 暮らし ----------
     def _live(self, m):
         s = self.sim
-        if m.get("sea"):                                         # 海の魔物は海で暮らす（ocean.py）。寿命だけここで
+        if m.get("sea"):                                         # 海の魔物は海で暮らす（ocean.py が動きと食事）。ここは寿命・飢え・育ち
             m["age"] = m.get("age", 0) + 1
             if m["age"] > LIFE[m["kind"]]:
-                self.die(m["id"], "寿命で死んだ")
+                self.stats["old_age"] = self.stats.get("old_age", 0) + 1
+                return self.die(m["id"], "寿命で死んだ")
+            if m.get("hungry"):
+                m["hp"] -= m["hp_max"] * 0.05                    # 魚がいないと弱っていく
+                if m["hp"] <= 0:
+                    self.stats["starved"] += 1
+                    return self.die(m["id"], "飢えて死んだ")
+            else:
+                m["exp"] += 1.0
+                m["hp"] = min(m["hp_max"], m["hp"] + m["hp_max"] * 0.05)
+                self._grow(m)
             return
         m["age"] = m.get("age", 0) + 1
         if m["age"] > LIFE[m["kind"]]:
