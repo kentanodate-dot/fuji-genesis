@@ -189,3 +189,53 @@ class TestCrowd(unittest.TestCase):
         for _ in range(30):
             s.step()
         self.assertGreater(s.stats["crowd_avoid"], 0)              # 混雑を避けた回数が数えられている
+
+
+class TestNations(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.s = run_hours(1, 30)
+
+    def test_gov_names_and_novel(self):
+        from sim.nation import gov_name
+        self.assertEqual(gov_name({"select": "世襲", "power": 0.8, "voice": 0.2}), ("王政", False))
+        self.assertEqual(gov_name({"select": "選挙", "power": 0.4, "voice": 0.7}), ("民主制", False))
+        self.assertTrue(gov_name({"select": "実力", "power": 0.4, "voice": 0.9})[1])  # 既存の型に無い組合せは独自体制
+
+    def test_nations_formed_and_consistent(self):
+        s, N = self.s, self.s.nations
+        self.assertGreater(N.stats["nations_founded"], 0)
+        owner = {}
+        for n in N.list:
+            for sid in n["settlements"]:
+                self.assertNotIn(sid, owner)                      # 1 つの集落は 1 つの国だけ
+                owner[sid] = n["id"]
+                self.assertEqual(s.settle.list[sid].get("nation"), n["id"])
+            if n["alive"]:
+                self.assertTrue(N.capital(n)["alive"])
+
+    def test_population_balance_with_war(self):
+        s = self.s
+        born = s.stats["fuji_births"] + s.settle.stats["natural_births"]
+        dead = s.stats["deaths_starve"] + s.stats["deaths_age"] + s.nations.stats["deaths_war"]
+        self.assertEqual(born - dead, int(s.alive[: s.n].sum()))  # 生まれた − 死んだ = 生きている
+
+    def test_succession_picks_living_member(self):
+        s, N = self.s, self.s.nations
+        n = next(x for x in N.list if x["alive"])
+        old = n["leader"]
+        s.alive[old] = False
+        mem = N.members(n)
+        N._succession(n, mem[s.adults(mem)])
+        self.assertNotEqual(n["leader"], old)
+        self.assertTrue(s.alive[n["leader"]])
+        self.assertIn(int(s.settle.home[n["leader"]]), n["settlements"])
+        s.alive[old] = True
+
+    def test_diplomacy_only_same_land(self):
+        s, N = self.s, self.s.nations
+        for (a, b), r in N.rel.items():
+            if r["treaty"] or r["war"]:
+                ca, cb = N.capital(N.list[a]), N.capital(N.list[b])
+                if ca and cb and N.list[a]["alive"] and N.list[b]["alive"]:
+                    self.assertEqual(s.comp[ca["y"], ca["x"]], s.comp[cb["y"], cb["x"]])  # 海の向こうの国とは結ばない

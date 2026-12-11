@@ -173,7 +173,8 @@ class Settlements:
         prod = s.ability[workers, G.F_PROD] + s.ranks[workers, G.F_PROD] * 2
         res = s.ability[workers, G.F_RESEARCH] + s.ranks[workers, G.F_RESEARCH] * 2
         order = list(np.argsort(-prod))
-        jobs = np.where(s.bravery[workers] > 0.5, G.J_HUNTER, G.J_GATHER).astype(np.int8)
+        brave = 0.35 if st.get("policy") == "軍備" else 0.5  # 軍備の国は狩人（兵）が増える
+        jobs = np.where(s.bravery[workers] > brave, G.J_HUNTER, G.J_GATHER).astype(np.int8)
         taken = np.zeros(workers.size, bool)
         for want, j in ((n_build, G.J_BUILDER), (n_farm, G.J_FARMER)):
             k = 0
@@ -208,7 +209,8 @@ class Settlements:
         s.tx[calm[ok & ~kid]], s.ty[calm[ok & ~kid]] = tx[ok & ~kid], ty[ok & ~kid]
 
     def _expand(self, st, mem):
-        r = min(14, RADIUS + mem.size // 25)  # 人口が増えたら土地を広げる
+        kai = st.get("policy") == "開拓"  # 国の方針: 開拓なら土地を広げやすい
+        r = min(18 if kai else 14, RADIUS + mem.size // (18 if kai else 25))  # 人口が増えたら土地を広げる
         if r > st["radius"]:
             st["radius"] = r
             self._claim(st)
@@ -321,11 +323,12 @@ class Settlements:
     def _research_and_lead(self, st, workers):
         s = self.sim
         res = workers[s.job[workers] == G.J_RESEARCH]
-        st["research"] += float((1 + s.ability[res, G.F_RESEARCH] / 100).sum())
-        s.gain(res, G.F_RESEARCH, 2.0)
+        pol = st.get("policy")  # 国の方針: 研究・軍備
+        st["research"] += float((1 + s.ability[res, G.F_RESEARCH] / 100).sum()) * (1.5 if pol == "研究" else 1.0)
+        s.gain(res, G.F_RESEARCH, 3.0 if pol == "研究" else 2.0)
         lead = workers[s.job[workers] == G.J_LEADER]
         s.gain(lead, G.F_LEAD, 2.0)
-        s.gain(workers[np.isin(s.job[workers], (G.J_HUNTER,))], G.F_COMBAT, 0.5)
+        s.gain(workers[np.isin(s.job[workers], (G.J_HUNTER,))], G.F_COMBAT, 1.0 if pol == "軍備" else 0.5)
 
     def _migrate(self, st, adult, fed):
         """食料不足が 3 回続いたら、大人の一部が集落を出て遠くの土地へ（新しい集落を作ることがある）。"""

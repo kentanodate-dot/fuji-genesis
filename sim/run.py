@@ -33,7 +33,9 @@ def run(seed: int, hours: float, every_h: float = 2, live: str | None = None) ->
         out.close()
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
     return {"seed": seed, "wall_s": round(time.time() - t0, 1), "cpu_s": round(time.process_time() - c0, 1), "max_rss_mb": rss,
-            "fuji": s.world.fuji, "timeline": rows, "events": s.events[:30]}
+            "fuji": s.world.fuji, "timeline": rows, "events": s.events[:30],
+            "nation_events": [e for e in s.events if e.get("nation") is not None][:400],
+            "nations": [{k: v for k, v in n.items() if k not in ("pv", "last")} for n in s.nations.list]}
 
 
 def bench(n_alive: int, ticks: int = 60) -> dict:
@@ -75,7 +77,8 @@ def main():
               f"餓死 {last['deaths_starve']} 寿命 {last['deaths_age']} 採集 {last['gather']} 狩猟 {last['hunt']} 探索率 {last['explored']} "
               f"集落 {last['settlements']}（残 {last['living_settlements']}） 家 {last['houses']} 農業 {last['farms_discovered']} 畑 {last['farm_tiles']} 木材 {round(last['wood_cut'])} "
               f"自然出生 {last['natural_births']} 子ども {last['children']} 種族 {last['species']} 同時採食で食べられず {last['eat_blocked']} "
-              f"移住 {last['migrations']} 倉に入れた {round(last['stored'])} 配った {round(last['shared'])} 学習 {last['learning']}")
+              f"移住 {last['migrations']} 倉に入れた {round(last['stored'])} 配った {round(last['shared'])} 学習 {last['learning']} "
+              f"国家 {last['nations']} 建国 {last['nations_founded']} 戦争 {last['wars']} 戦死 {last['deaths_war']}")
     if a.out:
         json.dump(res, open(a.out, "w"), ensure_ascii=False, indent=1)
 
