@@ -530,6 +530,7 @@ class Economy:
         wood = sum(x["wood"] for x in sl)
         out["wood"] = wood - (st_["wood_cut"] + s.inheritance.stats.get("ruin_materials", 0.0) - st_["wood_used"] - self.stats["wood_to_tools"] - L["road_wood"] - L["warehouse_wood"]
                               - s.tech.stats.get("school_wood", 0.0) - s.equipment.stats["equip_wood"] - s.equipment.stats["repair_wood"]
+                              - s.ocean.stats["port_wood"] - s.ocean.stats["ship_wood"]
                               - L["shipped_wood"] + L["arrived_wood"])
         tools = sum(x.get("tools", 0.0) for x in sl)
         out["tools"] = tools - (self.stats["tools_made"] - self.stats["tools_worn"] - L["shipped_tools"] + L["arrived_tools"])
@@ -540,6 +541,7 @@ class Economy:
         out.update(s.equipment.audit())  # 装備の数・同じ品を 2 人が持っていないか
         out.update(s.dungeons.audit())   # ダンジョンの魔物・鉱石・魔石
         out.update(s.religion.audit())   # 信仰の量
+        out.update(s.ocean.audit())      # 魚・船
         fs = F.stats  # 未収金: 発生 = 払った + 貸倒れ + 残り
         out["receivables"] = fs.get("receivable_new", 0.0) - fs.get("receivable_paid", 0.0) - fs.get("receivable_lost", 0.0) - F.receivables()
         return out
@@ -555,6 +557,7 @@ class Economy:
         sc["items"] = 1.0
         sc["double_held"] = 1.0
         sc["faith"] = max(1.0, s.religion.stats["prayer_total"])
+        sc.update(s.ocean.audit_scale())
         sc["cult"] = max(1.0, s.legends.stats["cult_total"])
         sc["faith_dup"] = 1.0
         sc.update(dungeon_monsters=1.0, dungeon_ore=max(1.0, s.dungeons.stats["ore_total"]),

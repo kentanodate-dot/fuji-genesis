@@ -157,6 +157,12 @@ class EndTimes:
         s.magic.mana = np.minimum(s.magic.mana, newcap)
         s.magic.stats["mana_used"] += over
         self.stats["mana_lost"] += over
+        if not hasattr(self, "fishK0"):
+            self.fishK0 = s.ocean.K.copy()
+        s.ocean.K = self.fishK0 * (1 - frac)                 # 海の食物連鎖も崩れる（漁で生き延びることはない）
+        lost = np.maximum(0.0, s.ocean.fish - s.ocean.K)
+        s.ocean.fish -= lost
+        s.ocean.stats["fish_lost"] = s.ocean.stats.get("fish_lost", 0.0) + float(lost.sum())
         w.food_cap = (self.cap0 * (1 - frac)).astype(np.float32)
         w.regen = (self.reg0 * (1 - frac)).astype(np.float32)
         w.food = np.minimum(w.food, w.food_cap)
@@ -283,6 +289,7 @@ def make_legacy(sim) -> dict:
             "mana": s.magic.mana.copy(), "mana_cap": s.magic.cap.copy(), "deposits": [dict(d) for d in s.magic.deposits],
             "animals": s.ecology.pop.copy(), "extinct": dict(s.ecology.extinct),
             "monsters": s.monsters.list, "dungeons": s.dungeons.list, "items": items, "gods": s.religion.gods,
+            "fish": s.ocean.fish.copy(),
             "souls": perm_souls, "ruins": ruins, "langs": s.language.langs, "fuji_w": s.peoples.next_weights(),
             "recognized": s.peoples.recognized,
             "species_seasons": list(getattr(s, "species_seasons", [])) + [{"season": season, "peak": dict(s.peoples.peak),
@@ -352,6 +359,11 @@ def apply_legacy(sim, lg: dict):
     R.stats["prayer_total"] = sum(g["faith"] for g in R.gods)     # 引き継いだ信仰の量を始まりに
     s.legends.souls_perm = lg["souls"]
     s.ruins = lg["ruins"]
+    if "fish" in lg:                                          # 魚は残りの数から（地形の変わった海の収容力まで）
+        from .ocean import Ocean
+        s.ocean = Ocean(s)
+        s.ocean.fish = np.minimum(lg["fish"], s.ocean.K)
+        s.ocean.fish_initial = float(s.ocean.fish.sum())
     s.language.langs = lg.get("langs", s.language.langs)    # 言語（死語も）を引き継ぐ
     s.peoples.fuji_w = np.array(lg["fuji_w"]) if "fuji_w" in lg else s.peoples.fuji_w   # 富士出生の重み（前の期の繁栄で変わる）
     s.peoples.recognized = dict(lg.get("recognized", {}))    # 過去に認められた新種族

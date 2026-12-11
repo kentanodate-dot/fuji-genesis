@@ -26,12 +26,13 @@ KINDS = {
     "魔狼": {"hp": 50, "atk": 10, "def": 2, "diet": "動物", "mana": 80, "evolve": ("大魔狼", 6), "elem": 2, "breed": 0.01, "aggr": 0.1},
     "大魔狼": {"hp": 140, "atk": 22, "def": 5, "diet": "動物", "mana": 0, "evolve": None, "elem": 2, "breed": 0.0, "aggr": 0.15},
     "オーク": {"hp": 90, "atk": 14, "def": 4, "diet": "動物", "mana": 150, "evolve": None, "elem": 3, "breed": 0.01, "aggr": 0.2},
+    "大海蛇": {"hp": 300, "atk": 30, "def": 8, "diet": "魚", "mana": 300, "evolve": None, "elem": 1, "breed": 0.0, "aggr": 0.0},
     "ドラゴン": {"hp": 1500, "atk": 120, "def": 30, "diet": "動物と魔力", "mana": 3000, "evolve": None, "elem": 0, "breed": 0.0, "aggr": 0.05},
 }
 SPAWN = ["スライム", "ゴブリン", "魔狼", "オーク", "ドラゴン"]
 SPAWN_R = {"スライム": 2, "ゴブリン": 3, "魔狼": 6, "オーク": 10, "ドラゴン": 15}     # 魔力を集める範囲（半径）
 SPAWN_P = {"スライム": 0.02, "ゴブリン": 0.02, "魔狼": 0.02, "オーク": 0.01, "ドラゴン": 0.002}
-LIFE = {"スライム": 150, "ビッグスライム": 300, "ゴブリン": 300, "ホブゴブリン": 500, "魔狼": 400, "大魔狼": 700, "オーク": 500,
+LIFE = {"大海蛇": 2000, "スライム": 150, "ビッグスライム": 300, "ゴブリン": 300, "ホブゴブリン": 500, "魔狼": 400, "大魔狼": 700, "オーク": 500,
         "ドラゴン": 50000}   # 寿命（10 分の回数）
 BREED_GAP = 30           # 繁殖の間隔（10 分の回数）
 MAX_ALIVE = 300
@@ -106,6 +107,11 @@ class Monsters:
     # ---------- 暮らし ----------
     def _live(self, m):
         s = self.sim
+        if m.get("sea"):                                         # 海の魔物は海で暮らす（ocean.py）。寿命だけここで
+            m["age"] = m.get("age", 0) + 1
+            if m["age"] > LIFE[m["kind"]]:
+                self.die(m["id"], "寿命で死んだ")
+            return
         m["age"] = m.get("age", 0) + 1
         if m["age"] > LIFE[m["kind"]]:
             self.stats["old_age"] = self.stats.get("old_age", 0) + 1
@@ -208,6 +214,8 @@ class Monsters:
         """縄張りに集落がある魔物は、飢えていたり気が荒かったりすると襲う。襲われた集落は討伐に出る。"""
         s = self.sim
         for m in self.alive_list():
+            if m.get("sea"):
+                continue                                         # 海の魔物は陸の集落を襲わない（船を襲う）
             for st in s.settle.list:
                 if not st["alive"] or abs(st["x"] - m["x"]) + abs(st["y"] - m["y"]) > m["radius"]:
                     continue
