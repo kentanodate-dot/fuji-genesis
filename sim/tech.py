@@ -338,6 +338,7 @@ class Tech:
             m = 0.4
         elif has(st, 4):
             m = 0.7
+        m *= st.get("bless_heal", 1.0)            # 癒しの神の加護
         if has(st, 17) and st.get("healing"):
             m *= 1 - 0.4 * float(st["healing"])   # 術者の数と適性による効き
         return m

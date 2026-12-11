@@ -164,6 +164,7 @@ class Settlements:
     def _assign_jobs(self, st, workers, mem):
         """集落の需要（畑・家・食料）と本人の能力・才能で職業を決める。転職しても職業ごとの経験は残る。"""
         s = self.sim
+        workers = workers[s.job[workers] != G.J_ADVENTURER]   # 冒険者は自分で選んだ仕事（割り振り直さない）
         if workers.size == 0:
             return
         old = s.job[workers].copy()
@@ -326,7 +327,7 @@ class Settlements:
             f = st["farm"]
             farmers = max(1, int(np.count_nonzero(s.job[workers] == G.J_FARMER)))
             tool = 0.15 * min(1.0, st.get("tools", 0.0) / farmers)                # 道具があると多く収穫できる
-            take = np.maximum(0, w.food[f[:, 0], f[:, 1]] - 3) * min(0.9, (0.5 + tool) * self.sim.tech.harvest_mult(st))  # 技術で増える（土地にある分まで）
+            take = np.maximum(0, w.food[f[:, 0], f[:, 1]] - 3) * min(0.9, (0.5 + tool) * self.sim.tech.harvest_mult(st) * st.get("bless_harvest", 1.0))  # 技術で増える（土地にある分まで）
             room = cap - st["store"]
             if take.sum() > room:
                 take *= room / take.sum()

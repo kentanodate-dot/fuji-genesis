@@ -36,11 +36,17 @@ class Combat:
         from .tech import has
         s = self.sim
         lv = float(G.level_of(s.exp[i, G.F_COMBAT]))
-        weapon = 0.5 if (st is not None and has(st, 13) and st.get("tools", 0) > 0) else 0.0    # 金属の武器（冶金）
+        e_atk, e_def, e_rng, e_elem, kind = s.equipment.bonus(int(i))                          # 装備の効果（本人の能力とは別）
         mage = s.mana[i] >= 5 and (int(s.know[i]) >> 16 & 1)                                     # 魔法理論を知り魔力がある
-        archer = (s.job[i] == G.J_HUNTER) and s.bravery[i] < 0.6
-        return {"ref": ("p", int(i)), "atk": (5 + s.ability[i, G.F_COMBAT] / 10 + lv) * (1 + weapon),
-                "def": 1 + lv * 0.3 + weapon * 2, "range": 5 if mage else (4 if archer else 1), "mage": bool(mage), "bow": bool(archer),
+        archer = kind == "弓"                                                                    # 弓を持っていれば射手
+        war_bless = 1.0
+        if st is not None and st.get("bless_war"):        # 戦の神の加護は信者だけに効く
+            gods = s.religion.gods
+            if any(0 <= int(f) < len(gods) and gods[int(f)]["domain"] == "戦" for f in (s.faith[i], s.faith2[i])):
+                war_bless = 1.1
+        return {"ref": ("p", int(i)), "atk": (5 + s.ability[i, G.F_COMBAT] / 10 + lv + e_atk) * war_bless,
+                "def": 1 + lv * 0.3 + e_def, "range": 5 if mage else (e_rng or 1), "mage": bool(mage), "bow": bool(archer),
+                "staff": kind == "杖", "elem_w": e_elem,
                 "elem": int(s.affinity[i]), "hungry": bool(s.hunger[i] >= 70), "hero": int(s.kills[i]) >= 5}
 
     def monster(self, m):
@@ -101,10 +107,12 @@ class Combat:
                     c["x"] += np.sign(t["x"] - c["x"]) * min(1.0, dist - rng_)
                     continue
                 dmg = self._hit(c, t, cover if t["side"] == 1 else 1.0)
+                t["hits"] = t.get("hits", 0.0) + dmg
                 hp = self.hp(t) - dmg
                 self.set_hp(t, hp)
                 if hp <= 0:
-                    self._die(t, c, cause, bid)
+                    self._die(t, c, cause, bid, where)
+                    c["kills"] = c.get("kills", 0) + 1
                     dead[t["side"]] += 1
                     kills.append((c["ref"], t["ref"]))
                     morale[t["side"]] -= 1.5 / max(1, size[t["side"]]) * (0.5 if any(x["hero"] for x in (a, b)[t["side"]] if self.alive(x)) else 1.0)
@@ -133,6 +141,9 @@ class Combat:
             else:
                 out = None                                # 膠着（引き分け）: 占領・講和・略奪には結びつけない
         self.stats["battles"] += 1
+        for c in a + b:                                   # 戦いの後: 装備が傷む（倒した数は武器に記録）
+            if c["ref"][0] == "p" and s.alive[c["ref"][1]]:
+                s.equipment.wear(c["ref"][1], c.get("hits", 0.0), c.get("kills", 0))
         rec = {"id": bid, "t": s.t, "where": where, "cause": cause, "sides": names, "size": size, "dead": tuple(dead),
                "winner": names[out] if out is not None else "引き分け", "kills": [(list(k), list(v)) for k, v in kills], "rounds": rnd + 1}
         self.history.append(rec)
@@ -156,16 +167,27 @@ class Combat:
             s.magic.spend(np.array([c["ref"][1]]), 5.0)
             self.stats["spells"] += 1
             adv = ADV.get((c["elem"], t["elem"]), 1.0)
-            return max(1.0, c["atk"] * 2 * adv * sup * float(s.rng.uniform(0.8, 1.2))) * cover
+            staff = 1.3 if c.get("staff") else 1.0
+            return max(1.0, c["atk"] * 2 * adv * staff * sup * float(s.rng.uniform(0.8, 1.2))) * cover
+        if c.get("elem_w") is not None:                   # 魔法を付与した武器は属性の相性が効く
+            adv = ADV.get((c["elem_w"], t["elem"]), 1.0)
+            return max(1.0, c["atk"] * adv * sup * float(s.rng.uniform(0.8, 1.2)) - t["def"]) * cover
         return max(1.0, c["atk"] * sup * float(s.rng.uniform(0.8, 1.2)) - t["def"]) * cover
 
-    def _die(self, t, killer, cause, bid):
+    def _die(self, t, killer, cause, bid, where=None):
         s = self.sim
         k, i = t["ref"]
         if k == "p":
             if not s.alive[i]:
                 return
             s.alive[i] = False                       # 死亡は 1 回だけ（ここでだけ数える）
+            if cause == "war" and killer["ref"][0] == "p":   # 戦死: 装備は勝った側の集落の戦利品
+                h = int(s.settle.home[killer["ref"][1]])
+                s.equipment.on_death(i, s.settle.list[h] if h >= 0 else None)
+            if killer["ref"][0] == "p":
+                w = s.equipment.held(int(killer["ref"][1]), "w")
+                if w:
+                    w["history"].append((s.t, f"戦い#{bid}で {i} を倒した"))
             self.stats["combat_deaths_people"] += 1
             if cause == "war":
                 s.nations.stats["deaths_war"] += 1

@@ -196,7 +196,7 @@ class Magic:
         return {"mana": float(self.mana.sum()) - (self.initial + self.stats["mana_regen"] - self.stats["mana_used"]),
                 "mana_over_cap": float(max(0.0, (self.mana - self.cap).max())),
                 "ore_ground": self.ore_initial - (ore_left + self.stats["ore_mined"]),
-                "ore_flow": self.stats["ore_mined"] - (ore_held + self.stats["ore_used"]),
+                "ore_flow": self.stats["ore_mined"] + s.dungeons.stats["loot_ore"] - (ore_held + self.stats["ore_used"]),  # 掘った＋迷宮から持ち帰った
                 "person_mana": held - (self.stats["p_born"] + self.stats["p_regen"] - self.stats["p_used"])}
 
     def audit_scale(self) -> dict:
