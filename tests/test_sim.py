@@ -242,58 +242,124 @@ class TestNations(unittest.TestCase):
 
 
 class TestNationFixes(unittest.TestCase):
-    """GPT レビュー（PR #15）の修正: 属国の解除・循環/重複防止・遠い戦争・外交の組の絞り込み。"""
+    """GPT レビュー（PR #15・GPT_TASK:002）: 属国の解除・循環/重複防止・開戦と属国の排他・遠い戦争の講和・外交候補の絞り込み。
+    固定の fixture（seed 1・30h ＋ 足りなければ大きい集落で建国）で、どのテストも skip しない。"""
     @classmethod
     def setUpClass(cls):
-        cls.base = run_hours(1, 30)
+        s = run_hours(1, 30)
+        N = s.nations
+        cand = sorted((st for st in s.settle.list if st["alive"] and st.get("nation", -1) < 0), key=lambda x: -x["peak"])
+        while sum(n["alive"] for n in N.list) < 4 and cand:   # 国が 4 つ未満なら、大きい集落で建国して必ず 4 か国にする
+            st = cand.pop(0)
+            mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
+            ad = mem[s.adults(mem)]
+            if ad.size:
+                N._new_nation(st, int(ad[0]), mem)
+        cls.base = s
 
     def setUp(self):
         import copy
         self.s = copy.deepcopy(self.base)
         self.N = self.s.nations
         alive = [n for n in self.N.list if n["alive"]]
-        if len(alive) < 3:
-            self.skipTest("国が 3 つ未満")
-        self.a, self.b, self.c = alive[:3]
-        for n in (self.a, self.b, self.c):
+        self.assertGreaterEqual(len(alive), 4)                     # skip ではなく失敗にする
+        self.a, self.b, self.c, self.d = alive[:4]
+        for k in list(self.N.active):                            # 既存の戦争・属国を消して条件をそろえる
+            r = self.N.rel[k]
+            r["war"], r["vassal"] = False, None
+            self.N._mark(r)
+        for n in alive:
             n["overlord"] = None
 
     def make_vassal(self, lord, vas):
         r = self.N.key(lord["id"], vas["id"])
         r["vassal"] = (lord["id"], vas["id"]); vas["overlord"] = lord["id"]
+        self.N._mark(r)
         return r
+
+    def assert_invariants(self):
+        N = self.N
+        for k, r in N.rel.items():
+            self.assertFalse(r["war"] and r["vassal"] is not None, k)      # 戦争と属国は同時に成り立たない
+            self.assertEqual(k in N.active, bool(r["war"] or r["vassal"] is not None), k)  # 索引と一致
+            if r["vassal"] is not None:
+                self.assertEqual(N.list[r["vassal"][1]]["overlord"], r["vassal"][0])
+        for n in N.list:                                                   # overlord と関係が同期している
+            if n["overlord"] is not None:
+                r = N.rel[(min(n["id"], n["overlord"]), max(n["id"], n["overlord"]))]
+                self.assertEqual(r["vassal"], (n["overlord"], n["id"]))
 
     def test_vassal_released_when_lord_falls(self):
         r = self.make_vassal(self.a, self.b)
         self.N._fall(self.a, "テストで")
+        self.assertIsNone(r["vassal"]); self.assertIsNone(self.b["overlord"])
+        self.assert_invariants()
+
+    def test_vassal_relation_removed_when_vassal_falls(self):
+        r = self.make_vassal(self.a, self.b)
+        self.N._fall(self.b, "テストで")
         self.assertIsNone(r["vassal"])
+        self.assert_invariants()
+
+    def test_merge_releases(self):
+        self.make_vassal(self.a, self.b)
+        self.N._merge(self.c, self.a)                              # 支配国が合併で消える
         self.assertIsNone(self.b["overlord"])
+        self.assert_invariants()
 
     def test_no_vassal_cycle_or_duplicate(self):
         N, a, b, c = self.N, self.a, self.b, self.c
-        self.make_vassal(a, b)                               # b は a の属国
-        self.assertFalse(N._can_vassalize(c, b))             # 重複: b は 2 つ目の支配国を持てない
-        self.make_vassal(b, c)                               # c は b の属国
-        self.assertFalse(N._can_vassalize(c, a))             # 循環: a → b → c → a にならない
+        self.make_vassal(a, b)
+        self.assertFalse(N._can_vassalize(c, b))                   # 重複
+        self.make_vassal(b, c)
+        self.assertFalse(N._can_vassalize(c, a))                   # 循環 a → b → c → a
         self.assertFalse(N._can_vassalize(b, a))
-        self.assertTrue(N._can_vassalize(a, a) is False)
+        self.assertFalse(N._can_vassalize(a, a))
+        self.assert_invariants()
 
-    def test_far_war_reaches_peace(self):
+    def test_war_releases_vassal_both_directions(self):
+        N, a, b = self.N, self.a, self.b
+        r = self.make_vassal(a, b)
+        N._start_war(r, b["id"])                                   # 属国が支配国に反乱
+        self.assertIsNone(b["overlord"]); self.assertTrue(r["war"])
+        self.assert_invariants()
+        N._peace(a, b, r, False)
+        r = self.make_vassal(a, b)
+        N._start_war(r, a["id"])                                   # 支配国が属国を攻める
+        self.assertIsNone(b["overlord"])
+        self.assert_invariants()
+
+    def test_ally_joining_war_releases_vassal(self):
+        """a の属国 c が、同盟国 d を守るため a と戦う → c と a の属国関係は解ける（GPT 指摘の例）。"""
+        N, a, c, d = self.N, self.a, self.c, self.d
+        self.make_vassal(a, c)
+        N.key(c["id"], d["id"])["treaty"] = "同盟"
+        N.neighbors = lambda n: [c] if n is d else []              # c を d の近くの国として扱う
+        N._allies_join(a, d)
+        r = N.rel[(min(a["id"], c["id"]), max(a["id"], c["id"]))]
+        self.assertTrue(r["war"]); self.assertIsNone(c["overlord"]); self.assertIsNone(r["vassal"])
+        self.assert_invariants()
+
+    def test_far_war_reaches_peace_through_step(self):
+        """遠い国同士の戦争（同盟国の参戦など）が、実際の step の経路で講和まで進む。"""
+        from sim.nation import NATION_TICKS
         N, a, b = self.N, self.a, self.b
         ca, cb = N.capital(a), N.capital(b)
-        cb["x"], cb["y"] = (511 if ca["x"] < 256 else 0), (511 if ca["y"] < 256 else 0)  # 遠く離れた国同士の戦争（同盟国の参戦など）
-        r = N.key(a["id"], b["id"]); r.update(war=True, weary=0.0)
-        for _ in range(10):
+        cb["x"], cb["y"] = (511 if ca["x"] < 256 else 0), (511 if ca["y"] < 256 else 0)
+        r = N.key(a["id"], b["id"])
+        N._start_war(r, a["id"])
+        self.assertIn((min(a["id"], b["id"]), max(a["id"], b["id"])), [(x["id"], y["id"]) for x, y in N._pairs([a, b])])
+        tick = NATION_TICKS
+        for _ in range(12):
             if not r["war"]:
                 break
-            N._diplomacy(a, b)
-        self.assertFalse(r["war"])                            # 止まったままにならず講和する
+            N.step(tick); tick += NATION_TICKS
+        self.assertFalse(r["war"])
+        self.assert_invariants()
 
-    def test_pairs_not_all_pairs(self):
+    def test_pairs_sparse_skip_far(self):
         N = self.N
         alive = [n for n in N.list if n["alive"]]
-        for i, n in enumerate(alive):                        # 国を遠く散らすと、外交の組は総当たりより少ない
+        for i, n in enumerate(alive):
             c = N.capital(n); c["x"], c["y"] = i * 300, 0
-        for r in N.rel.values():
-            r["war"] = False; r["vassal"] = None
         self.assertEqual(len(N._pairs(alive)), 0)
