@@ -36,6 +36,7 @@ TECHS = {
     17: ("治癒魔法", "魔法", (16, 4), 2500, "mana"),
     18: ("魔導工学", "融合", (16, 13), 4000, "mana+ore"),
     19: ("暦", "知識", (9,), 1000, None),
+    20: ("牧畜", "農業", (), 500, None),
 }
 NAME = {k: v[0] for k, v in TECHS.items()}
 BIT = {k: np.int64(1) << np.int64(k) for k in TECHS}
