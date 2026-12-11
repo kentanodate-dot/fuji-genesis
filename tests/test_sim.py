@@ -239,3 +239,61 @@ class TestNations(unittest.TestCase):
                 ca, cb = N.capital(N.list[a]), N.capital(N.list[b])
                 if ca and cb and N.list[a]["alive"] and N.list[b]["alive"]:
                     self.assertEqual(s.comp[ca["y"], ca["x"]], s.comp[cb["y"], cb["x"]])  # 海の向こうの国とは結ばない
+
+
+class TestNationFixes(unittest.TestCase):
+    """GPT レビュー（PR #15）の修正: 属国の解除・循環/重複防止・遠い戦争・外交の組の絞り込み。"""
+    @classmethod
+    def setUpClass(cls):
+        cls.base = run_hours(1, 30)
+
+    def setUp(self):
+        import copy
+        self.s = copy.deepcopy(self.base)
+        self.N = self.s.nations
+        alive = [n for n in self.N.list if n["alive"]]
+        if len(alive) < 3:
+            self.skipTest("国が 3 つ未満")
+        self.a, self.b, self.c = alive[:3]
+        for n in (self.a, self.b, self.c):
+            n["overlord"] = None
+
+    def make_vassal(self, lord, vas):
+        r = self.N.key(lord["id"], vas["id"])
+        r["vassal"] = (lord["id"], vas["id"]); vas["overlord"] = lord["id"]
+        return r
+
+    def test_vassal_released_when_lord_falls(self):
+        r = self.make_vassal(self.a, self.b)
+        self.N._fall(self.a, "テストで")
+        self.assertIsNone(r["vassal"])
+        self.assertIsNone(self.b["overlord"])
+
+    def test_no_vassal_cycle_or_duplicate(self):
+        N, a, b, c = self.N, self.a, self.b, self.c
+        self.make_vassal(a, b)                               # b は a の属国
+        self.assertFalse(N._can_vassalize(c, b))             # 重複: b は 2 つ目の支配国を持てない
+        self.make_vassal(b, c)                               # c は b の属国
+        self.assertFalse(N._can_vassalize(c, a))             # 循環: a → b → c → a にならない
+        self.assertFalse(N._can_vassalize(b, a))
+        self.assertTrue(N._can_vassalize(a, a) is False)
+
+    def test_far_war_reaches_peace(self):
+        N, a, b = self.N, self.a, self.b
+        ca, cb = N.capital(a), N.capital(b)
+        cb["x"], cb["y"] = (511 if ca["x"] < 256 else 0), (511 if ca["y"] < 256 else 0)  # 遠く離れた国同士の戦争（同盟国の参戦など）
+        r = N.key(a["id"], b["id"]); r.update(war=True, weary=0.0)
+        for _ in range(10):
+            if not r["war"]:
+                break
+            N._diplomacy(a, b)
+        self.assertFalse(r["war"])                            # 止まったままにならず講和する
+
+    def test_pairs_not_all_pairs(self):
+        N = self.N
+        alive = [n for n in N.list if n["alive"]]
+        for i, n in enumerate(alive):                        # 国を遠く散らすと、外交の組は総当たりより少ない
+            c = N.capital(n); c["x"], c["y"] = i * 300, 0
+        for r in N.rel.values():
+            r["war"] = False; r["vassal"] = None
+        self.assertEqual(len(N._pairs(alive)), 0)

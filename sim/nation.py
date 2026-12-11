@@ -99,11 +99,31 @@ class Nations:
             if n["alive"]:
                 self._govern(n)
         alive = [n for n in self.list if n["alive"]]
-        for i, a in enumerate(alive):
-            for b in alive[i + 1:]:
-                if a["alive"] and b["alive"]:
-                    self._diplomacy(a, b)
+        for a, b in self._pairs(alive):
+            if a["alive"] and b["alive"]:
+                self._diplomacy(a, b)
         self._unification(alive)
+
+    def _pairs(self, alive):
+        """外交の相手の組: 首都を格子に分けて近い組だけ＋戦争中・属国の組（国が増えても総当たりしない）。"""
+        cell: dict[tuple[int, int], list[dict]] = {}
+        for n in alive:
+            c = self.capital(n)
+            if c is not None:
+                cell.setdefault((c["x"] // NEIGHBOR_DIST, c["y"] // NEIGHBOR_DIST), []).append(n)
+        seen = set()
+        for (cx, cy), ns in cell.items():
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for b in cell.get((cx + dx, cy + dy), []):
+                        for a in ns:
+                            if a["id"] < b["id"]:
+                                seen.add((a["id"], b["id"]))
+        for k, r in self.rel.items():
+            if r["war"] or r["vassal"] is not None:
+                seen.add(k)
+        self.stats["pairs_checked"] = self.stats.get("pairs_checked", 0) + len(seen)
+        return [(self.list[a], self.list[b]) for a, b in sorted(seen)]
 
     # ---------- 村と建国 ----------
     def _villages(self, counts):
@@ -362,18 +382,18 @@ class Nations:
     def _diplomacy(self, a, b):
         s = self.sim
         ca, cb = self.capital(a), self.capital(b)
-        if ca is None or cb is None or s.comp[ca["y"], ca["x"]] != s.comp[cb["y"], cb["x"]]:
-            return
-        if abs(ca["x"] - cb["x"]) + abs(ca["y"] - cb["y"]) > NEIGHBOR_DIST:
+        if ca is None or cb is None:
             return
         r = self.key(a["id"], b["id"])
-        if r["war"]:
+        if r["war"]:  # 戦争は距離に関係なく処理する（遠い同盟国の参戦も講和まで進む）
             return self._war(a, b, r)
+        if r["vassal"] is not None:
+            self._tribute(r)
+        if s.comp[ca["y"], ca["x"]] != s.comp[cb["y"], cb["x"]] or abs(ca["x"] - cb["x"]) + abs(ca["y"] - cb["y"]) > NEIGHBOR_DIST:
+            return
         r["trust"] = float(np.clip(r["trust"] * 0.98 + self._friction(a, b, ca, cb) + (0.02 if r["treaty"] else 0.0), -1, 1))
         if r["treaty"] in ("交易", "同盟"):
             self._trade(a, b)
-        if r["vassal"] is not None:
-            self._tribute(r)
         for x, y in ((a, b), (b, a)):
             if self._consider_war(x, y, r):
                 return
@@ -454,6 +474,8 @@ class Nations:
                 if m["alive"] and m is not x:
                     self.key(x["id"], m["id"])["trust"] -= 0.2
             self.ev(f"{x['name']}が{y['name']}との{r['treaty']}を破った（裏切り）", nation=x["id"], other=y["id"])
+        if r["vassal"] is not None:
+            self._release(r, "反乱を起こし")
         r.update(war=True, treaty=None, weary=0.0, since=s.t, attacker=x["id"])
         r["trust"] = -0.6
         self.stats["wars"] += 1
@@ -480,6 +502,13 @@ class Nations:
         sb, adb = self.strength(b)
         if sa <= 0 or sb <= 0:
             return self._peace(a, b, r, sa >= sb)
+        ca, cb = self.capital(a), self.capital(b)
+        far = s.comp[ca["y"], ca["x"]] != s.comp[cb["y"], cb["x"]] or abs(ca["x"] - cb["x"]) + abs(ca["y"] - cb["y"]) > NEIGHBOR_DIST * 1.5
+        if far:  # 遠くて戦えない: 戦闘は起きず、疲れがたまって講和する
+            r["weary"] += 0.15
+            if r["weary"] > 0.6:
+                self._peace(a, b, r, False)
+            return
         for side, ad, own, other in ((a, ada, sa, sb), (b, adb, sb, sa)):
             k = int(round(ad.size * 0.03 * other / (own + other)))
             if k:
@@ -540,7 +569,7 @@ class Nations:
         if conquered or not lose["alive"]:
             self.ev(f"{win['name']}と{lose['name']}の戦争が終わった（征服）", nation=win["id"], other=lose["id"])
             return
-        if dominant:
+        if dominant and self._can_vassalize(win, lose):
             r["vassal"] = (win["id"], lose["id"])
             lose["overlord"] = win["id"]
             self.stats["vassals"] += 1
@@ -560,9 +589,37 @@ class Nations:
         for k, r in self.rel.items():
             if n["id"] in k:
                 r["war"] = False
+        self._release_vassals(n)
         self.stats["nations_fallen"] += 1
         if not quiet:
             self.ev(f"{n['name']}が{why}滅亡した", nation=n["id"])
+
+    def _can_vassalize(self, lord, vas):
+        """属国にできるか: すでに別の支配国がある国は不可（重複防止）、支配の連鎖が輪になる組も不可（循環防止）。"""
+        if vas["overlord"] is not None or lord is vas:
+            return False
+        cur, seen = lord, set()
+        while cur["overlord"] is not None and cur["id"] not in seen:
+            seen.add(cur["id"])
+            if cur["overlord"] == vas["id"]:
+                return False
+            cur = self.list[cur["overlord"]]
+        return True
+
+    def _release(self, r, why):
+        lord, vas = self.list[r["vassal"][0]], self.list[r["vassal"][1]]
+        r["vassal"] = None
+        if vas["overlord"] == lord["id"]:
+            vas["overlord"] = None
+        self.stats["vassal_released"] = self.stats.get("vassal_released", 0) + 1
+        if vas["alive"]:
+            self.ev(f"{vas['name']}が{why}{lord['name']}の属国から外れた", nation=vas["id"], other=lord["id"])
+
+    def _release_vassals(self, n):
+        """滅んだ国が関わる属国関係をすべて解く（支配国が滅べば属国は独立、属国が滅べば関係は消える）。"""
+        for r in self.rel.values():
+            if r["vassal"] is not None and n["id"] in r["vassal"]:
+                self._release(r, "支配国の滅亡で" if r["vassal"][0] == n["id"] else "滅亡で")
 
     def _unification(self, alive):
         """1 つの国が、集落に住む人のほとんどを治めたら統一（ゲームは終わらない。内乱・独立は続く）。"""
