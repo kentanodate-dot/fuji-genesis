@@ -56,7 +56,7 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
     return lab
 
 
-DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇"}
+DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難"}
 
 
 class Sim:
@@ -73,7 +73,8 @@ class Sim:
               "revere": np.int32,  # 崇敬している英雄（人物 ID、-1 なし）
               "died_t": np.int64, "cause": np.int8,  # 亡くなった時刻（-1 生きている）・死因（DEATH の番号）
               "gen": np.int16,  # 混血の世代（純血 0）
-              "lang": np.int16, "lang2": np.int16}  # 主な言葉・2 つ目の言葉（-1 なし）
+              "lang": np.int16, "lang2": np.int16,  # 主な言葉・2 つ目の言葉（-1 なし）
+              "aboard": bool}  # 船の上（航海中）
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32), "blood": (7, np.float32)}  # 血の割合（基本の 7 種族）
 
@@ -130,6 +131,8 @@ class Sim:
         self.combat = Combat(self)
         from .equipment import Equipment
         self.equipment = Equipment(self)
+        from .ocean import Ocean
+        self.ocean = Ocean(self)
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -176,6 +179,7 @@ class Sim:
         self.species[i] = species
         species = self.peoples.set_blood(i, species, mother, father)   # 混血の子は血の割合で種族が決まる
         self.language.born(i, mother)
+        self.aboard[i] = False
         self.age[i] = age_years * YEAR
         self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
         self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
@@ -255,6 +259,7 @@ class Sim:
             self.tech.disease()
             self.tech.nation_spread()
             self.peoples.step()
+            self.ocean.step()
             self.language.step()
             self.ecology.step()
             self.monsters.step()
@@ -425,5 +430,6 @@ class Sim:
                 "season": self.season, "endtimes": self.endtimes.summary(), "inheritance": self.inheritance.summary(),
                 "deaths_disaster": self.endtimes.stats["deaths_disaster"], "deaths_mana": self.peoples.stats["deaths_mana"],
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
+                "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

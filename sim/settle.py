@@ -57,14 +57,34 @@ class Settlements:
                 self._live(st)
 
     # ---- 無所属の大人の仕事（狩人か採集者） ----
+    def found_at(self, cx, cy, members, why=""):
+        """(cx, cy) に新しい集落を作る（海を渡った移住者など）。members がそのまま所属する。"""
+        s = self.sim
+        members = np.asarray(members, int)
+        members = members[s.alive[members]]
+        if members.size == 0 or not s.world.walkable[cy, cx]:
+            return None
+        sid = len(self.list)
+        st = {"id": sid, "name": f"集落{sid + 1}", "x": int(cx), "y": int(cy), "wood": 0.0, "houses": 0, "house_cond": 1.0, "farming": False,
+              "founded_t": s.t, "alive": True, "happy": 0.6, "born": 0, "farm": np.zeros((0, 2), int), "store": 0.0,
+              "hungry_checks": 0, "radius": RADIUS, "research": 0.0, "peak": int(members.size), "origin": why}
+        self.list.append(st)
+        self._claim(st)
+        self.stats["settlements"] += 1
+        self.home[members] = sid
+        s.aboard[members] = False
+        return st
+
     def _jobs_free(self, idx):
         s = self.sim
+        idx = idx[~s.aboard[idx]]                       # 船の上の人は除く
         free = idx[(self.home[idx] < 0) & s.adults(idx)]
         s.job[free] = np.where(s.bravery[free] > 0.5, G.J_HUNTER, G.J_GATHER)
 
     # ---- 集落ができる ----
     def _found(self, idx):
         s = self.sim
+        idx = idx[~s.aboard[idx]]
         free = idx[(self.home[idx] < 0) & (s.hunger[idx] < 60) & s.adults(idx)]
         if free.size < 5:
             return
@@ -109,7 +129,7 @@ class Settlements:
 
     def _join(self, idx):
         s = self.sim
-        free = idx[self.home[idx] < 0]
+        free = idx[(self.home[idx] < 0) & ~s.aboard[idx]]   # 船の上の人はどこにも加わらない
         if free.size == 0:
             return
         kids = free[~s.adults(free)]  # 子ども: 母の集落に入る
@@ -175,6 +195,8 @@ class Settlements:
         n_farm = min(workers.size - n_build, max(0, workers.size // 3)) if st["farming"] else 0
         n_res = min(workers.size - n_build - n_farm, max(0, workers.size // 12))
         n_mer = min(workers.size - n_build - n_farm - n_res, workers.size // 15) if st.get("econ", 0) >= 2 else 0  # 貨幣ができたら商人
+        fish_ok = (int(st.get("known", 0)) >> 23 & 1) and self.sim.ocean.coastal(st) is not None
+        n_fish = min(workers.size - n_build - n_farm - n_res - n_mer, workers.size // 8) if fish_ok else 0   # 海に面し漁業を知れば漁師
         mine_ok = (int(st.get("known", 0)) >> 12 & 1) and self.sim.magic.deposits_in(st)
         n_mine = min(workers.size - n_build - n_farm - n_res - n_mer, workers.size // 12) if mine_ok else 0  # 採掘を知り鉱脈があれば鉱夫
         # 適性 = 能力 + 才能（能力が同じなら才能の高い人）
@@ -197,6 +219,12 @@ class Settlements:
                 break
             if not taken[i]:
                 jobs[i] = G.J_RESEARCH; taken[i] = True; k += 1
+        k = 0
+        for i in order:  # 漁師
+            if k >= n_fish:
+                break
+            if not taken[i]:
+                jobs[i] = G.J_FISHER; taken[i] = True; k += 1
         k = 0
         for i in order:  # 鉱夫（生産の能力の高い順で、まだ仕事のない人）
             if k >= n_mine:

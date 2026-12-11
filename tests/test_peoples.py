@@ -76,6 +76,9 @@ class TestSpecies(Base):
     def test_undead_lives_on_mana_and_dies_without(self):
         s, P = self.s, self.s.peoples
         u = self.person(UNDEAD)
+        others = np.nonzero(s.alive[: s.n] & (s.species[: s.n] == UNDEAD))[0]
+        others = others[others != u]
+        s.alive[others] = False; s.mark_dead(others, 1); s.stats["deaths_age"] += int(others.size)   # 他の不死族は外す（記録して）
         s.hunger[u] = 50.0
         s._act(np.array([u]), 10)
         self.assertEqual(float(s.hunger[u]), 0.0)                      # 食べ物で生きない
@@ -203,7 +206,9 @@ class TestWeightsAndLanguageFixes(Base):
         b = self.person(5); s.lang[b] = 5; s.lang2[b] = -1
         self.assertEqual(L.factor([a], st, spend=False), 0.8)          # 辞書がある言葉
         self.assertEqual(L.factor([b], st, spend=False), 0.3)          # 辞書がない言葉
-        st["known"] = int(BIT[21]); c = int(mem[1]); s.know[c] |= BIT[21]; s.mana_max[c] = s.mana[c] = 10.0
+        st["known"] = int(BIT[21]); c = int(mem[1]); s.know[c] |= BIT[21]
+        s.magic.stats["p_born"] += 10.0 - float(s.mana[c])             # （テストで魔力を 10 にした分を収支に入れる）
+        s.mana_max[c] = s.mana[c] = 10.0
         used = s.magic.stats["p_used"]
         self.assertEqual(L.factor([b], st), 1.0)                       # 翻訳魔法は
         self.assertAlmostEqual(s.magic.stats["p_used"] - used, 3.0)    # 魔力 3 を使う

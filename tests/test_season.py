@@ -43,7 +43,7 @@ class TestSeason(unittest.TestCase):
         sn = s.snapshot()
         born = sn["fuji_births"] + sn["natural_births"]
         dead = (sn["deaths_starve"] + sn["deaths_age"] + sn["deaths_war"] + sn["deaths_disease"] + sn["deaths_magic"]
-                + sn["deaths_monster"] + sn["deaths_disaster"] + sn["deaths_mana"])
+                + sn["deaths_monster"] + sn["deaths_disaster"] + sn["deaths_mana"] + sn["deaths_sea"])
         return born - dead - sn["pop"]
 
     def test_everyone_dies_with_recorded_causes(self):
@@ -78,6 +78,21 @@ class TestSeason(unittest.TestCase):
             self.assertEqual(s2.economy.audit_ok(), {})
             self.assertEqual(self.balance(s2), 0)
             self.assertFalse(any(st.get("econ", 0) >= 2 for st in s2.settle.list))   # 原始から
+
+    def test_nature_survives_and_mana_capacity_kept(self):
+        """終焉で知的種族は全滅しても、遠い地域の動物と深い海の魚はわずかに残り、間の時代に戻る。魔力の容量は災害の前のまま（008）。"""
+        from sim.sim import Sim
+        lg = copy.deepcopy(self.lg)
+        self.assertTrue((np.asarray(lg["animals"]).sum(axis=(1, 2)) > 0).all())     # 兎・鹿・狼とも生き残りがいる
+        self.assertGreater(float(np.sum(lg["fish"])), 0.0)
+        with Short():
+            s2 = Sim(1, legacy=lg)
+            self.assertGreater(s2.season_ledger["animals_interlude"], 0.0)            # 間の時代の回復（記録）
+            self.assertGreater(float(s2.ocean.fish.sum()), float(np.sum(lg["fish"])))
+            cap1 = float(np.where(s2.world.walkable, self.s1.endtimes.mcap0, 0).sum())
+            self.assertAlmostEqual(float(s2.magic.cap.sum()), cap1, places=3)      # 魔力の容量は 0 のまま引き継がない
+            self.assertGreater(float(s2.magic.mana.sum()), 0.0)
+            self.assertEqual(s2.economy.audit_ok(), {})
 
     def test_species_and_language_carry(self):
         from sim.sim import Sim

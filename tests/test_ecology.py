@@ -149,7 +149,8 @@ class TestMonstersAndCombat(unittest.TestCase):
         self.assertEqual(s.combat.stats["battles"], b0 + 1)          # 戦争は個体戦闘で処理する
         born = s.stats["fuji_births"] + s.settle.stats["natural_births"]
         dead = (s.stats["deaths_starve"] + s.stats["deaths_age"] + N.stats["deaths_war"] + s.tech.stats["deaths_disease"]
-                + s.tech.stats["deaths_magic"] + s.monsters.stats["deaths_monster"])
+                + s.tech.stats["deaths_magic"] + s.monsters.stats["deaths_monster"] + s.endtimes.stats["deaths_disaster"]
+                + s.peoples.stats["deaths_mana"] + s.ocean.stats["drowned"])
         self.assertEqual(born - dead, int(s.alive[: s.n].sum()))     # 人口の収支（二重に数えない）
 
     def test_checkpoint_during_war(self):

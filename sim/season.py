@@ -157,6 +157,13 @@ class EndTimes:
         s.magic.mana = np.minimum(s.magic.mana, newcap)
         s.magic.stats["mana_used"] += over
         self.stats["mana_lost"] += over
+        if not hasattr(self, "fishK0"):
+            self.fishK0 = s.ocean.K.copy()
+        deep = s.ocean.deep                                  # 深い海（海岸から遠い）はわずかに残る（避難地）
+        s.ocean.K = np.maximum(self.fishK0 * (1 - frac), np.where(deep, self.fishK0 * 0.02, 0.0))   # 海岸の近くは 0（漁で生き延びない）
+        lost = np.maximum(0.0, s.ocean.fish - s.ocean.K)
+        s.ocean.fish -= lost
+        s.ocean.stats["fish_lost"] = s.ocean.stats.get("fish_lost", 0.0) + float(lost.sum())
         w.food_cap = (self.cap0 * (1 - frac)).astype(np.float32)
         w.regen = (self.reg0 * (1 - frac)).astype(np.float32)
         w.food = np.minimum(w.food, w.food_cap)
@@ -169,8 +176,14 @@ class EndTimes:
                     s.settle.stats["spoiled"] = s.settle.stats.get("spoiled", 0.0) + gone
                     self.stats["store_lost"] = self.stats.get("store_lost", 0.0) + gone
             E = s.ecology                                       # 植物が育たないので、動物も飢えて減る（食物連鎖ごと崩れる）
-            for k in range(E.pop.shape[0]):
-                E._sub(k, E.pop[k] * 0.4, "starved")
+            ids = np.nonzero(s.alive[: s.n])[0]
+            near = np.zeros((E.R, E.R), bool)                    # 人のいる地域とその周り
+            if ids.size:
+                near[s.y[ids] // 16, s.x[ids] // 16] = True
+                near = near | np.roll(near, 1, 0) | np.roll(near, -1, 0) | np.roll(near, 1, 1) | np.roll(near, -1, 1)
+            for k in range(E.pop.shape[0]):                      # 人から遠い地域にわずかに残る（避難地。狩りで生き延びることはない）
+                floor = np.where(near, 0.0, E.K[k] * 0.02)
+                E._sub(k, np.maximum(0.0, (E.pop[k] - floor)) * 0.4 + np.where(near, E.pop[k] * 0.0, 0.0), "starved")
 
     def on_starve(self, n):
         if self.phase in ("崩壊", "終焉期間", "全滅"):
@@ -280,9 +293,12 @@ def make_legacy(sim) -> dict:
             "world": {"terrain": w.terrain.copy(), "elev": w.elev.copy(), "fuji": w.fuji, "food_cap_end": w.food_cap.copy(),
                       "wood": w.wood.copy(), "wood_cap": w.wood_cap.copy(),
                       "land_ratio": float(w.walkable.mean())},
-            "mana": s.magic.mana.copy(), "mana_cap": s.magic.cap.copy(), "deposits": [dict(d) for d in s.magic.deposits],
+            "mana": s.magic.mana.copy(),
+            # 魔力の容量は災害の前のもの（終焉で一時的に 0 になった容量を引き継ぐと、次の期に魔力が戻らない）。地形の変化（海）は 0
+            "mana_cap": np.where(w.walkable, getattr(s.endtimes, "mcap0", s.magic.cap), 0.0), "deposits": [dict(d) for d in s.magic.deposits],
             "animals": s.ecology.pop.copy(), "extinct": dict(s.ecology.extinct),
             "monsters": s.monsters.list, "dungeons": s.dungeons.list, "items": items, "gods": s.religion.gods,
+            "fish": s.ocean.fish.copy(),
             "souls": perm_souls, "ruins": ruins, "langs": s.language.langs, "fuji_w": s.peoples.next_weights(),
             "recognized": s.peoples.recognized,
             "species_seasons": list(getattr(s, "species_seasons", [])) + [{"season": season, "peak": dict(s.peoples.peak),
@@ -327,6 +343,9 @@ def apply_legacy(sim, lg: dict):
     M.ore_initial = float(sum(d["amount"] for d in M.deposits))
     E = s.ecology
     E.pop = lg["animals"].copy()
+    rec = np.where(E.pop > 1e-6, np.maximum(0.0, E.K * 0.5 - E.pop), 0.0)   # 間の時代に、生き残った種は収容力の半分まで戻る
+    E.pop = E.pop + rec
+    s.season_ledger["animals_interlude"] = float(rec.sum())
     E.initial = E.pop.sum(axis=(1, 2)).copy()
     E.extinct = dict(lg["extinct"])
     Mo = s.monsters
@@ -352,6 +371,14 @@ def apply_legacy(sim, lg: dict):
     R.stats["prayer_total"] = sum(g["faith"] for g in R.gods)     # 引き継いだ信仰の量を始まりに
     s.legends.souls_perm = lg["souls"]
     s.ruins = lg["ruins"]
+    if "fish" in lg:                                          # 魚は残りの数から（地形の変わった海の収容力まで）
+        from .ocean import Ocean
+        s.ocean = Ocean(s)
+        f = np.minimum(lg["fish"], s.ocean.K)
+        rec = np.where(f > 1e-6, np.maximum(0.0, s.ocean.K * 0.5 - f), 0.0)   # 間の時代に、生き残った魚は収容力の半分まで戻る
+        s.ocean.fish = f + rec
+        s.season_ledger["fish_interlude"] = float(rec.sum())
+        s.ocean.fish_initial = float(s.ocean.fish.sum())
     s.language.langs = lg.get("langs", s.language.langs)    # 言語（死語も）を引き継ぐ
     s.peoples.fuji_w = np.array(lg["fuji_w"]) if "fuji_w" in lg else s.peoples.fuji_w   # 富士出生の重み（前の期の繁栄で変わる）
     s.peoples.recognized = dict(lg.get("recognized", {}))    # 過去に認められた新種族

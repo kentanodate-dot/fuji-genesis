@@ -142,9 +142,11 @@ class TestDungeon(Base):
         s, D, st = self.s, self.s.dungeons, self.st
         d = self.make()
         d["comp"] = int(s.comp[st["y"], st["x"]])
+        if st.get("cur", -1) < 0:                                     # まだ貨幣がない集落なら、貝貨を生まれさせてから（skip しない）
+            st["econ"] = 1
+            st["members"] = max(1, len(self.mem))
+            s.economy._new_money(st)
         st["econ"] = max(2, st.get("econ", 0))
-        if st.get("cur", -1) < 0:
-            self.skipTest("貨幣がない")
         party = self.mem[:4]
         for i in party:
             s.hp[i] = 1e6

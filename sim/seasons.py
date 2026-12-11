@@ -287,7 +287,7 @@ def main():
             summ.append(r)
             continue
         last = r["rows"][-1]
-        summ.append({k: r[k] for k in ("season", "wall_s", "cpu_s", "rss_mb", "history_bytes", "legacy_bytes")} |
+        summ.append({k: r[k] for k in ("season", "wall_s", "cpu_s", "rss_mb", "history_bytes", "legacy_bytes", "memory")} |
                     {"last": {k: last[k] for k in ("t_h", "pop", "fuji_births", "natural_births", "endtimes", "inheritance", "audit_bad")}})
     Path(f"docs/runs/seasons_seed{a.seed}.json").write_text(json.dumps({"seed": a.seed, "seasons": summ, "rows": [r.get("rows") for r in res]},
                                                                       ensure_ascii=False, default=_plain, indent=1))
