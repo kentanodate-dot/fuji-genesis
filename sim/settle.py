@@ -392,7 +392,7 @@ class Settlements:
         sp = s.species[adult]
         age_y = s.age[adult] / YEAR
         mothers = adult[(s.sex[adult] == 0) & (age_y <= FERT_END[sp]) & (s.t - s.last_birth[adult] >= INTERVAL[sp] * YEAR)]
-        fathers = adult[(s.sex[adult] == 1) & (age_y <= FERT_END[sp] * 1.2)]
+        fathers = adult[(s.sex[adult] == 1) & (age_y <= FERT_END[sp] * 1.2) & (FERT[sp] > 0)]   # 不死族は子を作らない
         if mothers.size == 0 or fathers.size == 0:
             return
         p = PARAMS["birth_rate"] * FERT[s.species[mothers]] * fed * st["happy"]
@@ -400,7 +400,7 @@ class Settlements:
         give = mothers[s.rng.random(mothers.size) < np.minimum(1.0, p)][:space]
         for mother in give:
             same_sp = fathers[s.species[fathers] == s.species[mother]]
-            pool = same_sp if same_sp.size else fathers
+            pool = same_sp if (same_sp.size and s.rng.random() < 0.85) else fathers   # 同じ種族が多いが、別の種族とも結ばれる（混血）
             father = int(pool[s.rng.integers(0, pool.size)])
             gm = int(s.mother[mother])
             grand = s.ranks[gm] if gm >= 0 else None

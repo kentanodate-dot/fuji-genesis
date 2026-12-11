@@ -37,6 +37,8 @@ TECHS = {
     18: ("魔導工学", "融合", (16, 13), 4000, "mana+ore"),
     19: ("暦", "知識", (9,), 1000, None),
     20: ("牧畜", "農業", (), 500, None),
+    21: ("翻訳魔法", "魔法", (16,), 2500, "mana"),
+    22: ("辞書", "知識", (9, 10), 1800, None),
 }
 NAME = {k: v[0] for k, v in TECHS.items()}
 BIT = {k: np.int64(1) << np.int64(k) for k in TECHS}
@@ -141,7 +143,7 @@ class Tech:
         held = int(np.bitwise_or.reduce(s.know[mem_a])) if mem_a.size else 0     # 教えられるのは生きた人が知っていることだけ
         ks = [k for k in TECHS if held >> k & 1 and not has(b, k) and all(has(b, q) for q in TECHS[k][2])]  # 前提を理解できること
         mem_b = np.nonzero((s.settle.home[: s.n] == b["id"]) & s.alive[: s.n] & s.adults(np.arange(s.n)))[0] if ks else []
-        if not ks or len(mem_b) == 0:
+        if not ks or len(mem_b) == 0 or s.rng.random() > s.language.factor(mem_a, b):   # 言葉の壁
             return
         k = ks[int(s.rng.integers(len(ks)))]
         s.know[mem_b[s.rng.random(len(mem_b)) < 0.1]] |= BIT[k]
@@ -292,7 +294,7 @@ class Tech:
         if not k_all or not dst["alive"]:
             return
         src_n = s.settle.list[int(s.settle.home[src_person])].get("nation", -1) if s.settle.home[src_person] >= 0 else -1
-        p = 0.2
+        p = 0.2 * s.language.factor([src_person], dst)     # 言葉が通じなければ伝わりにくい
         if src_n >= 0 and src_n != dst.get("nation", -1) and s.nations.list[src_n].get("secret"):
             p *= 0.2
         if s.rng.random() > p:
@@ -314,7 +316,7 @@ class Tech:
         if ca is None or cb is None:
             return
         for x, cx, cy in ((a, ca, cb), (b, cb, ca)):
-            if s.rng.random() > (0.02 if x.get("secret") else 0.1):
+            if s.rng.random() > (0.02 if x.get("secret") else 0.1) * s.language.between(cx, cy):
                 continue
             new = int(cx.get("known", 0)) & ~int(cy.get("known", 0))
             ks = [k for k in TECHS if new >> k & 1 and all(has(cy, q) for q in TECHS[k][2])]
@@ -366,6 +368,7 @@ class Tech:
         band = np.where(age_y < 0.3 * ADULT[sp], 0, np.where(frac >= 0.8, 1, 2))
         span = np.where(band == 0, 0.3 * ADULT[sp], np.where(band == 1, 0.2 * LIFE[sp], 0.5 * LIFE[sp]))
         base = np.array([HAZARD["乳幼児"], HAZARD["高齢"], HAZARD["その他"]])[band] / span
+        base = np.where(sp == 6, 0.0, base)              # 不死族は病気にならない
         home = s.settle.home[idx]
         mult = np.ones(idx.size)
         stage = np.full(idx.size, "なし", dtype=object)

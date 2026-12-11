@@ -43,7 +43,7 @@ class TestSeason(unittest.TestCase):
         sn = s.snapshot()
         born = sn["fuji_births"] + sn["natural_births"]
         dead = (sn["deaths_starve"] + sn["deaths_age"] + sn["deaths_war"] + sn["deaths_disease"] + sn["deaths_magic"]
-                + sn["deaths_monster"] + sn["deaths_disaster"])
+                + sn["deaths_monster"] + sn["deaths_disaster"] + sn["deaths_mana"])
         return born - dead - sn["pop"]
 
     def test_everyone_dies_with_recorded_causes(self):
@@ -78,6 +78,19 @@ class TestSeason(unittest.TestCase):
             self.assertEqual(s2.economy.audit_ok(), {})
             self.assertEqual(self.balance(s2), 0)
             self.assertFalse(any(st.get("econ", 0) >= 2 for st in s2.settle.list))   # 原始から
+
+    def test_species_and_language_carry(self):
+        from sim.sim import Sim
+        lg = copy.deepcopy(self.lg)
+        self.assertAlmostEqual(float(np.sum(lg["fuji_w"])), 1.0, places=9)
+        self.assertTrue(all(w > 0 for w in lg["fuji_w"][:7]))                 # 基本の種族は再出現の可能性を残す
+        self.assertTrue(lg["langs"] and lg["species_seasons"])
+        lg["recognized"] = {8: {"name": "試験の民", "t": 0, "season": 1, "pop": 50}}
+        with Short():
+            s2 = Sim(1, legacy=lg)
+            self.assertEqual(len(s2.language.langs), len(lg["langs"]))      # 言語（死語も）を引き継ぐ
+            self.assertTrue(np.allclose(s2.peoples.fuji_w, lg["fuji_w"]))    # 富士出生の重み
+            self.assertIn(8, s2.peoples.recognized)                         # 過去の新種族
 
     def test_legacy_requires_extinction(self):
         from sim.season import NotExtinct
@@ -220,6 +233,38 @@ class TestSeasonRunner(unittest.TestCase):
                 SS.run_seasons(2, 2, out, limit_h=0.05)                 # 再起動しても移行しない
             self.assertFalse((out / "legacy_S1.pkl.gz").exists())
 
+    def test_resume_from_unfinished_and_checks(self):
+        """途中の状態から続ける・使えない引き継ぎでは止まる（008-3）。"""
+        from sim import seasons as SS
+        from sim.season import NotExtinct
+        with Short(), tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            with self.assertRaises(NotExtinct):
+                SS.run_seasons(6, 1, out, limit_h=0.05)
+            r = SS.run_seasons(6, 1, out)                              # 上限なしで、途中の状態から続ける
+            self.assertTrue(r[0].get("resumed_from_unfinished"))
+            self.assertTrue((out / "legacy_S1.pkl.gz").exists())
+            self.assertIsNotNone(SS.load_legacy(out, 1, 6))
+            with self.assertRaises(SS.LegacyError):
+                SS.load_legacy(out, 1, 7)                              # 別の seed の引き継ぎは使わない
+            h = out / "history_S1.jsonl"
+            h.write_text(h.read_text()[:-200])                         # 歴史が欠けたら
+            with self.assertRaises(SS.LegacyError):
+                SS.load_legacy(out, 1, 6)                              # 完成扱いにしない
+            with self.assertRaises(SS.LegacyError):
+                SS.run_seasons(6, 2, out)                              # 回し直さずに止まる
+
+    def test_both_broken_stops(self):
+        from sim import seasons as SS
+        with Short(), tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            SS.run_seasons(8, 1, out)
+            (out / "legacy_S1.pkl.gz").write_bytes(b"x")
+            (out / "legacy_S1.pkl.gz.bak").write_bytes(b"y")
+            with self.assertRaises(SS.LegacyError):
+                SS.run_seasons(8, 2, out)                              # 両方壊れたら止める（作り直さない）
+            self.assertFalse((out / "legacy_S2.pkl.gz").exists())
+
     def test_history_ids_and_people(self):
         import json
         from sim import seasons as SS
@@ -286,7 +331,7 @@ class TestSeasonRunner(unittest.TestCase):
             self.assertFalse(r1[0].get("skipped"))
             self.assertTrue((out / "legacy_S1.pkl.gz").exists() and (out / "history_S1.jsonl").exists())
             (out / "legacy_S1.pkl.gz").write_bytes(b"broken")              # 本番のファイルが壊れても
-            lg = SS.load_legacy(out, 1)
+            lg = SS.load_legacy(out, 1, 2)
             self.assertIsNotNone(lg)                                       # 予備から戻せる
             r2 = SS.run_seasons(2, 2, out)                                 # 再起動
             self.assertTrue(r2[0].get("skipped"))                          # 終わったシーズンは回し直さない

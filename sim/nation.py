@@ -413,6 +413,7 @@ class Nations:
         s = self.sim
         d = abs(ca["x"] - cb["x"]) + abs(ca["y"] - cb["y"])
         v = 0.01 if a["gov_name"] == b["gov_name"] else -0.005
+        v -= 0.01 * (1 - s.language.between(ca, cb))   # 言葉が通じないと信用が育ちにくい
         if d < 60:
             v -= 0.02 * (60 - d) / 60  # 国境が近いと土地を争う
         for n in (a, b):

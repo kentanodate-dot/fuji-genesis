@@ -171,6 +171,7 @@ class Economy:
                 continue
             self.log.ship("food", food, a, b, {"kind": "barter"})
             self.log.ship("wood", wood, b, a, {"kind": "barter"})
+            s.language.on_trade(a, b)
             a["barters"] = a.get("barters", 0) + 1
             b["barters"] = b.get("barters", 0) + 1
             self.stats["barters"] += 1
