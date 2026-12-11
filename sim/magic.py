@@ -164,6 +164,7 @@ class Magic:
     def _mine(self, st):
         """鉱夫の労働で掘る。鉱脈が集落の中心から遠いほど運ぶ手間で減る。"""
         s = self.sim
+        from .tech import has
         mine = self.deposits_in(st)
         if not mine:
             return
@@ -173,7 +174,7 @@ class Magic:
         r = max(1, st.get("radius", 6))
         for dp in mine:
             d = abs(dp["x"] - st["x"]) + abs(dp["y"] - st["y"])
-            rate = 0.5 * miners * max(0.2, 1 - 0.5 * d / r) / len(mine)
+            rate = 0.5 * miners * max(0.2, 1 - 0.5 * d / r) / len(mine) * (1.3 if has(st, 34) else 1.0)   # 蒸気機関
             take = min(dp["amount"], rate)
             dp["amount"] -= take
             st["ore"] = st.get("ore", 0.0) + take
