@@ -266,7 +266,7 @@ class TestNationFixes(unittest.TestCase):
         self.a, self.b, self.c, self.d = alive[:4]
         for k in list(self.N.active):                            # 既存の戦争・属国を消して条件をそろえる
             r = self.N.rel[k]
-            r["war"], r["vassal"] = False, None
+            r["war"], r["vassal"], r["treaty"] = False, None, None
             self.N._mark(r)
         for n in alive:
             n["overlord"] = None
@@ -281,7 +281,7 @@ class TestNationFixes(unittest.TestCase):
         N = self.N
         for k, r in N.rel.items():
             self.assertFalse(r["war"] and r["vassal"] is not None, k)      # 戦争と属国は同時に成り立たない
-            self.assertEqual(k in N.active, bool(r["war"] or r["vassal"] is not None), k)  # 索引と一致
+            self.assertEqual(k in N.active, bool(r["war"] or r["vassal"] is not None or r["treaty"]), k)  # 索引と一致
             if r["vassal"] is not None:
                 self.assertEqual(N.list[r["vassal"][1]]["overlord"], r["vassal"][0])
         for n in N.list:                                                   # overlord と関係が同期している
@@ -333,7 +333,7 @@ class TestNationFixes(unittest.TestCase):
         """a の属国 c が、同盟国 d を守るため a と戦う → c と a の属国関係は解ける（GPT 指摘の例）。"""
         N, a, c, d = self.N, self.a, self.c, self.d
         self.make_vassal(a, c)
-        N.key(c["id"], d["id"])["treaty"] = "同盟"
+        rcd = N.key(c["id"], d["id"]); rcd["treaty"] = "同盟"; N._mark(rcd)
         N.neighbors = lambda n: [c] if n is d else []              # c を d の近くの国として扱う
         N._allies_join(a, d)
         r = N.rel[(min(a["id"], c["id"]), max(a["id"], c["id"]))]
@@ -356,6 +356,38 @@ class TestNationFixes(unittest.TestCase):
             N.step(tick); tick += NATION_TICKS
         self.assertFalse(r["war"])
         self.assert_invariants()
+
+    def test_treaty_partner_kept_outside_nearest(self):
+        """近い国の枠に入らない相手でも、条約（同盟など）があれば毎回やり取りが続く（GPT_TASK:003-4）。"""
+        import sim.nation as NM
+        N, a, b = self.N, self.a, self.b
+        r = N.key(a["id"], b["id"]); r["treaty"] = "同盟"; N._mark(r)
+        saved = NM.MAX_PARTNERS, NM.EXTRA_PARTNERS
+        NM.MAX_PARTNERS, NM.EXTRA_PARTNERS = 0, 0                # 近い国の枠を 0 にしても
+        try:
+            pairs = {(x["id"], y["id"]) for x, y in N._pairs([n for n in N.list if n["alive"]])}
+        finally:
+            NM.MAX_PARTNERS, NM.EXTRA_PARTNERS = saved
+        self.assertIn((min(a["id"], b["id"]), max(a["id"], b["id"])), pairs)
+        self.assert_invariants()
+
+    def test_all_in_range_pairs_eventually_considered(self):
+        """密集していても、範囲内のどの組もくじで順番に候補になる（固定の上限にしない）。"""
+        N = self.N
+        alive = [n for n in N.list if n["alive"]]
+        for i, n in enumerate(alive):                            # 全員を狭い範囲に集める
+            c = N.capital(n); c["x"], c["y"] = 100 + i, 100
+        import sim.nation as NM
+        saved = NM.MAX_PARTNERS, NM.EXTRA_PARTNERS
+        NM.MAX_PARTNERS, NM.EXTRA_PARTNERS = 1, 1
+        try:
+            seen = set()
+            for _ in range(60):
+                seen |= {(x["id"], y["id"]) for x, y in N._pairs(alive)}
+        finally:
+            NM.MAX_PARTNERS, NM.EXTRA_PARTNERS = saved
+        k = len(alive)
+        self.assertEqual(len(seen), k * (k - 1) // 2)
 
     def test_pairs_sparse_skip_far(self):
         N = self.N
