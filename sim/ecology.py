@@ -221,4 +221,7 @@ class Ecology:
         return {"野生": {n: round(float(self.pop[k].sum())) for k, n in enumerate(ANIMALS)},
                 "家畜": round(sum(st.get("livestock", 0.0) for st in s.settle.list if st["alive"]), 1),
                 "絶滅": list(self.extinct), "肉": round(self.stats["meat"]),
-                "狩られた": {n: round(self.flow["hunted"][k]) for k, n in enumerate(ANIMALS)}}
+                "狩られた": {n: round(self.flow["hunted"][k]) for k, n in enumerate(ANIMALS)},
+                "増減の内訳": {n: {"生まれた": round(self.flow["born"][k]), "飢え・混みすぎ": round(self.flow["starved"][k]),
+                                "狼に食べられた": round(self.flow["eaten"][k]), "人に狩られた": round(self.flow["hunted"][k]),
+                                "魔物に食べられた": round(self.flow["monster"][k])} for k, n in enumerate(ANIMALS)}}

@@ -26,7 +26,9 @@ class Combat:
     def __init__(self, sim):
         self.sim = sim
         self.battles = 0
-        self.log: list[dict] = []
+        self.log: list[dict] = []          # 表示用（最近の 300 件）
+        self.history: list[dict] = []      # 永続の記録（すべての戦い。歴史博物館で使う）
+        self.achievements: list[dict] = [] # 永続の記録（誰が・どの戦いで・何を倒したか）
         self.stats = {"battles": 0, "combat_deaths_people": 0, "combat_deaths_monsters": 0, "retreats": 0, "spells": 0}
 
     # ---------- 戦う人の能力 ----------
@@ -38,7 +40,7 @@ class Combat:
         mage = s.mana[i] >= 5 and (int(s.know[i]) >> 16 & 1)                                     # 魔法理論を知り魔力がある
         archer = (s.job[i] == G.J_HUNTER) and s.bravery[i] < 0.6
         return {"ref": ("p", int(i)), "atk": (5 + s.ability[i, G.F_COMBAT] / 10 + lv) * (1 + weapon),
-                "def": 1 + lv * 0.3 + weapon * 2, "range": 5 if mage else (4 if archer else 1), "mage": bool(mage),
+                "def": 1 + lv * 0.3 + weapon * 2, "range": 5 if mage else (4 if archer else 1), "mage": bool(mage), "bow": bool(archer),
                 "elem": int(s.affinity[i]), "hungry": bool(s.hunger[i] >= 70), "hero": int(s.kills[i]) >= 5}
 
     def monster(self, m):
@@ -94,8 +96,9 @@ class Combat:
                     break
                 t = min(foes, key=lambda e: abs(e["x"] - c["x"]))
                 dist = abs(t["x"] - c["x"])
-                if dist > c["range"]:
-                    c["x"] += np.sign(t["x"] - c["x"]) * min(1.0, dist - c["range"])
+                rng_ = self.reach(c)
+                if dist > rng_:
+                    c["x"] += np.sign(t["x"] - c["x"]) * min(1.0, dist - rng_)
                     continue
                 dmg = self._hit(c, t, cover if t["side"] == 1 else 1.0)
                 hp = self.hp(t) - dmg
@@ -121,19 +124,35 @@ class Combat:
                 break
         if out is None:
             la = sum(1 for c in a if self.alive(c)); lb = sum(1 for c in b if self.alive(c))
-            out = 0 if lb == 0 else (1 if la == 0 else (0 if morale[0] > morale[1] else 1))
+            if lb == 0:
+                out = 0
+            elif la == 0:
+                out = 1
+            elif abs(morale[0] - morale[1]) > 0.15:
+                out = 0 if morale[0] > morale[1] else 1
+            else:
+                out = None                                # 膠着（引き分け）: 占領・講和・略奪には結びつけない
         self.stats["battles"] += 1
         rec = {"id": bid, "t": s.t, "where": where, "cause": cause, "sides": names, "size": size, "dead": tuple(dead),
-               "winner": names[out], "kills": [(str(k), str(v)) for k, v in kills[:50]], "rounds": rnd + 1}
+               "winner": names[out] if out is not None else "引き分け", "kills": [(list(k), list(v)) for k, v in kills], "rounds": rnd + 1}
+        self.history.append(rec)
         self.log = (self.log + [rec])[-300:]
-        s.event(f"戦い#{bid}（{names[0]} {size[0]} 対 {names[1]} {size[1]}）: {names[out]}の勝ち、倒れた者 {dead[0]}・{dead[1]}",
-                battle=bid)
+        res = f"{names[out]}の勝ち" if out is not None else "引き分け（膠着）"
+        s.event(f"戦い#{bid}（{names[0]} {size[0]} 対 {names[1]} {size[1]}）: {res}、倒れた者 {dead[0]}・{dead[1]}", battle=bid)
+        if out is None:
+            self.stats["draws"] = self.stats.get("draws", 0) + 1
         return {"id": bid, "winner": out, "dead": tuple(dead), "rec": rec}
+
+    def reach(self, c):
+        """今の射程: 魔法使いは魔力があれば 5。切れたら弓があれば 4、なければ近づいて殴る（1）。"""
+        if c["mage"] and c["ref"][0] == "p" and self.sim.mana[c["ref"][1]] < 5:
+            return 4 if c.get("bow") else 1
+        return c["range"]
 
     def _hit(self, c, t, cover):
         s = self.sim
         sup = 0.7 if c["hungry"] else 1.0
-        if c["mage"] and c["ref"][0] == "p" and s.mana[c["ref"][1]] >= 5:
+        if c["mage"] and c["ref"][0] == "p" and s.mana[c["ref"][1]] >= 5:   # 魔力があれば魔法（切れたら物理。射程は reach で切り替え）
             s.magic.spend(np.array([c["ref"][1]]), 5.0)
             self.stats["spells"] += 1
             adv = ADV.get((c["elem"], t["elem"]), 1.0)
@@ -153,9 +172,12 @@ class Combat:
             else:
                 s.monsters.stats["deaths_monster"] += 1
         else:
+            if not s.monsters.get(i)["alive"]:
+                return                                   # すでに倒れた魔物には手柄を付けない（重複報酬の防止）
             s.monsters.die(i, f"戦い#{bid}で倒された", killer=killer["ref"])
             self.stats["combat_deaths_monsters"] += 1
         kk, ki = killer["ref"]
+        self.achievements.append({"battle": bid, "t": s.t, "by": [kk, int(ki)], "victim": [k, int(i)], "cause": cause})
         if kk == "p":
             s.kills[ki] += 1
             s.gain(np.array([ki]), G.F_COMBAT, 10.0)

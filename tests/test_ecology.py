@@ -167,5 +167,112 @@ class TestMonstersAndCombat(unittest.TestCase):
         self.assertEqual(json.dumps(s.snapshot(), default=_plain), json.dumps(t.snapshot(), default=_plain))
 
 
+class TestMonsterCombatFixes(unittest.TestCase):
+    """GPT_TASK:005-1・2: ドラゴンの発生条件・上限・寿命・射程の切り替え・引き分け・重複報酬・到達性・永続の記録。"""
+    @classmethod
+    def setUpClass(cls):
+        cls.base = run_hours(1, 30)
+
+    def setUp(self):
+        self.s = copy.deepcopy(self.base)
+        self.st = max((x for x in self.s.settle.list if x["alive"]), key=lambda x: x["peak"])
+        self.mem = np.nonzero((self.s.settle.home[: self.s.n] == self.st["id"]) & self.s.alive[: self.s.n])[0]
+
+    def test_dragon_possible_near_fuji_not_everywhere(self):
+        import sim.monsters as MM
+        s, M = self.s, self.s.monsters
+        fx, fy = s.world.fuji
+        s.magic.stats["mana_regen"] += float((s.magic.cap - s.magic.mana).sum())   # 容量まで回復した状態（収支に記録）
+        s.magic.mana = s.magic.cap.copy()
+        self.assertTrue(M.can_spawn("ドラゴン", fx, fy)[0])                       # 富士山の近くでは条件を満たし得る
+        far = [(x, y) for y in range(0, 512, 16) for x in range(0, 512, 16) if s.world.walkable[y, x]
+               and abs(x - fx) + abs(y - fy) > 200]
+        self.assertTrue(any(not M.can_spawn("ドラゴン", x, y)[0] for x, y in far))   # どこでも出るわけではない
+        before = s.magic.land_mana({"x": fx, "y": fy, "radius": 15})
+        saved = dict(MM.SPAWN_P)
+        MM.SPAWN_P.update({k: 0.0 for k in MM.SPAWN_P}); MM.SPAWN_P["ドラゴン"] = 1.0
+        try:
+            M.try_spawn(fx, fy)
+        finally:
+            MM.SPAWN_P.clear(); MM.SPAWN_P.update(saved)
+        d = [m for m in M.alive_list() if m["kind"] == "ドラゴン"]
+        self.assertTrue(d)
+        self.assertAlmostEqual(before - s.magic.land_mana({"x": fx, "y": fy, "radius": 15}), 3000.0, places=3)  # 魔力 3000 を使って誕生
+        self.assertEqual(s.economy.audit_ok(), {})
+
+    def test_spawn_guard_never_exceeded(self):
+        import sim.monsters as MM
+        s, M = self.s, self.s.monsters
+        while len(M.alive_list()) < MM.MAX_ALIVE:
+            M.new("スライム", self.st["x"], self.st["y"]); M.stats["spawned"] += 1
+        saved = dict(MM.SPAWN_P)
+        MM.SPAWN_P.update({k: 1.0 for k in MM.SPAWN_P})
+        try:
+            M._spawn()
+        finally:
+            MM.SPAWN_P.clear(); MM.SPAWN_P.update(saved)
+        self.assertEqual(len(M.alive_list()), MM.MAX_ALIVE)
+
+    def test_slime_dies_of_old_age(self):
+        import sim.monsters as MM
+        M = self.s.monsters
+        m = M.new("スライム", self.st["x"], self.st["y"]); M.stats["spawned"] += 1
+        m["age"] = MM.LIFE["スライム"]
+        M._live(m)
+        self.assertFalse(m["alive"])
+
+    def test_mage_without_mana_changes_range(self):
+        s, C = self.s, self.s.combat
+        i = int(self.mem[0])
+        c = C.person(i, self.st)
+        c["mage"], c["range"], c["bow"] = True, 5, False
+        s.mana[i] = 0.0
+        self.assertEqual(C.reach(c), 1)                                    # 魔力切れで弓もなければ近づいて殴る
+        c["bow"] = True
+        self.assertEqual(C.reach(c), 4)
+
+    def test_stalemate_is_draw(self):
+        s, C = self.s, self.s.combat
+        a = [C.person(int(i), self.st) for i in self.mem[:2]]
+        b = [C.person(int(i), self.st) for i in self.mem[2:4]]
+        for c in a + b:
+            c["atk"], c["def"], c["range"] = 0.0, 0.0, 1
+        for c in a + b:
+            s.hp[c["ref"][1]] = 1e9
+        r = C.battle(a, b, (self.st["x"], self.st["y"]), "war")
+        self.assertIsNone(r["winner"])                                     # 膠着は引き分け（守る側の勝ちにしない）
+
+    def test_no_double_reward(self):
+        s, C, M = self.s, self.s.combat, self.s.monsters
+        m = M.new("ゴブリン", self.st["x"], self.st["y"]); M.stats["spawned"] += 1
+        i = int(self.mem[0]); k0 = int(s.kills[i])
+        me = C.person(i, self.st); mo = C.monster(m)
+        C._die(mo, me, "hunt", 1)
+        C._die(mo, me, "hunt", 1)                                          # 同じ魔物をもう一度
+        self.assertEqual(int(s.kills[i]), k0 + 1)
+
+    def test_history_not_truncated(self):
+        C = self.s.combat
+        n0 = len(C.history)
+        for _ in range(310):
+            a = [C.person(int(i), self.st) for i in self.mem[:1]]
+            b = [C.person(int(i), self.st) for i in self.mem[1:2]]
+            for c in a + b:
+                c["atk"] = 0.0
+                self.s.hp[c["ref"][1]] = 1e9
+            C.battle(a, b, (self.st["x"], self.st["y"]), "war")
+        self.assertEqual(len(C.history), n0 + 310)                         # 永続の記録は切らない
+        self.assertLessEqual(len(C.log), 300)                              # 表示用は最近の分だけ
+
+    def test_monster_cannot_raid_across_sea(self):
+        s, M = self.s, self.s.monsters
+        m = M.new("オーク", self.st["x"], self.st["y"]); M.stats["spawned"] += 1
+        m["comp"] = -999                                                   # 別の陸地にいる魔物
+        r0 = M.stats["raids"]
+        for _ in range(50):
+            M._raids()
+        self.assertEqual(M.stats["raids"], r0)
+
+
 if __name__ == "__main__":
     unittest.main()

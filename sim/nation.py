@@ -555,12 +555,22 @@ class Nations:
         s = self.sim
         sts = sorted(self.sts(n), key=lambda x: abs(x["x"] - near["x"]) + abs(x["y"] - near["y"]))[:3]
         ids = np.nonzero(np.isin(s.settle.home[: s.n], [x["id"] for x in sts]) & s.alive[: s.n])[0]
-        ids = ids[s.adults(ids)]
+        ids = ids[s.adults(ids) & (s.hp[ids] >= 50)]          # けが人（HP 50 未満）は休ませる
         if ids.size == 0:
             return []
         score = (s.job[ids] == G.J_HUNTER) * 100 + s.ability[ids, G.F_COMBAT] + s.rng.random(ids.size)
         pick = ids[np.argsort(-score)[:k]]
         home = {x["id"]: x for x in sts}
+        from .sim import NEED
+        for x in sts:                                          # 補給: 出陣する兵の食料を集落の倉から出す。足りなければ空腹で戦う
+            mine = pick[s.settle.home[pick] == x["id"]]
+            need = float(NEED[s.species[mine]].sum()) * 0.5
+            give = min(x["store"], need)
+            x["store"] -= give
+            s.settle.stats["shared"] += give
+            self.stats["supply_food"] = self.stats.get("supply_food", 0.0) + give
+            if give < need - 1e-9:
+                s.hunger[mine] = np.maximum(s.hunger[mine], 70.0)
         return [s.combat.person(int(i), home.get(int(s.settle.home[i]))) for i in pick]
 
     def _capture(self, win, lose):

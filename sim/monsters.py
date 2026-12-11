@@ -6,7 +6,10 @@
 - 繁殖: スライムは分裂、ゴブリンは群れで増える（よく食べている時だけ。生まれた子も新しい ID）
 - 縄張り: 巣のまわりを動く。飢えると縄張りが広がる。縄張りに集落があると襲うことがある（個体戦闘）
 - 討伐: 襲われた集落や近くの集落の狩人・大人が討伐に出る（個体戦闘）。倒した人・倒された魔物を記録
-- 増えすぎ防止: 生きている魔物は最大 300（処理の負荷のため。魔力・食べ物でも自然に増えにくい）
+- 寿命と繁殖の間隔: 種類ごとに寿命があり、繁殖は前回から一定の間をあける。魔狼はスライムも食べる（ニッチの違い）
+- 誕生に使う魔力は種類ごとの範囲から集める（強い魔物ほど広い範囲。ドラゴンは半径 15 マス）。範囲の魔力が足りる所でだけ生まれる
+- MAX_ALIVE=300 は処理の負荷を守る暫定の安全装置（生態の決まりではない）。資源（魔力・食べ物）による自然な制約を主にし、
+  後続で「活動中の地域だけ細かく計算し、他は地域の集計で持つ」方式にして緩める計画（HANDOFF.md）
 検算: 魔物の数「生きている = 生まれた（土地から）＋ 繁殖 − 死んだ」
 """
 from __future__ import annotations
@@ -26,6 +29,11 @@ KINDS = {
     "ドラゴン": {"hp": 1500, "atk": 120, "def": 30, "diet": "動物と魔力", "mana": 3000, "evolve": None, "elem": 0, "breed": 0.0, "aggr": 0.05},
 }
 SPAWN = ["スライム", "ゴブリン", "魔狼", "オーク", "ドラゴン"]
+SPAWN_R = {"スライム": 2, "ゴブリン": 3, "魔狼": 6, "オーク": 10, "ドラゴン": 15}     # 魔力を集める範囲（半径）
+SPAWN_P = {"スライム": 0.02, "ゴブリン": 0.02, "魔狼": 0.02, "オーク": 0.01, "ドラゴン": 0.002}
+LIFE = {"スライム": 150, "ビッグスライム": 300, "ゴブリン": 300, "ホブゴブリン": 500, "魔狼": 400, "大魔狼": 700, "オーク": 500,
+        "ドラゴン": 50000}   # 寿命（10 分の回数）
+BREED_GAP = 30           # 繁殖の間隔（10 分の回数）
 MAX_ALIVE = 300
 
 
@@ -47,7 +55,8 @@ class Monsters:
         m = {"id": len(self.list), "kind": kind, "x": int(x), "y": int(y), "home": (int(x), int(y)), "radius": 8,
              "hp": float(k["hp"]), "hp_max": float(k["hp"]), "atk": float(k["atk"]), "def": float(k["def"]), "lv": 1, "exp": 0.0,
              "element": k["elem"], "diet": k["diet"], "born_t": self.sim.t, "alive": True, "kills": 0, "hungry": False,
-             "parent": parent, "history": [(self.sim.t, f"{kind}として誕生")], "range": 1}
+             "parent": parent, "history": [(self.sim.t, f"{kind}として誕生")], "range": 1, "age": 0, "last_breed": -BREED_GAP,
+             "comp": int(self.sim.comp[int(y), int(x)])}
         self.list.append(m)
         return m
 
@@ -59,33 +68,48 @@ class Monsters:
         self._raids()
 
     # ---------- 誕生 ----------
+    def can_spawn(self, kind, x, y):
+        """その場所で、その種類が生まれるだけの魔力が範囲にあるか（範囲の魔力の合計と、範囲）。"""
+        r = SPAWN_R[kind]
+        a = (max(0, y - r), y + r + 1, max(0, x - r), x + r + 1)
+        here = float(self.sim.magic.mana[a[0]:a[1], a[2]:a[3]].sum())
+        return here >= KINDS[kind]["mana"] * 1.5, here, a
+
     def _spawn(self):
         s, mag = self.sim, self.sim.magic
-        if len(self.alive_list()) >= MAX_ALIVE:
-            return
         for _ in range(3):
+            if len(self.alive_list()) >= MAX_ALIVE:          # 何体目でも上限を超えない
+                return
             y, x = (int(v) for v in s.rng.integers(0, s.world.h, 2))
-            if not s.world.walkable[y, x]:
-                continue
-            area = (max(0, y - 2), y + 3, max(0, x - 2), x + 3)
-            here = float(mag.mana[area[0]:area[1], area[2]:area[3]].sum())
-            for kind in reversed(SPAWN):                      # 魔力が濃いほど強い魔物が生まれ得る
-                need = KINDS[kind]["mana"]
-                p = 0.0005 if kind == "ドラゴン" else 0.02
-                if here >= need * 1.5 and s.rng.random() < p:
-                    m_ = mag.mana[area[0]:area[1], area[2]:area[3]]
-                    m_ *= 1 - need / here                       # 土地の魔力を使って生まれる
-                    mag.stats["mana_used"] += need
-                    self.stats["spawn_mana"] += need
-                    m = self.new(kind, x, y)
-                    self.stats["spawned"] += 1
-                    if kind in ("ドラゴン", "オーク"):
-                        s.event(f"{kind}（#{m['id']}）が魔力の濃い土地に現れた", monster=m["id"])
-                    break
+            self.try_spawn(x, y)
+
+    def try_spawn(self, x, y):
+        """その場所で、魔力が濃いほど強い魔物が生まれ得る（1 体まで）。"""
+        s, mag = self.sim, self.sim.magic
+        if not s.world.walkable[y, x] or len(self.alive_list()) >= MAX_ALIVE:
+            return None
+        for kind in reversed(SPAWN):
+            need = KINDS[kind]["mana"]
+            ok, here, area = self.can_spawn(kind, x, y)
+            if ok and s.rng.random() < SPAWN_P[kind]:
+                m_ = mag.mana[area[0]:area[1], area[2]:area[3]]
+                m_ *= 1 - need / here                       # 土地の魔力を使って生まれる
+                mag.stats["mana_used"] += need
+                self.stats["spawn_mana"] += need
+                m = self.new(kind, x, y)
+                self.stats["spawned"] += 1
+                if kind in ("ドラゴン", "オーク"):
+                    s.event(f"{kind}（#{m['id']}）が魔力の濃い土地に現れた", monster=m["id"])
+                return m
+        return None
 
     # ---------- 暮らし ----------
     def _live(self, m):
         s = self.sim
+        m["age"] = m.get("age", 0) + 1
+        if m["age"] > LIFE[m["kind"]]:
+            self.stats["old_age"] = self.stats.get("old_age", 0) + 1
+            return self.die(m["id"], "寿命で死んだ")
         fed = self._eat(m)
         m["hungry"] = not fed
         if fed:
@@ -100,7 +124,9 @@ class Monsters:
                 return self.die(m["id"], "飢えて死んだ")
         self._move(m)
         self._grow(m)
-        if fed and KINDS[m["kind"]]["breed"] and s.rng.random() < KINDS[m["kind"]]["breed"] and len(self.alive_list()) < MAX_ALIVE:
+        if (fed and KINDS[m["kind"]]["breed"] and m["age"] - m["last_breed"] >= BREED_GAP
+                and s.rng.random() < KINDS[m["kind"]]["breed"] and len(self.alive_list()) < MAX_ALIVE):
+            m["last_breed"] = m["age"]
             c = self.new(m["kind"], m["x"], m["y"], parent=m["id"])
             self.stats["bred"] += 1
 
@@ -119,6 +145,12 @@ class Monsters:
             eco.stats["plants_eaten"] += need
             return True
         got = 0.0
+        if m["kind"] in ("魔狼", "大魔狼"):                    # 魔狼はスライムも食べる
+            for sl in self.alive_list():
+                if sl["kind"] == "スライム" and abs(sl["x"] - m["x"]) + abs(sl["y"] - m["y"]) <= 6 and got < need:
+                    self.die(sl["id"], f"魔狼（#{m['id']}）に食べられた")
+                    self.stats["preyed"] = self.stats.get("preyed", 0) + 1
+                    got += 2.0
         for k, meat in ((DEER, 4.0), (RABBIT, 0.5), (WOLF, 2.0)):
             if got >= need:
                 break
@@ -136,7 +168,7 @@ class Monsters:
         r = m["radius"]
         x = int(np.clip(m["x"] + s.rng.integers(-3, 4), max(0, hx - r), min(s.world.w - 1, hx + r)))
         y = int(np.clip(m["y"] + s.rng.integers(-3, 4), max(0, hy - r), min(s.world.h - 1, hy + r)))
-        if s.world.walkable[y, x]:
+        if s.world.walkable[y, x] and s.comp[y, x] == m.get("comp", s.comp[y, x]):   # 陸続きの所だけ（海は渡れない）
             m["x"], m["y"] = x, y
 
     def _grow(self, m):
@@ -178,6 +210,8 @@ class Monsters:
         for m in self.alive_list():
             for st in s.settle.list:
                 if not st["alive"] or abs(st["x"] - m["x"]) + abs(st["y"] - m["y"]) > m["radius"]:
+                    continue
+                if s.comp[st["y"], st["x"]] != m.get("comp"):            # 海の向こうの集落は襲えない
                     continue
                 p = KINDS[m["kind"]]["aggr"] * (2.0 if m["hungry"] else 1.0)
                 if s.rng.random() < p:
