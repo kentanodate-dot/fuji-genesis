@@ -160,7 +160,8 @@ class Nations:
         n = {"id": nid, "name": f"{base}国", "founder": leader, "leader": leader, "gov": g, "gov_name": name,
              "settlements": [st["id"]], "capital": st["id"], "founded_t": s.t, "alive": True, "legit": 0.6, "unrest": 0.0,
              "policy": "内政", "pv": {p: 0.0 for p in POLICIES}, "last": None, "parent": parent, "merged_into": None,
-             "overlord": None, "gov_history": [(s.t, name)], "leaders": [(s.t, leader)], "growth": 0.0}
+             "overlord": None, "gov_history": [(s.t, name)], "leaders": [(s.t, leader)], "growth": 0.0,
+             "secret": bool(s.bravery[leader] > 0.75)}   # 技術秘匿の方針（好戦的な建国者ほど）
         self.list.append(n)
         st["nation"], st["policy"] = nid, n["policy"]
         self.stats["nations_founded"] += 1
@@ -438,6 +439,7 @@ class Nations:
             r["trust"] += 0.1  # 使者の往来
 
     def _trade(self, a, b):
+        self.sim.tech.treaty_spread(a, b)   # 交易・同盟のある国同士で技術が伝わる
         """交易: 倉に余裕がある国から足りない国へ食料が流れる（信用が上がる）。"""
         ca, cb = self.capital(a), self.capital(b)
         rich, poor = (ca, cb) if ca["store"] > cb["store"] else (cb, ca)

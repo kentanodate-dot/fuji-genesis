@@ -223,9 +223,11 @@ class TestLogistics(unittest.TestCase):
     def test_preservation_and_warehouse_lower_spoil(self):
         s = Sim(2)
         log = s.economy.log
-        st = {"research": 0.0}
-        r0 = log.spoil_rate(st)
-        st["research"] = 1000.0
+        from sim.tech import BIT
+        st = {"research": 1e6, "known": 0}
+        r0 = log.spoil_rate(st)                                          # 研究の量だけでは変わらない
+        self.assertEqual(r0, L.BASE_SPOIL)
+        st["known"] = int(BIT[3])                                        # 燻製と保存庫を知っていれば
         r1 = log.spoil_rate(st)
         st["warehouses"] = 1
         self.assertLess(r1, r0)

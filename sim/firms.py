@@ -146,6 +146,8 @@ class Firms:
         dst, src = sl[sh["dst"]], sl[sh["src"]]
         if o["kind"] == "merchant":
             self.busy.discard(o["id"])
+            if not sh.get("seized"):
+                s.tech.spread(o["id"], dst)   # 商人が技術を伝える
         acc = ("p", o["id"]) if o["kind"] == "merchant" else ("c", self.companies[o["id"]])
         net = 0.0
         if sh.get("seized") or dst.get("econ", 0) < 2:

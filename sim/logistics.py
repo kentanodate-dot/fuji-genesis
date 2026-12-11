@@ -35,11 +35,9 @@ class Logistics:
 
     # ---------- 倉の性能 ----------
     def spoil_rate(self, st) -> float:
-        r = BASE_SPOIL
-        for need, rate, _ in PRESERVE:
-            if st["research"] >= need:
-                r = rate
-                break
+        from .tech import has
+        r = 0.01 if has(st, 3) else (0.02 if has(st, 2) else BASE_SPOIL)   # 保存技術（発明・伝承された知識で決まる）
+        r *= 0.7 if st.get("cooled") else 1.0                              # 生活魔法で冷やした回
         return r * (0.6 if st.get("warehouses", 0) else 1.0)
 
     def store_cap(self, st, mem) -> float:
@@ -62,12 +60,6 @@ class Logistics:
     def check_tech(self, st):
         """保存技術・倉庫の解放（研究で決まる。時間だけでは進まない）。"""
         s = self.sim
-        lv = sum(1 for need, _, _ in PRESERVE if st["research"] >= need)
-        if lv > st.get("preserve", 0):
-            st["preserve"] = lv
-            self.stats["preserve_up"] += 1
-            name = [p[2] for p in PRESERVE if st["research"] >= p[0]][0]
-            s.event(f"{st['name']}で食料の保存技術（{name}）が生まれた", settlement=st["id"])
         if st["research"] >= WAREHOUSE_RESEARCH and st["wood"] >= WAREHOUSE_WOOD * 2 and st.get("warehouses", 0) < 3:
             cap = 10.0 * st.get("members", 0) + 150.0 * st.get("warehouses", 0)
             if st["store"] > 0.7 * cap:
@@ -86,7 +78,9 @@ class Logistics:
         return (min(a["id"], b["id"]), max(a["id"], b["id"])) in self.roads
 
     def travel_checks(self, a, b) -> int:
-        sp = SPEED_ROAD if self.has_road(a, b) else SPEED
+        from .tech import has
+        sp = (SPEED_ROAD * (1.3 if has(a, 8) else 1.0)) if self.has_road(a, b) else SPEED
+        sp *= 1.3 if has(a, 7) else 1.0   # 車輪
         return max(1, int(round(self.dist(a, b) / (8 * sp))))
 
     def ship(self, good: str, qty: float, src, dst, owner: dict) -> dict | None:
@@ -156,8 +150,9 @@ class Logistics:
             if not (a["alive"] and b["alive"]) or s.comp[a["y"], a["x"]] != s.comp[b["y"], b["x"]]:
                 continue
             builder = a if a["research"] >= b["research"] else b
-            cost = self.dist(a, b) * ROAD_WOOD_PER_TILE
-            if builder["research"] < ROAD_RESEARCH or builder["wood"] < cost:
+            from .tech import has
+            cost = self.dist(a, b) * ROAD_WOOD_PER_TILE * (0.7 if has(builder, 8) else 1.0)
+            if not has(builder, 7) or builder["wood"] < cost:   # 道路は車輪を知る集落が作る（研究の量では決めない）
                 continue
             builder["wood"] -= cost
             self.roads[key] = s.t
