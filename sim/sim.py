@@ -91,6 +91,8 @@ class Sim:
         self.reach = np.argwhere(self.comp == self.fuji_comp)  # 富士山から歩いて行ける陸地（y, x）
         from .settle import Settlements
         self.settle = Settlements(self)
+        from .nation import Nations
+        self.nations = Nations(self)
 
     # ---- 配列 ----
     def _grow(self, new_cap: int):
@@ -175,6 +177,7 @@ class Sim:
         if idx.size:
             self._act(idx, dt)
         self.settle.step(self.ticks)
+        self.nations.step(self.ticks)
         self.ticks += 1
         self.t += dt
 
@@ -319,5 +322,6 @@ class Sim:
                 "species": {SPECIES[i]["name"]: int(c) for i, c in enumerate(sp)}, **self.stats, **self.settle.stats,
                 "food_eaten": round(self.stats["food_eaten"]),
                 "living_settlements": sum(1 for s in self.settle.list if s["alive"]),
+                "nations": self.nations.summary(), **self.nations.stats,
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}
