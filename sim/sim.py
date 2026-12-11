@@ -67,13 +67,20 @@ class Sim:
               "hp": np.float32, "sick": np.int8, "kills": np.int32, "weapon": np.int32, "armor": np.int32,
               "adv_pts": np.int32, "adv_rank": np.int8,  # 冒険者の功績とランク（F〜S）
               "faith": np.int16, "faith2": np.int16,  # 主な信仰・2 つ目の信仰（神の ID、-1 なし）
-              "revere": np.int32}  # 崇敬している英雄（人物 ID、-1 なし）  # 持っている武器・鎧（品の ID、-1 なし）  # 体力（けが・戦闘）・病気（0 健康 1 病気 2 うつる病気）・倒した数
+              "revere": np.int32}  # 崇敬している英雄（人物 ID、-1 なし）
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32)}
 
-    def __init__(self, seed: int, cap: int = 20000):
+    def __init__(self, seed: int, cap: int = 20000, legacy: dict | None = None):
+        """legacy を渡すと、前のシーズンの世界を引き継いだ新しいシーズン（人口 0・原始時代）になる。"""
         from .world import World
         self.seed = seed
+        self.season = (legacy["season"] + 1) if legacy else 1
+        self.soul_of: dict[int, str] = {}      # 転生した人 → 魂 ID
+        self.awakened: set[str] = set()
+        self.ruins: list[dict] = []
+        self.old_roads: list[dict] = []
+        self.past: list[dict] = []
         self.rng = np.random.default_rng(seed + 1)
         self.world = World(seed)
         self.cap = 0
@@ -119,6 +126,14 @@ class Sim:
         from .religion import Religion
         self.legends = Legends(self)
         self.religion = Religion(self)
+        from .season import EndTimes, Inheritance, apply_legacy
+        self.endtimes = EndTimes(self)
+        self.inheritance = Inheritance(self)
+        if legacy:
+            if self.season > 1:
+                self.rng = np.random.default_rng(seed + 1 + 1000 * self.season)
+            apply_legacy(self, legacy)
+            self.settle.base_cap, self.settle.base_regen = self.world.food_cap.copy(), self.world.regen.copy()
 
     # ---- 配列 ----
     def _grow(self, new_cap: int):
@@ -188,6 +203,8 @@ class Sim:
         ty, tx = self.reach[self.rng.integers(0, len(self.reach))]  # 最初の行き先は毎回ランダム（歩いて行ける陸地）
         self.tx[i], self.ty[i] = tx, ty
         self.stats["fuji_births"] += 1
+        if self.season > 1:
+            self.inheritance.on_fuji_birth(i)          # 転生（富士出生の枠の中だけ）
         if self.stats["fuji_births"] == 1:
             self.event(f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
 
@@ -224,6 +241,9 @@ class Sim:
             self.dungeons.step()
             self.legends.step()
             self.religion.step()
+            self.endtimes.step()
+            if self.season > 1:
+                self.inheritance.step()
         self.nations.step(self.ticks)
         self.ticks += 1
         self.t += dt
@@ -322,6 +342,7 @@ class Sim:
             self.alive[dead] = False
             first_starve = self.stats["deaths_starve"] == 0 and starve.any()
             self.stats["deaths_starve"] += int(starve.sum()); self.stats["deaths_age"] += int((old & ~starve).sum())
+            self.endtimes.on_starve(int(starve.sum()))   # 終焉の間の餓死（内訳。deaths_starve にも入っている）
             if first_starve:
                 self.event("初めて餓死者が出た", person=int(idx[starve][0]))
 
@@ -377,5 +398,7 @@ class Sim:
                 "dungeons": self.dungeons.summary(), **{f"dg_{k}": v for k, v in self.dungeons.stats.items()},
                 "legends": self.legends.summary(), **{f"lg_{k}": v for k, v in self.legends.stats.items()},
                 "religion": self.religion.summary(), **{f"rl_{k}": v for k, v in self.religion.stats.items()},
+                "season": self.season, "endtimes": self.endtimes.summary(), "inheritance": self.inheritance.summary(),
+                "deaths_disaster": self.endtimes.stats["deaths_disaster"],
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

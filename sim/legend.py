@@ -85,8 +85,8 @@ class Legends:
         s = self.sim
         for i, sc in self.score.items():
             if sc >= HERO_SCORE and i not in self.heroes and s.alive[i]:
-                self.heroes[i] = {"t": s.t, "score": sc, "faith": int(s.faith[i])}
-                soul = self.souls.setdefault(i, {"lives": [i], "hero_count": 0, "deify_next": False})
+                self.heroes[i] = {"t": s.t, "score": sc, "faith": int(s.faith[i])}   # この生涯での認定は 1 回だけ
+                soul = self.soul(i)
                 soul["hero_count"] += 1
                 if soul["hero_count"] >= 2:
                     soul["deify_next"] = True      # 同じ魂が 2 回英雄 → 信仰に関係なく神格化（転生の実装後に使う）
@@ -109,6 +109,14 @@ class Legends:
                 self.cult[int(hero)] = self.cult.get(int(hero), 0.0) + v
                 self.stats["cult_total"] += v
 
+    def soul(self, i):
+        """その人の魂の記録。転生した人は前の生涯から続く魂（英雄の回数を引き継ぐ）、そうでなければこの生涯の新しい魂。"""
+        k = self.sim.soul_of.get(i)
+        perm = getattr(self, "souls_perm", {})
+        if k is not None and k in perm:
+            return perm[k]
+        return self.souls.setdefault(i, {"lives": [i], "hero_count": 0, "deify_next": False})
+
     def venerators(self, hero):
         s = self.sim
         return int((s.alive[: s.n] & (s.revere[: s.n] == hero)).sum())
@@ -120,7 +128,7 @@ class Legends:
         for i, sc in list(self.score.items()):
             if i not in self.heroes and not s.alive[i] and sc >= HERO_SCORE:
                 self.heroes[i] = {"t": s.t, "score": sc, "posthumous": True}
-                soul = self.souls.setdefault(i, {"lives": [i], "hero_count": 0, "deify_next": False})
+                soul = self.soul(i)
                 soul["hero_count"] += 1
                 self.stats["heroes"] += 1
                 self.stats["posthumous"] += 1
@@ -130,7 +138,7 @@ class Legends:
                 continue
             h["dead"] = s.t
             self.stats["hero_deaths"] += 1
-            soul = self.souls.get(i, {})
+            soul = self.soul(i)
             cult = self.cult.get(i, 0.0)
             if cult >= DEIFY_CULT or soul.get("deify_next"):
                 why = "同じ魂の 2 回目の英雄" if soul.get("deify_next") else f"人々の崇敬 {cult:.0f}"
