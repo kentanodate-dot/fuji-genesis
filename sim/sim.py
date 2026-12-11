@@ -61,7 +61,8 @@ class Sim:
               "starve": np.int16, "age": np.float32, "life": np.float32, "wait": np.int8, "curiosity": np.float32,
               "bravery": np.float32, "social": np.float32, "talent": np.int8, "species": np.int8,
               "mother": np.int64, "father": np.int64, "born_t": np.int64, "gathered": np.int32, "hunted": np.int32, "fuji": bool,
-              "sex": np.int8, "last_birth": np.int64, "fail_x": np.int16, "fail_y": np.int16, "pref": np.float32, "job": np.int8}
+              "sex": np.int8, "last_birth": np.int64, "fail_x": np.int16, "fail_y": np.int16, "pref": np.float32, "job": np.int8,
+              "cash": np.float64, "cur": np.int16, "deposit": np.float64}  # 所持金・持っている通貨（-1 なし）・預金
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32)}
 
@@ -93,13 +94,15 @@ class Sim:
         self.settle = Settlements(self)
         from .nation import Nations
         self.nations = Nations(self)
+        from .economy import Economy
+        self.economy = Economy(self)
 
     # ---- 配列 ----
     def _grow(self, new_cap: int):
         """配列を広げる（ID は配列の番号のまま。中身はそのまま移す）。"""
         for f, dt in self.FIELDS.items():
             old = getattr(self, f)
-            fill = -1 if f in ("mother", "father", "fail_x", "fail_y") else 0
+            fill = -1 if f in ("mother", "father", "fail_x", "fail_y", "cur") else 0
             a = np.full(new_cap, fill, dt)
             a[: old.size] = old
             setattr(self, f, a)
@@ -134,6 +137,7 @@ class Sim:
         self.fail_x[i] = self.fail_y[i] = -1
         self.pref[i] = 0.0
         self.job[i] = G.J_NONE
+        self.cash[i], self.cur[i], self.deposit[i] = 0.0, -1, 0.0
         self.ranks[i] = ranks if ranks is not None else G.draw_ranks(self.rng, 1)[0]
         self.exp[i] = 0; self.ability[i] = 0; self.job_exp[i] = 0
         return i
@@ -177,6 +181,8 @@ class Sim:
         if idx.size:
             self._act(idx, dt)
         self.settle.step(self.ticks)
+        from .settle import CHECK_TICKS
+        self.economy.step(self.ticks, CHECK_TICKS)
         self.nations.step(self.ticks)
         self.ticks += 1
         self.t += dt
@@ -323,5 +329,6 @@ class Sim:
                 "food_eaten": round(self.stats["food_eaten"]),
                 "living_settlements": sum(1 for s in self.settle.list if s["alive"]),
                 "nations": self.nations.summary(), **self.nations.stats,
+                "economy": self.economy.summary(), **self.economy.stats, **self.economy.firms.stats, **self.economy.log.stats,
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

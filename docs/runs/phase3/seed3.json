@@ -1,0 +1,9388 @@
+{
+ "seed": 3,
+ "wall_s": 368.2,
+ "cpu_s": 303.8,
+ "max_rss_mb": 130,
+ "fuji": [
+  249,
+  252
+ ],
+ "timeline": [
+  {
+   "t_h": 0.0,
+   "year": 0,
+   "pop": 1,
+   "children": 0,
+   "age_dist": {
+    "子ども": 0,
+    "若年(寿命の0〜40%)": 1,
+    "中年(40〜70%)": 0,
+    "高齢(70%〜)": 0
+   },
+   "learning": {
+    "失敗の記憶": 0,
+    "記憶で避けた行き先": 0,
+    "場所の好みの平均": 0.0,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "最高レベル": 0,
+    "職業": {
+     "なし": 0,
+     "狩人": 0,
+     "採集者": 1,
+     "農民": 0,
+     "大工": 0,
+     "研究者": 0,
+     "長": 0
+    }
+   },
+   "settlement_detail": {
+    "生存": 0,
+    "消滅": 0,
+    "最大人口": 0,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 0
+   },
+   "wood_stock": 411280,
+   "species": {
+    "人間": 0,
+    "獣人": 0,
+    "ドワーフ": 0,
+    "魔族": 0,
+    "エルフ": 1,
+    "龍族": 0
+   },
+   "fuji_births": 1,
+   "deaths_starve": 0,
+   "deaths_age": 0,
+   "gather": 0,
+   "hunt": 0,
+   "eat_blocked": 0,
+   "food_eaten": 0,
+   "grows": 0,
+   "fail_memories": 0,
+   "avoided_by_memory": 0,
+   "crowd_avoid": 0,
+   "settlements": 0,
+   "natural_births": 0,
+   "houses": 0,
+   "houses_lost": 0,
+   "repairs": 0,
+   "farms_discovered": 0,
+   "wood_cut": 0.0,
+   "wood_used": 0.0,
+   "farm_tiles": 0,
+   "farm_decayed": 0,
+   "join_refused": 0,
+   "stored": 0.0,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 0,
+   "job_changes": 0,
+   "living_settlements": 0,
+   "nations": {
+    "存続": 0,
+    "滅亡": 0,
+    "体制": {},
+    "関係": {},
+    "方針": {},
+    "人口上位": [],
+    "国民の合計": 0
+   },
+   "villages": 0,
+   "nations_founded": 0,
+   "nations_fallen": 0,
+   "successions": 0,
+   "reforms": 0,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 0,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 0,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 20.6,
+   "food": 273376,
+   "explored": 0.0,
+   "wall_s": 0.0,
+   "cpu_s": 0.0,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 2.0,
+   "year": 20,
+   "pop": 120,
+   "children": 0,
+   "age_dist": {
+    "子ども": 0,
+    "若年(寿命の0〜40%)": 117,
+    "中年(40〜70%)": 3,
+    "高齢(70%〜)": 0
+   },
+   "learning": {
+    "失敗の記憶": 0,
+    "記憶で避けた行き先": 0,
+    "場所の好みの平均": 0.101,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.1,
+     0.2,
+     0.0,
+     0.02
+    ],
+    "最高レベル": 1,
+    "職業": {
+     "なし": 9,
+     "狩人": 52,
+     "採集者": 55,
+     "農民": 0,
+     "大工": 2,
+     "研究者": 0,
+     "長": 2
+    }
+   },
+   "settlement_detail": {
+    "生存": 2,
+    "消滅": 0,
+    "最大人口": 7,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 0
+   },
+   "wood_stock": 411280,
+   "species": {
+    "人間": 45,
+    "獣人": 24,
+    "ドワーフ": 21,
+    "魔族": 13,
+    "エルフ": 13,
+    "龍族": 4
+   },
+   "fuji_births": 120,
+   "deaths_starve": 0,
+   "deaths_age": 0,
+   "gather": 614,
+   "hunt": 269,
+   "eat_blocked": 422,
+   "food_eaten": 918,
+   "grows": 0,
+   "fail_memories": 0,
+   "avoided_by_memory": 0,
+   "crowd_avoid": 4045,
+   "settlements": 2,
+   "natural_births": 0,
+   "houses": 1,
+   "houses_lost": 0,
+   "repairs": 0,
+   "farms_discovered": 0,
+   "wood_cut": 3.1769999742507933,
+   "wood_used": 3.0,
+   "farm_tiles": 0,
+   "farm_decayed": 0,
+   "join_refused": 6,
+   "stored": 0.0,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 0,
+   "job_changes": 4,
+   "spoiled": 0.0,
+   "living_settlements": 2,
+   "nations": {
+    "存続": 0,
+    "滅亡": 0,
+    "体制": {},
+    "関係": {},
+    "方針": {},
+    "人口上位": [],
+    "国民の合計": 0
+   },
+   "villages": 0,
+   "nations_founded": 0,
+   "nations_fallen": 0,
+   "successions": 0,
+   "reforms": 0,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 0,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 0,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.5,
+   "food": 452851,
+   "explored": 0.06,
+   "wall_s": 2.2,
+   "cpu_s": 2.1,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 4.0,
+   "year": 40,
+   "pop": 240,
+   "children": 0,
+   "age_dist": {
+    "子ども": 0,
+    "若年(寿命の0〜40%)": 170,
+    "中年(40〜70%)": 70,
+    "高齢(70%〜)": 0
+   },
+   "learning": {
+    "失敗の記憶": 0,
+    "記憶で避けた行き先": 0,
+    "場所の好みの平均": 0.1,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.18,
+     0.48,
+     0.0,
+     0.02
+    ],
+    "最高レベル": 2,
+    "職業": {
+     "なし": 9,
+     "狩人": 111,
+     "採集者": 100,
+     "農民": 3,
+     "大工": 9,
+     "研究者": 1,
+     "長": 7
+    }
+   },
+   "settlement_detail": {
+    "生存": 7,
+    "消滅": 0,
+    "最大人口": 18,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 112
+   },
+   "wood_stock": 411280,
+   "species": {
+    "人間": 85,
+    "獣人": 47,
+    "ドワーフ": 39,
+    "魔族": 37,
+    "エルフ": 21,
+    "龍族": 11
+   },
+   "fuji_births": 240,
+   "deaths_starve": 0,
+   "deaths_age": 0,
+   "gather": 2486,
+   "hunt": 1008,
+   "eat_blocked": 1479,
+   "food_eaten": 3645,
+   "grows": 0,
+   "fail_memories": 0,
+   "avoided_by_memory": 0,
+   "crowd_avoid": 22246,
+   "settlements": 7,
+   "natural_births": 0,
+   "houses": 5,
+   "houses_lost": 0,
+   "repairs": 0,
+   "farms_discovered": 1,
+   "wood_cut": 23.046600151062012,
+   "wood_used": 15.0,
+   "farm_tiles": 12,
+   "farm_decayed": 0,
+   "join_refused": 40,
+   "stored": 116.55400466918945,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 0,
+   "job_changes": 29,
+   "spoiled": 4.2563854972229,
+   "living_settlements": 7,
+   "nations": {
+    "存続": 0,
+    "滅亡": 0,
+    "体制": {},
+    "関係": {},
+    "方針": {},
+    "人口上位": [],
+    "国民の合計": 0
+   },
+   "villages": 0,
+   "nations_founded": 0,
+   "nations_fallen": 0,
+   "successions": 0,
+   "reforms": 0,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 0,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 0,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 14.6,
+   "food": 452707,
+   "explored": 0.122,
+   "wall_s": 5.4,
+   "cpu_s": 4.6,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 6.0,
+   "year": 60,
+   "pop": 351,
+   "children": 2,
+   "age_dist": {
+    "子ども": 2,
+    "若年(寿命の0〜40%)": 217,
+    "中年(40〜70%)": 89,
+    "高齢(70%〜)": 43
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 3,
+    "場所の好みの平均": 0.125,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.27,
+     0.64,
+     0.01,
+     0.03
+    ],
+    "最高レベル": 3,
+    "職業": {
+     "なし": 11,
+     "狩人": 157,
+     "採集者": 141,
+     "農民": 4,
+     "大工": 19,
+     "研究者": 5,
+     "長": 14
+    }
+   },
+   "settlement_detail": {
+    "生存": 15,
+    "消滅": 0,
+    "最大人口": 30,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 291
+   },
+   "wood_stock": 411280,
+   "species": {
+    "人間": 130,
+    "獣人": 71,
+    "ドワーフ": 60,
+    "魔族": 45,
+    "エルフ": 30,
+    "龍族": 15
+   },
+   "fuji_births": 360,
+   "deaths_starve": 0,
+   "deaths_age": 11,
+   "gather": 5533,
+   "hunt": 2241,
+   "eat_blocked": 4838,
+   "food_eaten": 8117,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 3,
+   "crowd_avoid": 54548,
+   "settlements": 15,
+   "natural_births": 2,
+   "houses": 26,
+   "houses_lost": 0,
+   "repairs": 1,
+   "farms_discovered": 1,
+   "wood_cut": 92.5287003278732,
+   "wood_used": 79.8,
+   "farm_tiles": 20,
+   "farm_decayed": 0,
+   "join_refused": 159,
+   "stored": 384.12059020996094,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 1,
+   "job_changes": 65,
+   "spoiled": 93.12059029445174,
+   "living_settlements": 15,
+   "nations": {
+    "存続": 0,
+    "滅亡": 0,
+    "体制": {},
+    "関係": {},
+    "方針": {},
+    "人口上位": [],
+    "国民の合計": 0
+   },
+   "villages": 1,
+   "nations_founded": 0,
+   "nations_fallen": 0,
+   "successions": 0,
+   "reforms": 0,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 0,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 0,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.0,
+   "food": 452562,
+   "explored": 0.153,
+   "wall_s": 9.7,
+   "cpu_s": 7.6,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 8.0,
+   "year": 80,
+   "pop": 455,
+   "children": 14,
+   "age_dist": {
+    "子ども": 14,
+    "若年(寿命の0〜40%)": 234,
+    "中年(40〜70%)": 134,
+    "高齢(70%〜)": 73
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 6,
+    "場所の好みの平均": 0.144,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.34,
+     0.79,
+     0.02,
+     0.06
+    ],
+    "最高レベル": 3,
+    "職業": {
+     "なし": 23,
+     "狩人": 179,
+     "採集者": 183,
+     "農民": 13,
+     "大工": 27,
+     "研究者": 11,
+     "長": 19
+    }
+   },
+   "settlement_detail": {
+    "生存": 20,
+    "消滅": 0,
+    "最大人口": 35,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 830
+   },
+   "wood_stock": 411280,
+   "species": {
+    "人間": 160,
+    "獣人": 101,
+    "ドワーフ": 81,
+    "魔族": 54,
+    "エルフ": 40,
+    "龍族": 19
+   },
+   "fuji_births": 480,
+   "deaths_starve": 0,
+   "deaths_age": 44,
+   "gather": 9716,
+   "hunt": 3884,
+   "eat_blocked": 9007,
+   "food_eaten": 14244,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 6,
+   "crowd_avoid": 100535,
+   "settlements": 20,
+   "natural_births": 19,
+   "houses": 66,
+   "houses_lost": 0,
+   "repairs": 5,
+   "farms_discovered": 4,
+   "wood_cut": 222.0008991479873,
+   "wood_used": 206.40000000000003,
+   "farm_tiles": 56,
+   "farm_decayed": 0,
+   "join_refused": 328,
+   "stored": 1097.8166508674622,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 2,
+   "job_changes": 121,
+   "spoiled": 267.75526555056763,
+   "living_settlements": 20,
+   "nations": {
+    "存続": 0,
+    "滅亡": 0,
+    "体制": {},
+    "関係": {},
+    "方針": {},
+    "人口上位": [],
+    "国民の合計": 0
+   },
+   "villages": 1,
+   "nations_founded": 0,
+   "nations_fallen": 0,
+   "successions": 0,
+   "reforms": 0,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 0,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 0,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 14.9,
+   "food": 452515,
+   "explored": 0.168,
+   "wall_s": 15.1,
+   "cpu_s": 11.1,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 10.0,
+   "year": 100,
+   "pop": 545,
+   "children": 29,
+   "age_dist": {
+    "子ども": 29,
+    "若年(寿命の0〜40%)": 274,
+    "中年(40〜70%)": 156,
+    "高齢(70%〜)": 86
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 9,
+    "場所の好みの平均": 0.162,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.39,
+     0.86,
+     0.03,
+     0.08
+    ],
+    "最高レベル": 3,
+    "職業": {
+     "なし": 38,
+     "狩人": 220,
+     "採集者": 183,
+     "農民": 39,
+     "大工": 29,
+     "研究者": 15,
+     "長": 21
+    }
+   },
+   "settlement_detail": {
+    "生存": 21,
+    "消滅": 0,
+    "最大人口": 41,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 1723
+   },
+   "wood_stock": 411279,
+   "species": {
+    "人間": 178,
+    "獣人": 115,
+    "ドワーフ": 100,
+    "魔族": 74,
+    "エルフ": 55,
+    "龍族": 23
+   },
+   "fuji_births": 600,
+   "deaths_starve": 0,
+   "deaths_age": 104,
+   "gather": 14835,
+   "hunt": 5962,
+   "eat_blocked": 14711,
+   "food_eaten": 21793,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 9,
+   "crowd_avoid": 162442,
+   "settlements": 21,
+   "natural_births": 49,
+   "houses": 90,
+   "houses_lost": 0,
+   "repairs": 12,
+   "farms_discovered": 6,
+   "wood_cut": 368.3588998317719,
+   "wood_used": 292.50000000000006,
+   "farm_tiles": 96,
+   "farm_decayed": 0,
+   "join_refused": 473,
+   "stored": 2449.297694683075,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 5,
+   "job_changes": 190,
+   "spoiled": 725.8352769201151,
+   "living_settlements": 21,
+   "nations": {
+    "存続": 0,
+    "滅亡": 0,
+    "体制": {},
+    "関係": {},
+    "方針": {},
+    "人口上位": [],
+    "国民の合計": 0
+   },
+   "villages": 2,
+   "nations_founded": 0,
+   "nations_fallen": 0,
+   "successions": 0,
+   "reforms": 0,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 0,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 0,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.6,
+   "food": 452482,
+   "explored": 0.18,
+   "wall_s": 19.4,
+   "cpu_s": 14.5,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 12.0,
+   "year": 120,
+   "pop": 633,
+   "children": 31,
+   "age_dist": {
+    "子ども": 31,
+    "若年(寿命の0〜40%)": 316,
+    "中年(40〜70%)": 178,
+    "高齢(70%〜)": 108
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 13,
+    "場所の好みの平均": 0.171,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.46,
+     0.89,
+     0.04,
+     0.07
+    ],
+    "最高レベル": 4,
+    "職業": {
+     "なし": 40,
+     "狩人": 257,
+     "採集者": 192,
+     "農民": 58,
+     "大工": 37,
+     "研究者": 21,
+     "長": 28
+    }
+   },
+   "settlement_detail": {
+    "生存": 29,
+    "消滅": 0,
+    "最大人口": 52,
+    "衰退中(最大の半分未満)": 1,
+    "倉の合計": 2326
+   },
+   "wood_stock": 411276,
+   "species": {
+    "人間": 189,
+    "獣人": 135,
+    "ドワーフ": 123,
+    "魔族": 86,
+    "エルフ": 71,
+    "龍族": 29
+   },
+   "fuji_births": 720,
+   "deaths_starve": 0,
+   "deaths_age": 169,
+   "gather": 20564,
+   "hunt": 8695,
+   "eat_blocked": 23199,
+   "food_eaten": 30650,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 13,
+   "crowd_avoid": 233846,
+   "settlements": 29,
+   "natural_births": 82,
+   "houses": 115,
+   "houses_lost": 0,
+   "repairs": 19,
+   "farms_discovered": 7,
+   "wood_cut": 568.6292974948883,
+   "wood_used": 381.6,
+   "farm_tiles": 128,
+   "farm_decayed": 0,
+   "join_refused": 641,
+   "stored": 3768.8086137771606,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 7,
+   "job_changes": 300,
+   "spoiled": 1442.9175177936986,
+   "living_settlements": 29,
+   "nations": {
+    "存続": 0,
+    "滅亡": 0,
+    "体制": {},
+    "関係": {},
+    "方針": {},
+    "人口上位": [],
+    "国民の合計": 0
+   },
+   "villages": 6,
+   "nations_founded": 0,
+   "nations_fallen": 0,
+   "successions": 0,
+   "reforms": 0,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 0,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 0,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.3,
+   "food": 452440,
+   "explored": 0.188,
+   "wall_s": 23.7,
+   "cpu_s": 18.1,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 14.0,
+   "year": 140,
+   "pop": 710,
+   "children": 31,
+   "age_dist": {
+    "子ども": 31,
+    "若年(寿命の0〜40%)": 336,
+    "中年(40〜70%)": 198,
+    "高齢(70%〜)": 145
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 13,
+    "場所の好みの平均": 0.178,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.52,
+     0.97,
+     0.05,
+     0.08
+    ],
+    "最高レベル": 4,
+    "職業": {
+     "なし": 40,
+     "狩人": 282,
+     "採集者": 193,
+     "農民": 91,
+     "大工": 45,
+     "研究者": 28,
+     "長": 31
+    }
+   },
+   "settlement_detail": {
+    "生存": 31,
+    "消滅": 0,
+    "最大人口": 64,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 2927
+   },
+   "wood_stock": 411271,
+   "species": {
+    "人間": 203,
+    "獣人": 145,
+    "ドワーフ": 144,
+    "魔族": 102,
+    "エルフ": 82,
+    "龍族": 34
+   },
+   "fuji_births": 840,
+   "deaths_starve": 0,
+   "deaths_age": 246,
+   "gather": 26953,
+   "hunt": 11848,
+   "eat_blocked": 33777,
+   "food_eaten": 40626,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 13,
+   "crowd_avoid": 316308,
+   "settlements": 31,
+   "natural_births": 116,
+   "houses": 146,
+   "houses_lost": 0,
+   "repairs": 27,
+   "farms_discovered": 10,
+   "wood_cut": 804.4739782333376,
+   "wood_used": 492.90000000000003,
+   "farm_tiles": 164,
+   "farm_decayed": 0,
+   "join_refused": 840,
+   "stored": 5286.0185024142265,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 9,
+   "job_changes": 429,
+   "spoiled": 2358.9894265625717,
+   "living_settlements": 31,
+   "nations": {
+    "存続": 1,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1
+    },
+    "関係": {},
+    "方針": {
+     "軍備": 1
+    },
+    "人口上位": [
+     62
+    ],
+    "国民の合計": 62
+   },
+   "villages": 7,
+   "nations_founded": 1,
+   "nations_fallen": 0,
+   "successions": 0,
+   "reforms": 0,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 0,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 0,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.2,
+   "food": 452360,
+   "explored": 0.191,
+   "wall_s": 28.1,
+   "cpu_s": 21.7,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 16.0,
+   "year": 160,
+   "pop": 788,
+   "children": 49,
+   "age_dist": {
+    "子ども": 49,
+    "若年(寿命の0〜40%)": 355,
+    "中年(40〜70%)": 228,
+    "高齢(70%〜)": 156
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 17,
+    "場所の好みの平均": 0.172,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.57,
+     1.03,
+     0.07,
+     0.09
+    ],
+    "最高レベル": 5,
+    "職業": {
+     "なし": 58,
+     "狩人": 304,
+     "採集者": 193,
+     "農民": 120,
+     "大工": 49,
+     "研究者": 31,
+     "長": 33
+    }
+   },
+   "settlement_detail": {
+    "生存": 33,
+    "消滅": 0,
+    "最大人口": 73,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 3464
+   },
+   "wood_stock": 411265,
+   "species": {
+    "人間": 223,
+    "獣人": 157,
+    "ドワーフ": 168,
+    "魔族": 111,
+    "エルフ": 89,
+    "龍族": 40
+   },
+   "fuji_births": 960,
+   "deaths_starve": 0,
+   "deaths_age": 340,
+   "gather": 34148,
+   "hunt": 15352,
+   "eat_blocked": 47808,
+   "food_eaten": 51836,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 17,
+   "crowd_avoid": 409172,
+   "settlements": 33,
+   "natural_births": 168,
+   "houses": 170,
+   "houses_lost": 0,
+   "repairs": 41,
+   "farms_discovered": 14,
+   "wood_cut": 1080.810534739494,
+   "wood_used": 598.5000000000001,
+   "farm_tiles": 212,
+   "farm_decayed": 0,
+   "join_refused": 1006,
+   "stored": 6973.551244199276,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 11,
+   "job_changes": 597,
+   "spoiled": 3509.3769462835844,
+   "living_settlements": 33,
+   "nations": {
+    "存続": 2,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "独自体制": 1
+    },
+    "関係": {
+     "なし": 1
+    },
+    "方針": {
+     "軍備": 2
+    },
+    "人口上位": [
+     200,
+     71
+    ],
+    "国民の合計": 271
+   },
+   "villages": 7,
+   "nations_founded": 2,
+   "nations_fallen": 0,
+   "successions": 0,
+   "reforms": 1,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 6,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.4,
+   "food": 452285,
+   "explored": 0.194,
+   "wall_s": 32.4,
+   "cpu_s": 25.5,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 18.0,
+   "year": 180,
+   "pop": 873,
+   "children": 49,
+   "age_dist": {
+    "子ども": 49,
+    "若年(寿命の0〜40%)": 390,
+    "中年(40〜70%)": 248,
+    "高齢(70%〜)": 186
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 18,
+    "場所の好みの平均": 0.157,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.64,
+     1.09,
+     0.09,
+     0.11
+    ],
+    "最高レベル": 5,
+    "職業": {
+     "なし": 58,
+     "狩人": 337,
+     "採集者": 200,
+     "農民": 153,
+     "大工": 51,
+     "研究者": 38,
+     "長": 36
+    }
+   },
+   "settlement_detail": {
+    "生存": 37,
+    "消滅": 0,
+    "最大人口": 73,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 4581
+   },
+   "wood_stock": 411240,
+   "species": {
+    "人間": 228,
+    "獣人": 185,
+    "ドワーフ": 187,
+    "魔族": 131,
+    "エルフ": 99,
+    "龍族": 43
+   },
+   "fuji_births": 1080,
+   "deaths_starve": 0,
+   "deaths_age": 425,
+   "gather": 42065,
+   "hunt": 19224,
+   "eat_blocked": 69570,
+   "food_eaten": 64187,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 18,
+   "crowd_avoid": 518752,
+   "settlements": 37,
+   "natural_births": 218,
+   "houses": 195,
+   "houses_lost": 0,
+   "repairs": 56,
+   "farms_discovered": 17,
+   "wood_cut": 1409.5417569637293,
+   "wood_used": 711.3000000000003,
+   "farm_tiles": 263,
+   "farm_decayed": 0,
+   "join_refused": 1215,
+   "stored": 9520.318890869617,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 16,
+   "job_changes": 797,
+   "spoiled": 4939.178700278752,
+   "living_settlements": 37,
+   "nations": {
+    "存続": 2,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "独自体制": 1
+    },
+    "関係": {
+     "なし": 1
+    },
+    "方針": {
+     "軍備": 2
+    },
+    "人口上位": [
+     225,
+     71
+    ],
+    "国民の合計": 296
+   },
+   "villages": 8,
+   "nations_founded": 2,
+   "nations_fallen": 0,
+   "successions": 1,
+   "reforms": 1,
+   "coups": 0,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 6,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.7,
+   "food": 452184,
+   "explored": 0.196,
+   "wall_s": 36.6,
+   "cpu_s": 29.4,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 20.0,
+   "year": 200,
+   "pop": 932,
+   "children": 56,
+   "age_dist": {
+    "子ども": 56,
+    "若年(寿命の0〜40%)": 404,
+    "中年(40〜70%)": 276,
+    "高齢(70%〜)": 196
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 18,
+    "場所の好みの平均": 0.147,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.66,
+     1.14,
+     0.1,
+     0.1
+    ],
+    "最高レベル": 5,
+    "職業": {
+     "なし": 65,
+     "狩人": 343,
+     "採集者": 221,
+     "農民": 171,
+     "大工": 56,
+     "研究者": 42,
+     "長": 34
+    }
+   },
+   "settlement_detail": {
+    "生存": 37,
+    "消滅": 0,
+    "最大人口": 75,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 5964
+   },
+   "wood_stock": 411225,
+   "species": {
+    "人間": 223,
+    "獣人": 193,
+    "ドワーフ": 210,
+    "魔族": 146,
+    "エルフ": 112,
+    "龍族": 48
+   },
+   "fuji_births": 1200,
+   "deaths_starve": 0,
+   "deaths_age": 541,
+   "gather": 50816,
+   "hunt": 23295,
+   "eat_blocked": 95074,
+   "food_eaten": 77634,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 18,
+   "crowd_avoid": 639445,
+   "settlements": 37,
+   "natural_births": 273,
+   "houses": 207,
+   "houses_lost": 0,
+   "repairs": 68,
+   "farms_discovered": 21,
+   "wood_cut": 1750.4574622392652,
+   "wood_used": 780.3000000000004,
+   "farm_tiles": 325,
+   "farm_decayed": 0,
+   "join_refused": 1408,
+   "stored": 12832.769954502583,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 20,
+   "job_changes": 995,
+   "spoiled": 6868.477559926911,
+   "living_settlements": 37,
+   "nations": {
+    "存続": 2,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "独裁": 1
+    },
+    "関係": {
+     "なし": 1
+    },
+    "方針": {
+     "軍備": 1,
+     "開拓": 1
+    },
+    "人口上位": [
+     227,
+     86
+    ],
+    "国民の合計": 313
+   },
+   "villages": 10,
+   "nations_founded": 2,
+   "nations_fallen": 0,
+   "successions": 1,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 0,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 7,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.0,
+   "food": 452254,
+   "explored": 0.2,
+   "wall_s": 41.0,
+   "cpu_s": 33.3,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 22.0,
+   "year": 220,
+   "pop": 985,
+   "children": 57,
+   "age_dist": {
+    "子ども": 57,
+    "若年(寿命の0〜40%)": 413,
+    "中年(40〜70%)": 311,
+    "高齢(70%〜)": 204
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 18,
+    "場所の好みの平均": 0.121,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.68,
+     1.23,
+     0.1,
+     0.11
+    ],
+    "最高レベル": 6,
+    "職業": {
+     "なし": 66,
+     "狩人": 361,
+     "採集者": 211,
+     "農民": 208,
+     "大工": 57,
+     "研究者": 45,
+     "長": 37
+    }
+   },
+   "settlement_detail": {
+    "生存": 37,
+    "消滅": 0,
+    "最大人口": 76,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 7745
+   },
+   "wood_stock": 411204,
+   "species": {
+    "人間": 226,
+    "獣人": 194,
+    "ドワーフ": 212,
+    "魔族": 169,
+    "エルフ": 129,
+    "龍族": 55
+   },
+   "fuji_births": 1320,
+   "deaths_starve": 0,
+   "deaths_age": 658,
+   "gather": 60197,
+   "hunt": 27404,
+   "eat_blocked": 118803,
+   "food_eaten": 91713,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 18,
+   "crowd_avoid": 767789,
+   "settlements": 37,
+   "natural_births": 323,
+   "houses": 215,
+   "houses_lost": 0,
+   "repairs": 81,
+   "farms_discovered": 26,
+   "wood_cut": 2125.7789774179473,
+   "wood_used": 838.8000000000003,
+   "farm_tiles": 448,
+   "farm_decayed": 0,
+   "join_refused": 1592,
+   "stored": 17060.20510649681,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 22,
+   "job_changes": 1222,
+   "spoiled": 9315.30748281538,
+   "living_settlements": 37,
+   "nations": {
+    "存続": 3,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 1,
+     "王政": 1
+    },
+    "関係": {
+     "なし": 1
+    },
+    "方針": {
+     "開拓": 2,
+     "軍備": 1
+    },
+    "人口上位": [
+     242,
+     91,
+     85
+    ],
+    "国民の合計": 418
+   },
+   "villages": 10,
+   "nations_founded": 3,
+   "nations_fallen": 0,
+   "successions": 2,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 8,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.3,
+   "food": 452573,
+   "explored": 0.202,
+   "wall_s": 47.8,
+   "cpu_s": 37.6,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 24.0,
+   "year": 240,
+   "pop": 1025,
+   "children": 64,
+   "age_dist": {
+    "子ども": 64,
+    "若年(寿命の0〜40%)": 432,
+    "中年(40〜70%)": 333,
+    "高齢(70%〜)": 196
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 18,
+    "場所の好みの平均": 0.102,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.68,
+     1.3,
+     0.11,
+     0.12
+    ],
+    "最高レベル": 6,
+    "職業": {
+     "なし": 73,
+     "狩人": 366,
+     "採集者": 229,
+     "農民": 213,
+     "大工": 59,
+     "研究者": 46,
+     "長": 39
+    }
+   },
+   "settlement_detail": {
+    "生存": 40,
+    "消滅": 0,
+    "最大人口": 84,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 8298
+   },
+   "wood_stock": 411190,
+   "species": {
+    "人間": 224,
+    "獣人": 195,
+    "ドワーフ": 218,
+    "魔族": 181,
+    "エルフ": 148,
+    "龍族": 59
+   },
+   "fuji_births": 1440,
+   "deaths_starve": 0,
+   "deaths_age": 798,
+   "gather": 70244,
+   "hunt": 31563,
+   "eat_blocked": 148575,
+   "food_eaten": 106463,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 18,
+   "crowd_avoid": 905038,
+   "settlements": 40,
+   "natural_births": 383,
+   "houses": 232,
+   "houses_lost": 0,
+   "repairs": 94,
+   "farms_discovered": 27,
+   "wood_cut": 2543.7068261146583,
+   "wood_used": 924.0000000000005,
+   "farm_tiles": 516,
+   "farm_decayed": 0,
+   "join_refused": 1774,
+   "stored": 20549.24422979355,
+   "shared": 0.0,
+   "migrations": 0,
+   "expansions": 23,
+   "job_changes": 1441,
+   "spoiled": 12251.469465938604,
+   "living_settlements": 40,
+   "nations": {
+    "存続": 4,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 2,
+     "王政": 1
+    },
+    "関係": {
+     "なし": 3
+    },
+    "方針": {
+     "軍備": 3,
+     "内政": 1
+    },
+    "人口上位": [
+     246,
+     124,
+     99,
+     67
+    ],
+    "国民の合計": 536
+   },
+   "villages": 10,
+   "nations_founded": 4,
+   "nations_fallen": 0,
+   "successions": 3,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 9,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.2,
+   "food": 452661,
+   "explored": 0.203,
+   "wall_s": 54.7,
+   "cpu_s": 41.9,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 26.0,
+   "year": 260,
+   "pop": 1105,
+   "children": 68,
+   "age_dist": {
+    "子ども": 68,
+    "若年(寿命の0〜40%)": 444,
+    "中年(40〜70%)": 341,
+    "高齢(70%〜)": 252
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 18,
+    "場所の好みの平均": 0.113,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.71,
+     1.37,
+     0.12,
+     0.12
+    ],
+    "最高レベル": 6,
+    "職業": {
+     "なし": 77,
+     "狩人": 392,
+     "採集者": 244,
+     "農民": 237,
+     "大工": 62,
+     "研究者": 52,
+     "長": 41
+    }
+   },
+   "settlement_detail": {
+    "生存": 41,
+    "消滅": 0,
+    "最大人口": 106,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 9333
+   },
+   "wood_stock": 411178,
+   "species": {
+    "人間": 239,
+    "獣人": 208,
+    "ドワーフ": 236,
+    "魔族": 196,
+    "エルフ": 160,
+    "龍族": 66
+   },
+   "fuji_births": 1560,
+   "deaths_starve": 0,
+   "deaths_age": 901,
+   "gather": 80911,
+   "hunt": 35928,
+   "eat_blocked": 180153,
+   "food_eaten": 122081,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 18,
+   "crowd_avoid": 1045583,
+   "settlements": 41,
+   "natural_births": 446,
+   "houses": 259,
+   "houses_lost": 0,
+   "repairs": 109,
+   "farms_discovered": 28,
+   "wood_cut": 3011.74309680462,
+   "wood_used": 1054.5000000000002,
+   "farm_tiles": 596,
+   "farm_decayed": 0,
+   "join_refused": 1951,
+   "stored": 24750.782217383385,
+   "shared": 1.100000023841858,
+   "migrations": 0,
+   "expansions": 23,
+   "job_changes": 1631,
+   "spoiled": 15416.473695634846,
+   "living_settlements": 41,
+   "nations": {
+    "存続": 4,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 2,
+     "王政": 1
+    },
+    "関係": {
+     "なし": 3
+    },
+    "方針": {
+     "軍備": 3,
+     "内政": 1
+    },
+    "人口上位": [
+     261,
+     126,
+     113,
+     82
+    ],
+    "国民の合計": 582
+   },
+   "villages": 10,
+   "nations_founded": 4,
+   "nations_fallen": 0,
+   "successions": 3,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 10,
+   "treaties": 0,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.1,
+   "food": 452618,
+   "explored": 0.205,
+   "wall_s": 59.7,
+   "cpu_s": 46.2,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 28.0,
+   "year": 280,
+   "pop": 1134,
+   "children": 66,
+   "age_dist": {
+    "子ども": 66,
+    "若年(寿命の0〜40%)": 472,
+    "中年(40〜70%)": 354,
+    "高齢(70%〜)": 242
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 18,
+    "場所の好みの平均": 0.121,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.73,
+     1.42,
+     0.12,
+     0.13
+    ],
+    "最高レベル": 7,
+    "職業": {
+     "なし": 75,
+     "狩人": 398,
+     "採集者": 261,
+     "農民": 242,
+     "大工": 64,
+     "研究者": 52,
+     "長": 42
+    }
+   },
+   "settlement_detail": {
+    "生存": 42,
+    "消滅": 0,
+    "最大人口": 107,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 9803
+   },
+   "wood_stock": 411161,
+   "species": {
+    "人間": 229,
+    "獣人": 204,
+    "ドワーフ": 238,
+    "魔族": 211,
+    "エルフ": 178,
+    "龍族": 74
+   },
+   "fuji_births": 1680,
+   "deaths_starve": 0,
+   "deaths_age": 1058,
+   "gather": 92183,
+   "hunt": 40462,
+   "eat_blocked": 214112,
+   "food_eaten": 138472,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 18,
+   "crowd_avoid": 1198147,
+   "settlements": 42,
+   "natural_births": 512,
+   "houses": 271,
+   "houses_lost": 0,
+   "repairs": 127,
+   "farms_discovered": 29,
+   "wood_cut": 3511.985579252243,
+   "wood_used": 1146.3000000000002,
+   "farm_tiles": 701,
+   "farm_decayed": 0,
+   "join_refused": 2218,
+   "stored": 28648.909379422665,
+   "shared": 2.3000000715255737,
+   "migrations": 0,
+   "expansions": 30,
+   "job_changes": 1818,
+   "spoiled": 18844.059679578713,
+   "living_settlements": 42,
+   "nations": {
+    "存続": 4,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 2,
+     "王政": 1
+    },
+    "関係": {
+     "なし": 2,
+     "不可侵": 1
+    },
+    "方針": {
+     "軍備": 2,
+     "内政": 1,
+     "研究": 1
+    },
+    "人口上位": [
+     264,
+     127,
+     107,
+     83
+    ],
+    "国民の合計": 581
+   },
+   "villages": 10,
+   "nations_founded": 4,
+   "nations_fallen": 0,
+   "successions": 3,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 10,
+   "treaties": 1,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.6,
+   "food": 452819,
+   "explored": 0.206,
+   "wall_s": 64.4,
+   "cpu_s": 50.4,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 30.0,
+   "year": 300,
+   "pop": 1204,
+   "children": 69,
+   "age_dist": {
+    "子ども": 69,
+    "若年(寿命の0〜40%)": 464,
+    "中年(40〜70%)": 392,
+    "高齢(70%〜)": 279
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 18,
+    "場所の好みの平均": 0.127,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.75,
+     1.51,
+     0.13,
+     0.13
+    ],
+    "最高レベル": 7,
+    "職業": {
+     "なし": 78,
+     "狩人": 406,
+     "採集者": 283,
+     "農民": 266,
+     "大工": 68,
+     "研究者": 61,
+     "長": 42
+    }
+   },
+   "settlement_detail": {
+    "生存": 44,
+    "消滅": 0,
+    "最大人口": 118,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 10791
+   },
+   "wood_stock": 411140,
+   "species": {
+    "人間": 243,
+    "獣人": 215,
+    "ドワーフ": 248,
+    "魔族": 224,
+    "エルフ": 196,
+    "龍族": 78
+   },
+   "fuji_births": 1800,
+   "deaths_starve": 0,
+   "deaths_age": 1171,
+   "gather": 103959,
+   "hunt": 45235,
+   "eat_blocked": 248285,
+   "food_eaten": 155584,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 18,
+   "crowd_avoid": 1364040,
+   "settlements": 44,
+   "natural_births": 575,
+   "houses": 282,
+   "houses_lost": 0,
+   "repairs": 141,
+   "farms_discovered": 31,
+   "wood_cut": 4059.094095754627,
+   "wood_used": 1226.1000000000001,
+   "farm_tiles": 785,
+   "farm_decayed": 0,
+   "join_refused": 2460,
+   "stored": 33304.87459373474,
+   "shared": 3.5000001192092896,
+   "migrations": 0,
+   "expansions": 30,
+   "job_changes": 2077,
+   "spoiled": 22510.75846952641,
+   "living_settlements": 44,
+   "nations": {
+    "存続": 4,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 2,
+     "王政": 1
+    },
+    "関係": {
+     "なし": 2,
+     "不可侵": 1
+    },
+    "方針": {
+     "軍備": 1,
+     "内政": 3
+    },
+    "人口上位": [
+     293,
+     140,
+     115,
+     78
+    ],
+    "国民の合計": 626
+   },
+   "villages": 11,
+   "nations_founded": 4,
+   "nations_fallen": 0,
+   "successions": 4,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 10,
+   "treaties": 1,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 0.0,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.7,
+   "food": 452858,
+   "explored": 0.207,
+   "wall_s": 68.9,
+   "cpu_s": 54.7,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 32.0,
+   "year": 320,
+   "pop": 1244,
+   "children": 75,
+   "age_dist": {
+    "子ども": 75,
+    "若年(寿命の0〜40%)": 488,
+    "中年(40〜70%)": 386,
+    "高齢(70%〜)": 295
+   },
+   "learning": {
+    "失敗の記憶": 9,
+    "記憶で避けた行き先": 18,
+    "場所の好みの平均": 0.098,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.75,
+     1.59,
+     0.14,
+     0.13
+    ],
+    "最高レベル": 7,
+    "職業": {
+     "なし": 84,
+     "狩人": 408,
+     "採集者": 289,
+     "農民": 284,
+     "大工": 72,
+     "研究者": 61,
+     "長": 46
+    }
+   },
+   "settlement_detail": {
+    "生存": 46,
+    "消滅": 0,
+    "最大人口": 118,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 12963
+   },
+   "wood_stock": 411126,
+   "species": {
+    "人間": 229,
+    "獣人": 213,
+    "ドワーフ": 260,
+    "魔族": 236,
+    "エルフ": 223,
+    "龍族": 83
+   },
+   "fuji_births": 1920,
+   "deaths_starve": 0,
+   "deaths_age": 1319,
+   "gather": 116268,
+   "hunt": 50131,
+   "eat_blocked": 288692,
+   "food_eaten": 173315,
+   "grows": 0,
+   "fail_memories": 9,
+   "avoided_by_memory": 18,
+   "crowd_avoid": 1537450,
+   "settlements": 46,
+   "natural_births": 643,
+   "houses": 298,
+   "houses_lost": 0,
+   "repairs": 156,
+   "farms_discovered": 33,
+   "wood_cut": 4654.119263362889,
+   "wood_used": 1319.7000000000005,
+   "farm_tiles": 882,
+   "farm_decayed": 1,
+   "join_refused": 2684,
+   "stored": 39695.9918102026,
+   "shared": 5.700000166893005,
+   "migrations": 0,
+   "expansions": 35,
+   "job_changes": 2308,
+   "spoiled": 26727.59190356586,
+   "living_settlements": 46,
+   "nations": {
+    "存続": 4,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 2,
+     "王政": 1
+    },
+    "関係": {
+     "なし": 2,
+     "交易": 1
+    },
+    "方針": {
+     "開拓": 2,
+     "研究": 1,
+     "軍備": 1
+    },
+    "人口上位": [
+     292,
+     136,
+     135,
+     81
+    ],
+    "国民の合計": 644
+   },
+   "villages": 11,
+   "nations_founded": 4,
+   "nations_fallen": 0,
+   "successions": 4,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 10,
+   "treaties": 2,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 520.4415787057617,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.0,
+   "food": 453039,
+   "explored": 0.207,
+   "wall_s": 73.5,
+   "cpu_s": 59.1,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 34.0,
+   "year": 340,
+   "pop": 1283,
+   "children": 83,
+   "age_dist": {
+    "子ども": 83,
+    "若年(寿命の0〜40%)": 498,
+    "中年(40〜70%)": 411,
+    "高齢(70%〜)": 291
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.093,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.78,
+     1.63,
+     0.15,
+     0.13
+    ],
+    "最高レベル": 7,
+    "職業": {
+     "なし": 92,
+     "狩人": 418,
+     "採集者": 293,
+     "農民": 296,
+     "大工": 72,
+     "研究者": 66,
+     "長": 46
+    }
+   },
+   "settlement_detail": {
+    "生存": 46,
+    "消滅": 0,
+    "最大人口": 121,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 14014
+   },
+   "wood_stock": 411127,
+   "species": {
+    "人間": 227,
+    "獣人": 216,
+    "ドワーフ": 265,
+    "魔族": 239,
+    "エルフ": 245,
+    "龍族": 91
+   },
+   "fuji_births": 2040,
+   "deaths_starve": 0,
+   "deaths_age": 1462,
+   "gather": 129039,
+   "hunt": 55092,
+   "eat_blocked": 329425,
+   "food_eaten": 191556,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 1712936,
+   "settlements": 46,
+   "natural_births": 705,
+   "houses": 313,
+   "houses_lost": 0,
+   "repairs": 171,
+   "farms_discovered": 33,
+   "wood_cut": 5291.64171140195,
+   "wood_used": 1412.4000000000005,
+   "farm_tiles": 954,
+   "farm_decayed": 1,
+   "join_refused": 2916,
+   "stored": 45608.505939245224,
+   "shared": 5.700000166893005,
+   "migrations": 0,
+   "expansions": 37,
+   "job_changes": 2553,
+   "spoiled": 31589.068266371,
+   "living_settlements": 46,
+   "nations": {
+    "存続": 4,
+    "滅亡": 0,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 2,
+     "王政": 1
+    },
+    "関係": {
+     "不可侵": 1,
+     "なし": 1,
+     "交易": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "研究": 2,
+     "軍備": 1
+    },
+    "人口上位": [
+     297,
+     146,
+     145,
+     75
+    ],
+    "国民の合計": 663
+   },
+   "villages": 14,
+   "nations_founded": 4,
+   "nations_fallen": 0,
+   "successions": 5,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 0,
+   "joins": 10,
+   "treaties": 3,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 1011.0265471974284,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.8,
+   "food": 453122,
+   "explored": 0.208,
+   "wall_s": 79.1,
+   "cpu_s": 63.9,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 36.0,
+   "year": 360,
+   "pop": 1344,
+   "children": 108,
+   "age_dist": {
+    "子ども": 108,
+    "若年(寿命の0〜40%)": 501,
+    "中年(40〜70%)": 423,
+    "高齢(70%〜)": 312
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.099,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.77,
+     1.67,
+     0.16,
+     0.13
+    ],
+    "最高レベル": 7,
+    "職業": {
+     "なし": 117,
+     "狩人": 416,
+     "採集者": 308,
+     "農民": 317,
+     "大工": 73,
+     "研究者": 68,
+     "長": 45
+    }
+   },
+   "settlement_detail": {
+    "生存": 46,
+    "消滅": 0,
+    "最大人口": 133,
+    "衰退中(最大の半分未満)": 3,
+    "倉の合計": 15258
+   },
+   "wood_stock": 411128,
+   "species": {
+    "人間": 254,
+    "獣人": 199,
+    "ドワーフ": 280,
+    "魔族": 247,
+    "エルフ": 265,
+    "龍族": 99
+   },
+   "fuji_births": 2160,
+   "deaths_starve": 0,
+   "deaths_age": 1604,
+   "gather": 142384,
+   "hunt": 60237,
+   "eat_blocked": 372218,
+   "food_eaten": 210565,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 1894664,
+   "settlements": 46,
+   "natural_births": 788,
+   "houses": 326,
+   "houses_lost": 0,
+   "repairs": 190,
+   "farms_discovered": 35,
+   "wood_cut": 5958.837199497229,
+   "wood_used": 1518.000000000001,
+   "farm_tiles": 1054,
+   "farm_decayed": 1,
+   "join_refused": 3106,
+   "stored": 52066.881278410554,
+   "shared": 5.700000166893005,
+   "migrations": 0,
+   "expansions": 40,
+   "job_changes": 2768,
+   "spoiled": 36803.440464306106,
+   "living_settlements": 46,
+   "nations": {
+    "存続": 3,
+    "滅亡": 1,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 1,
+     "王政": 1
+    },
+    "関係": {
+     "不可侵": 1
+    },
+    "方針": {
+     "開拓": 2,
+     "研究": 1
+    },
+    "人口上位": [
+     396,
+     160,
+     159
+    ],
+    "国民の合計": 715
+   },
+   "villages": 14,
+   "nations_founded": 4,
+   "nations_fallen": 1,
+   "successions": 6,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 1,
+   "joins": 10,
+   "treaties": 3,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 1070.8967898895896,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.4,
+   "food": 453225,
+   "explored": 0.208,
+   "wall_s": 84.4,
+   "cpu_s": 68.6,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 38.0,
+   "year": 380,
+   "pop": 1395,
+   "children": 97,
+   "age_dist": {
+    "子ども": 97,
+    "若年(寿命の0〜40%)": 527,
+    "中年(40〜70%)": 450,
+    "高齢(70%〜)": 321
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.114,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.78,
+     1.71,
+     0.17,
+     0.12
+    ],
+    "最高レベル": 8,
+    "職業": {
+     "なし": 106,
+     "狩人": 445,
+     "採集者": 312,
+     "農民": 339,
+     "大工": 75,
+     "研究者": 73,
+     "長": 45
+    }
+   },
+   "settlement_detail": {
+    "生存": 46,
+    "消滅": 0,
+    "最大人口": 145,
+    "衰退中(最大の半分未満)": 2,
+    "倉の合計": 16726
+   },
+   "wood_stock": 411131,
+   "species": {
+    "人間": 277,
+    "獣人": 198,
+    "ドワーフ": 284,
+    "魔族": 249,
+    "エルフ": 279,
+    "龍族": 108
+   },
+   "fuji_births": 2280,
+   "deaths_starve": 0,
+   "deaths_age": 1752,
+   "gather": 156279,
+   "hunt": 65727,
+   "eat_blocked": 413380,
+   "food_eaten": 230492,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 2085381,
+   "settlements": 46,
+   "natural_births": 867,
+   "houses": 343,
+   "houses_lost": 0,
+   "repairs": 210,
+   "farms_discovered": 36,
+   "wood_cut": 6648.095359706884,
+   "wood_used": 1635.900000000001,
+   "farm_tiles": 1151,
+   "farm_decayed": 7,
+   "join_refused": 3343,
+   "stored": 59298.93702060729,
+   "shared": 8.800000190734863,
+   "migrations": 0,
+   "expansions": 43,
+   "job_changes": 2977,
+   "spoiled": 42564.544230749125,
+   "living_settlements": 46,
+   "nations": {
+    "存続": 3,
+    "滅亡": 1,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 1,
+     "王政": 1
+    },
+    "関係": {
+     "不可侵": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "研究": 1,
+     "内政": 1
+    },
+    "人口上位": [
+     424,
+     166,
+     166
+    ],
+    "国民の合計": 756
+   },
+   "villages": 14,
+   "nations_founded": 4,
+   "nations_fallen": 1,
+   "successions": 6,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 1,
+   "joins": 10,
+   "treaties": 3,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 1070.8967898895896,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.4,
+   "food": 453282,
+   "explored": 0.209,
+   "wall_s": 89.4,
+   "cpu_s": 73.1,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 40.0,
+   "year": 400,
+   "pop": 1452,
+   "children": 104,
+   "age_dist": {
+    "子ども": 104,
+    "若年(寿命の0〜40%)": 549,
+    "中年(40〜70%)": 446,
+    "高齢(70%〜)": 353
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.104,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.79,
+     1.73,
+     0.17,
+     0.12
+    ],
+    "最高レベル": 8,
+    "職業": {
+     "なし": 113,
+     "狩人": 515,
+     "採集者": 270,
+     "農民": 353,
+     "大工": 75,
+     "研究者": 79,
+     "長": 47
+    }
+   },
+   "settlement_detail": {
+    "生存": 48,
+    "消滅": 0,
+    "最大人口": 149,
+    "衰退中(最大の半分未満)": 1,
+    "倉の合計": 18098
+   },
+   "wood_stock": 411122,
+   "species": {
+    "人間": 271,
+    "獣人": 213,
+    "ドワーフ": 293,
+    "魔族": 257,
+    "エルフ": 299,
+    "龍族": 119
+   },
+   "fuji_births": 2400,
+   "deaths_starve": 0,
+   "deaths_age": 1906,
+   "gather": 170676,
+   "hunt": 71428,
+   "eat_blocked": 459463,
+   "food_eaten": 251211,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 2282628,
+   "settlements": 48,
+   "natural_births": 958,
+   "houses": 366,
+   "houses_lost": 0,
+   "repairs": 226,
+   "farms_discovered": 37,
+   "wood_cut": 7389.687061858185,
+   "wood_used": 1766.4000000000012,
+   "farm_tiles": 1271,
+   "farm_decayed": 7,
+   "join_refused": 3520,
+   "stored": 66896.46880813688,
+   "shared": 8.800000190734863,
+   "migrations": 0,
+   "expansions": 45,
+   "job_changes": 3314,
+   "spoiled": 48790.16295367994,
+   "living_settlements": 48,
+   "nations": {
+    "存続": 4,
+    "滅亡": 1,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 1,
+     "王政": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "不可侵": 1,
+     "なし": 1
+    },
+    "方針": {
+     "軍備": 3,
+     "開拓": 1
+    },
+    "人口上位": [
+     449,
+     175,
+     168,
+     65
+    ],
+    "国民の合計": 857
+   },
+   "villages": 15,
+   "nations_founded": 5,
+   "nations_fallen": 1,
+   "successions": 8,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 1,
+   "joins": 11,
+   "treaties": 3,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 1070.8967898895896,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 15.7,
+   "food": 453393,
+   "explored": 0.209,
+   "wall_s": 94.7,
+   "cpu_s": 77.8,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 42.0,
+   "year": 420,
+   "pop": 1495,
+   "children": 115,
+   "age_dist": {
+    "子ども": 115,
+    "若年(寿命の0〜40%)": 571,
+    "中年(40〜70%)": 440,
+    "高齢(70%〜)": 369
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.105,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.82,
+     1.74,
+     0.17,
+     0.13
+    ],
+    "最高レベル": 8,
+    "職業": {
+     "なし": 124,
+     "狩人": 497,
+     "採集者": 305,
+     "農民": 360,
+     "大工": 79,
+     "研究者": 80,
+     "長": 50
+    }
+   },
+   "settlement_detail": {
+    "生存": 50,
+    "消滅": 0,
+    "最大人口": 163,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 18874
+   },
+   "wood_stock": 411117,
+   "species": {
+    "人間": 262,
+    "獣人": 237,
+    "ドワーフ": 296,
+    "魔族": 253,
+    "エルフ": 321,
+    "龍族": 126
+   },
+   "fuji_births": 2520,
+   "deaths_starve": 0,
+   "deaths_age": 2077,
+   "gather": 185390,
+   "hunt": 77487,
+   "eat_blocked": 510112,
+   "food_eaten": 272672,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 2485404,
+   "settlements": 50,
+   "natural_births": 1052,
+   "houses": 381,
+   "houses_lost": 0,
+   "repairs": 244,
+   "farms_discovered": 37,
+   "wood_cut": 8160.435461783418,
+   "wood_used": 1868.4000000000015,
+   "farm_tiles": 1395,
+   "farm_decayed": 7,
+   "join_refused": 3695,
+   "stored": 74304.86396356672,
+   "shared": 10.800000190734863,
+   "migrations": 0,
+   "expansions": 50,
+   "job_changes": 3670,
+   "spoiled": 55420.374733125485,
+   "living_settlements": 50,
+   "nations": {
+    "存続": 4,
+    "滅亡": 1,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 1,
+     "王政": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "交易": 1,
+     "なし": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "内政": 2,
+     "軍備": 1
+    },
+    "人口上位": [
+     466,
+     187,
+     167,
+     94
+    ],
+    "国民の合計": 914
+   },
+   "villages": 15,
+   "nations_founded": 5,
+   "nations_fallen": 1,
+   "successions": 9,
+   "reforms": 1,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 1,
+   "joins": 13,
+   "treaties": 4,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 1779.4781495664174,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.0,
+   "food": 453508,
+   "explored": 0.21,
+   "wall_s": 99.8,
+   "cpu_s": 82.5,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 44.0,
+   "year": 440,
+   "pop": 1539,
+   "children": 114,
+   "age_dist": {
+    "子ども": 114,
+    "若年(寿命の0〜40%)": 577,
+    "中年(40〜70%)": 470,
+    "高齢(70%〜)": 378
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.104,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.86,
+     1.8,
+     0.17,
+     0.13
+    ],
+    "最高レベル": 8,
+    "職業": {
+     "なし": 123,
+     "狩人": 539,
+     "採集者": 280,
+     "農民": 381,
+     "大工": 81,
+     "研究者": 84,
+     "長": 51
+    }
+   },
+   "settlement_detail": {
+    "生存": 51,
+    "消滅": 0,
+    "最大人口": 163,
+    "衰退中(最大の半分未満)": 2,
+    "倉の合計": 20565
+   },
+   "wood_stock": 411117,
+   "species": {
+    "人間": 253,
+    "獣人": 256,
+    "ドワーフ": 303,
+    "魔族": 254,
+    "エルフ": 341,
+    "龍族": 132
+   },
+   "fuji_births": 2640,
+   "deaths_starve": 0,
+   "deaths_age": 2237,
+   "gather": 200450,
+   "hunt": 83732,
+   "eat_blocked": 565133,
+   "food_eaten": 294744,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 2699378,
+   "settlements": 51,
+   "natural_births": 1136,
+   "houses": 392,
+   "houses_lost": 0,
+   "repairs": 260,
+   "farms_discovered": 38,
+   "wood_cut": 8970.869409012781,
+   "wood_used": 1965.3000000000018,
+   "farm_tiles": 1479,
+   "farm_decayed": 7,
+   "join_refused": 3893,
+   "stored": 83085.3106791377,
+   "shared": 39.200000286102295,
+   "migrations": 0,
+   "expansions": 50,
+   "job_changes": 3895,
+   "spoiled": 62480.79649713761,
+   "living_settlements": 51,
+   "nations": {
+    "存続": 4,
+    "滅亡": 1,
+    "体制": {
+     "立憲君主制": 1,
+     "貴族寡頭制": 1,
+     "王政": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "交易": 1,
+     "なし": 1
+    },
+    "方針": {
+     "開拓": 2,
+     "軍備": 2
+    },
+    "人口上位": [
+     501,
+     184,
+     183,
+     102
+    ],
+    "国民の合計": 970
+   },
+   "villages": 16,
+   "nations_founded": 5,
+   "nations_fallen": 1,
+   "successions": 9,
+   "reforms": 2,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 1,
+   "joins": 15,
+   "treaties": 4,
+   "betrayals": 0,
+   "wars": 0,
+   "peaces": 0,
+   "captures": 0,
+   "vassals": 0,
+   "deaths_war": 0,
+   "refugees": 0,
+   "refugees_refused": 0,
+   "imitations": 0,
+   "novel_govs": 1,
+   "trade_food": 2627.0258061265067,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.1,
+   "food": 453556,
+   "explored": 0.21,
+   "wall_s": 105.4,
+   "cpu_s": 87.5,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 46.0,
+   "year": 460,
+   "pop": 1590,
+   "children": 121,
+   "age_dist": {
+    "子ども": 121,
+    "若年(寿命の0〜40%)": 609,
+    "中年(40〜70%)": 465,
+    "高齢(70%〜)": 395
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.118,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.92,
+     1.81,
+     0.18,
+     0.14
+    ],
+    "最高レベル": 9,
+    "職業": {
+     "なし": 130,
+     "狩人": 538,
+     "採集者": 318,
+     "農民": 387,
+     "大工": 81,
+     "研究者": 85,
+     "長": 51
+    }
+   },
+   "settlement_detail": {
+    "生存": 52,
+    "消滅": 0,
+    "最大人口": 168,
+    "衰退中(最大の半分未満)": 1,
+    "倉の合計": 21107
+   },
+   "wood_stock": 411117,
+   "species": {
+    "人間": 234,
+    "獣人": 275,
+    "ドワーフ": 315,
+    "魔族": 269,
+    "エルフ": 361,
+    "龍族": 136
+   },
+   "fuji_births": 2760,
+   "deaths_starve": 0,
+   "deaths_age": 2399,
+   "gather": 216038,
+   "hunt": 90158,
+   "eat_blocked": 624878,
+   "food_eaten": 317539,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 2927362,
+   "settlements": 52,
+   "natural_births": 1236,
+   "houses": 403,
+   "houses_lost": 0,
+   "repairs": 282,
+   "farms_discovered": 38,
+   "wood_cut": 9820.485546851152,
+   "wood_used": 2077.500000000002,
+   "farm_tiles": 1575,
+   "farm_decayed": 7,
+   "join_refused": 4106,
+   "stored": 91186.78971657902,
+   "shared": 96.50000035762787,
+   "migrations": 0,
+   "expansions": 51,
+   "job_changes": 4209,
+   "spoiled": 69982.86361556682,
+   "living_settlements": 52,
+   "nations": {
+    "存続": 4,
+    "滅亡": 1,
+    "体制": {
+     "立憲君主制": 2,
+     "王政": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "同盟": 1,
+     "戦争中": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "内政": 2,
+     "軍備": 1
+    },
+    "人口上位": [
+     520,
+     253,
+     194,
+     45
+    ],
+    "国民の合計": 1012
+   },
+   "villages": 17,
+   "nations_founded": 5,
+   "nations_fallen": 1,
+   "successions": 10,
+   "reforms": 3,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 1,
+   "joins": 16,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 1,
+   "peaces": 0,
+   "captures": 1,
+   "vassals": 0,
+   "deaths_war": 7,
+   "refugees": 0,
+   "refugees_refused": 11,
+   "imitations": 1,
+   "novel_govs": 1,
+   "trade_food": 3478.6269278979535,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.0,
+   "food": 453380,
+   "explored": 0.21,
+   "wall_s": 111.2,
+   "cpu_s": 92.6,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 48.0,
+   "year": 480,
+   "pop": 1643,
+   "children": 128,
+   "age_dist": {
+    "子ども": 128,
+    "若年(寿命の0〜40%)": 620,
+    "中年(40〜70%)": 460,
+    "高齢(70%〜)": 435
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.126,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.95,
+     1.84,
+     0.18,
+     0.14
+    ],
+    "最高レベル": 9,
+    "職業": {
+     "なし": 137,
+     "狩人": 551,
+     "採集者": 333,
+     "農民": 400,
+     "大工": 84,
+     "研究者": 84,
+     "長": 54
+    }
+   },
+   "settlement_detail": {
+    "生存": 53,
+    "消滅": 0,
+    "最大人口": 178,
+    "衰退中(最大の半分未満)": 3,
+    "倉の合計": 21919
+   },
+   "wood_stock": 411118,
+   "species": {
+    "人間": 235,
+    "獣人": 288,
+    "ドワーフ": 319,
+    "魔族": 276,
+    "エルフ": 380,
+    "龍族": 145
+   },
+   "fuji_births": 2880,
+   "deaths_starve": 0,
+   "deaths_age": 2549,
+   "gather": 231958,
+   "hunt": 96858,
+   "eat_blocked": 687697,
+   "food_eaten": 340946,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 3163251,
+   "settlements": 53,
+   "natural_births": 1331,
+   "houses": 416,
+   "houses_lost": 0,
+   "repairs": 303,
+   "farms_discovered": 41,
+   "wood_cut": 10696.733788228012,
+   "wood_used": 2200.8000000000015,
+   "farm_tiles": 1642,
+   "farm_decayed": 7,
+   "join_refused": 4326,
+   "stored": 99770.75351794437,
+   "shared": 128.50000035762787,
+   "migrations": 0,
+   "expansions": 53,
+   "job_changes": 4458,
+   "spoiled": 77723.71932272984,
+   "living_settlements": 53,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "王政": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "戦争中": 1
+    },
+    "方針": {
+     "研究": 1,
+     "軍備": 1,
+     "開拓": 1
+    },
+    "人口上位": [
+     740,
+     268,
+     40
+    ],
+    "国民の合計": 1048
+   },
+   "villages": 18,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 11,
+   "reforms": 4,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 17,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 1,
+   "peaces": 0,
+   "captures": 2,
+   "vassals": 0,
+   "deaths_war": 19,
+   "refugees": 0,
+   "refugees_refused": 11,
+   "imitations": 1,
+   "novel_govs": 1,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 0.0,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.1,
+   "food": 453294,
+   "explored": 0.21,
+   "wall_s": 116.6,
+   "cpu_s": 97.6,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 50.0,
+   "year": 500,
+   "pop": 1643,
+   "children": 125,
+   "age_dist": {
+    "子ども": 125,
+    "若年(寿命の0〜40%)": 637,
+    "中年(40〜70%)": 467,
+    "高齢(70%〜)": 414
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.123,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.95,
+     1.91,
+     0.19,
+     0.14
+    ],
+    "最高レベル": 9,
+    "職業": {
+     "なし": 134,
+     "狩人": 540,
+     "採集者": 332,
+     "農民": 408,
+     "大工": 89,
+     "研究者": 88,
+     "長": 52
+    }
+   },
+   "settlement_detail": {
+    "生存": 53,
+    "消滅": 0,
+    "最大人口": 196,
+    "衰退中(最大の半分未満)": 0,
+    "倉の合計": 22477
+   },
+   "wood_stock": 411120,
+   "species": {
+    "人間": 218,
+    "獣人": 270,
+    "ドワーフ": 317,
+    "魔族": 288,
+    "エルフ": 398,
+    "龍族": 152
+   },
+   "fuji_births": 3000,
+   "deaths_starve": 0,
+   "deaths_age": 2753,
+   "gather": 248081,
+   "hunt": 103652,
+   "eat_blocked": 753374,
+   "food_eaten": 364628,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 3398380,
+   "settlements": 53,
+   "natural_births": 1419,
+   "houses": 426,
+   "houses_lost": 0,
+   "repairs": 321,
+   "farms_discovered": 41,
+   "wood_cut": 11616.694190835931,
+   "wood_used": 2304.3000000000015,
+   "farm_tiles": 1712,
+   "farm_decayed": 7,
+   "join_refused": 4545,
+   "stored": 108365.69073661044,
+   "shared": 182.70000040531158,
+   "migrations": 0,
+   "expansions": 55,
+   "job_changes": 4785,
+   "spoiled": 85705.60977205832,
+   "living_settlements": 53,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "独自体制": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "戦争中": 1
+    },
+    "方針": {
+     "研究": 1,
+     "軍備": 1,
+     "内政": 1
+    },
+    "人口上位": [
+     747,
+     268,
+     28
+    ],
+    "国民の合計": 1043
+   },
+   "villages": 19,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 11,
+   "reforms": 5,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 17,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 2,
+   "peaces": 1,
+   "captures": 3,
+   "vassals": 1,
+   "deaths_war": 23,
+   "refugees": 0,
+   "refugees_refused": 12,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 95.99999993808876,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.4,
+   "food": 453356,
+   "explored": 0.21,
+   "wall_s": 122.2,
+   "cpu_s": 102.6,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 52.0,
+   "year": 520,
+   "pop": 1686,
+   "children": 107,
+   "age_dist": {
+    "子ども": 107,
+    "若年(寿命の0〜40%)": 651,
+    "中年(40〜70%)": 502,
+    "高齢(70%〜)": 426
+   },
+   "learning": {
+    "失敗の記憶": 18,
+    "記憶で避けた行き先": 25,
+    "場所の好みの平均": 0.136,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.98,
+     1.92,
+     0.21,
+     0.13
+    ],
+    "最高レベル": 9,
+    "職業": {
+     "なし": 116,
+     "狩人": 568,
+     "採集者": 338,
+     "農民": 431,
+     "大工": 87,
+     "研究者": 94,
+     "長": 52
+    }
+   },
+   "settlement_detail": {
+    "生存": 53,
+    "消滅": 0,
+    "最大人口": 205,
+    "衰退中(最大の半分未満)": 3,
+    "倉の合計": 22808
+   },
+   "wood_stock": 411116,
+   "species": {
+    "人間": 241,
+    "獣人": 268,
+    "ドワーフ": 322,
+    "魔族": 293,
+    "エルフ": 404,
+    "龍族": 158
+   },
+   "fuji_births": 3120,
+   "deaths_starve": 0,
+   "deaths_age": 2910,
+   "gather": 264492,
+   "hunt": 110492,
+   "eat_blocked": 823118,
+   "food_eaten": 388638,
+   "grows": 0,
+   "fail_memories": 18,
+   "avoided_by_memory": 25,
+   "crowd_avoid": 3641972,
+   "settlements": 53,
+   "natural_births": 1508,
+   "houses": 438,
+   "houses_lost": 0,
+   "repairs": 340,
+   "farms_discovered": 42,
+   "wood_cut": 12585.779956722234,
+   "wood_used": 2406.600000000002,
+   "farm_tiles": 1845,
+   "farm_decayed": 7,
+   "join_refused": 4734,
+   "stored": 116923.29898849502,
+   "shared": 276.2000008225441,
+   "migrations": 0,
+   "expansions": 57,
+   "job_changes": 5080,
+   "spoiled": 93839.24196354051,
+   "living_settlements": 53,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "独自体制": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "なし": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "軍備": 2
+    },
+    "人口上位": [
+     757,
+     278,
+     30
+    ],
+    "国民の合計": 1065
+   },
+   "villages": 20,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 12,
+   "reforms": 5,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 2,
+   "peaces": 2,
+   "captures": 4,
+   "vassals": 2,
+   "deaths_war": 32,
+   "refugees": 0,
+   "refugees_refused": 12,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 95.99999993808876,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.4,
+   "food": 453543,
+   "explored": 0.21,
+   "wall_s": 127.8,
+   "cpu_s": 107.6,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 54.0,
+   "year": 540,
+   "pop": 1754,
+   "children": 125,
+   "age_dist": {
+    "子ども": 125,
+    "若年(寿命の0〜40%)": 659,
+    "中年(40〜70%)": 515,
+    "高齢(70%〜)": 455
+   },
+   "learning": {
+    "失敗の記憶": 27,
+    "記憶で避けた行き先": 26,
+    "場所の好みの平均": 0.126,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     0.98,
+     1.97,
+     0.21,
+     0.14
+    ],
+    "最高レベル": 9,
+    "職業": {
+     "なし": 134,
+     "狩人": 575,
+     "採集者": 350,
+     "農民": 450,
+     "大工": 92,
+     "研究者": 100,
+     "長": 53
+    }
+   },
+   "settlement_detail": {
+    "生存": 53,
+    "消滅": 0,
+    "最大人口": 219,
+    "衰退中(最大の半分未満)": 3,
+    "倉の合計": 23990
+   },
+   "wood_stock": 411111,
+   "species": {
+    "人間": 245,
+    "獣人": 285,
+    "ドワーフ": 327,
+    "魔族": 304,
+    "エルフ": 428,
+    "龍族": 165
+   },
+   "fuji_births": 3240,
+   "deaths_starve": 0,
+   "deaths_age": 3067,
+   "gather": 281409,
+   "hunt": 117583,
+   "eat_blocked": 902416,
+   "food_eaten": 413447,
+   "grows": 0,
+   "fail_memories": 27,
+   "avoided_by_memory": 26,
+   "crowd_avoid": 3896703,
+   "settlements": 53,
+   "natural_births": 1613,
+   "houses": 448,
+   "houses_lost": 0,
+   "repairs": 356,
+   "farms_discovered": 43,
+   "wood_cut": 13599.530959606125,
+   "wood_used": 2510.4000000000024,
+   "farm_tiles": 1956,
+   "farm_decayed": 7,
+   "join_refused": 4931,
+   "stored": 126620.19853113592,
+   "shared": 395.30000215768814,
+   "migrations": 0,
+   "expansions": 59,
+   "job_changes": 5356,
+   "spoiled": 102234.50463683305,
+   "living_settlements": 53,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "独自体制": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "なし": 1
+    },
+    "方針": {
+     "内政": 1,
+     "軍備": 2
+    },
+    "人口上位": [
+     768,
+     306,
+     35
+    ],
+    "国民の合計": 1109
+   },
+   "villages": 20,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 12,
+   "reforms": 5,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 2,
+   "peaces": 2,
+   "captures": 4,
+   "vassals": 2,
+   "deaths_war": 32,
+   "refugees": 0,
+   "refugees_refused": 12,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 251.83878408009878,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.4,
+   "food": 453614,
+   "explored": 0.211,
+   "wall_s": 134.0,
+   "cpu_s": 113.1,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 56.0,
+   "year": 560,
+   "pop": 1769,
+   "children": 109,
+   "age_dist": {
+    "子ども": 109,
+    "若年(寿命の0〜40%)": 677,
+    "中年(40〜70%)": 513,
+    "高齢(70%〜)": 470
+   },
+   "learning": {
+    "失敗の記憶": 32,
+    "記憶で避けた行き先": 26,
+    "場所の好みの平均": 0.127,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.02,
+     2.01,
+     0.21,
+     0.14
+    ],
+    "最高レベル": 10,
+    "職業": {
+     "なし": 118,
+     "狩人": 610,
+     "採集者": 334,
+     "農民": 459,
+     "大工": 94,
+     "研究者": 102,
+     "長": 52
+    }
+   },
+   "settlement_detail": {
+    "生存": 53,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 4,
+    "倉の合計": 24284
+   },
+   "wood_stock": 411104,
+   "species": {
+    "人間": 239,
+    "獣人": 270,
+    "ドワーフ": 340,
+    "魔族": 304,
+    "エルフ": 438,
+    "龍族": 178
+   },
+   "fuji_births": 3360,
+   "deaths_starve": 0,
+   "deaths_age": 3248,
+   "gather": 298764,
+   "hunt": 124688,
+   "eat_blocked": 986643,
+   "food_eaten": 438737,
+   "grows": 0,
+   "fail_memories": 32,
+   "avoided_by_memory": 26,
+   "crowd_avoid": 4158410,
+   "settlements": 53,
+   "natural_births": 1694,
+   "houses": 453,
+   "houses_lost": 0,
+   "repairs": 378,
+   "farms_discovered": 46,
+   "wood_cut": 14655.47641191479,
+   "wood_used": 2612.700000000003,
+   "farm_tiles": 2062,
+   "farm_decayed": 10,
+   "join_refused": 5132,
+   "stored": 135805.36206001043,
+   "shared": 517.2000033855438,
+   "migrations": 0,
+   "expansions": 59,
+   "job_changes": 5730,
+   "spoiled": 111004.44717856642,
+   "living_settlements": 53,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "独自体制": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "戦争中": 1
+    },
+    "方針": {
+     "軍備": 3
+    },
+    "人口上位": [
+     792,
+     325,
+     15
+    ],
+    "国民の合計": 1132
+   },
+   "villages": 20,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 13,
+   "reforms": 5,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.5,
+   "food": 453627,
+   "explored": 0.211,
+   "wall_s": 141.0,
+   "cpu_s": 118.4,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 58.0,
+   "year": 580,
+   "pop": 1782,
+   "children": 124,
+   "age_dist": {
+    "子ども": 124,
+    "若年(寿命の0〜40%)": 668,
+    "中年(40〜70%)": 536,
+    "高齢(70%〜)": 454
+   },
+   "learning": {
+    "失敗の記憶": 33,
+    "記憶で避けた行き先": 30,
+    "場所の好みの平均": 0.117,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.02,
+     2.03,
+     0.22,
+     0.14
+    ],
+    "最高レベル": 10,
+    "職業": {
+     "なし": 133,
+     "狩人": 587,
+     "採集者": 347,
+     "農民": 467,
+     "大工": 90,
+     "研究者": 106,
+     "長": 52
+    }
+   },
+   "settlement_detail": {
+    "生存": 53,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 4,
+    "倉の合計": 25110
+   },
+   "wood_stock": 411075,
+   "species": {
+    "人間": 240,
+    "獣人": 266,
+    "ドワーフ": 340,
+    "魔族": 300,
+    "エルフ": 452,
+    "龍族": 184
+   },
+   "fuji_births": 3480,
+   "deaths_starve": 0,
+   "deaths_age": 3447,
+   "gather": 316407,
+   "hunt": 131843,
+   "eat_blocked": 1068050,
+   "food_eaten": 464450,
+   "grows": 0,
+   "fail_memories": 33,
+   "avoided_by_memory": 30,
+   "crowd_avoid": 4425914,
+   "settlements": 53,
+   "natural_births": 1786,
+   "houses": 461,
+   "houses_lost": 0,
+   "repairs": 399,
+   "farms_discovered": 47,
+   "wood_cut": 15764.95973229405,
+   "wood_used": 2732.7000000000025,
+   "farm_tiles": 2146,
+   "farm_decayed": 14,
+   "join_refused": 5381,
+   "stored": 145691.93642804772,
+   "shared": 637.5000041127205,
+   "migrations": 0,
+   "expansions": 61,
+   "job_changes": 6143,
+   "spoiled": 119944.91339138012,
+   "living_settlements": 53,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "独自体制": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "戦争中": 1
+    },
+    "方針": {
+     "軍備": 2,
+     "内政": 1
+    },
+    "人口上位": [
+     772,
+     355,
+     16
+    ],
+    "国民の合計": 1143
+   },
+   "villages": 20,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 13,
+   "reforms": 6,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.3,
+   "food": 453735,
+   "explored": 0.211,
+   "wall_s": 148.6,
+   "cpu_s": 124.0,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 60.0,
+   "year": 600,
+   "pop": 1794,
+   "children": 119,
+   "age_dist": {
+    "子ども": 119,
+    "若年(寿命の0〜40%)": 689,
+    "中年(40〜70%)": 523,
+    "高齢(70%〜)": 463
+   },
+   "learning": {
+    "失敗の記憶": 33,
+    "記憶で避けた行き先": 31,
+    "場所の好みの平均": 0.102,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.03,
+     2.07,
+     0.23,
+     0.15
+    ],
+    "最高レベル": 10,
+    "職業": {
+     "なし": 128,
+     "狩人": 604,
+     "採集者": 342,
+     "農民": 464,
+     "大工": 93,
+     "研究者": 107,
+     "長": 56
+    }
+   },
+   "settlement_detail": {
+    "生存": 54,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 5,
+    "倉の合計": 25014
+   },
+   "wood_stock": 411065,
+   "species": {
+    "人間": 233,
+    "獣人": 268,
+    "ドワーフ": 329,
+    "魔族": 309,
+    "エルフ": 464,
+    "龍族": 191
+   },
+   "fuji_births": 3600,
+   "deaths_starve": 0,
+   "deaths_age": 3638,
+   "gather": 334286,
+   "hunt": 138881,
+   "eat_blocked": 1147764,
+   "food_eaten": 490296,
+   "grows": 0,
+   "fail_memories": 33,
+   "avoided_by_memory": 31,
+   "crowd_avoid": 4693336,
+   "settlements": 54,
+   "natural_births": 1869,
+   "houses": 470,
+   "houses_lost": 0,
+   "repairs": 417,
+   "farms_discovered": 47,
+   "wood_cut": 16850.67540693281,
+   "wood_used": 2840.100000000002,
+   "farm_tiles": 2220,
+   "farm_decayed": 26,
+   "join_refused": 5591,
+   "stored": 154755.47246599942,
+   "shared": 752.8000046014786,
+   "migrations": 0,
+   "expansions": 63,
+   "job_changes": 6568,
+   "spoiled": 128988.75748231167,
+   "living_settlements": 54,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "独自体制": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "戦争中": 1
+    },
+    "方針": {
+     "軍備": 1,
+     "研究": 1,
+     "内政": 1
+    },
+    "人口上位": [
+     751,
+     345,
+     18
+    ],
+    "国民の合計": 1114
+   },
+   "villages": 20,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 13,
+   "reforms": 7,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.6,
+   "food": 453823,
+   "explored": 0.211,
+   "wall_s": 156.9,
+   "cpu_s": 129.5,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 62.0,
+   "year": 620,
+   "pop": 1831,
+   "children": 127,
+   "age_dist": {
+    "子ども": 127,
+    "若年(寿命の0〜40%)": 686,
+    "中年(40〜70%)": 547,
+    "高齢(70%〜)": 471
+   },
+   "learning": {
+    "失敗の記憶": 33,
+    "記憶で避けた行き先": 31,
+    "場所の好みの平均": 0.088,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.06,
+     2.11,
+     0.24,
+     0.16
+    ],
+    "最高レベル": 10,
+    "職業": {
+     "なし": 136,
+     "狩人": 662,
+     "採集者": 309,
+     "農民": 474,
+     "大工": 93,
+     "研究者": 103,
+     "長": 54
+    }
+   },
+   "settlement_detail": {
+    "生存": 54,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 4,
+    "倉の合計": 25613
+   },
+   "wood_stock": 411052,
+   "species": {
+    "人間": 221,
+    "獣人": 266,
+    "ドワーフ": 337,
+    "魔族": 325,
+    "エルフ": 484,
+    "龍族": 198
+   },
+   "fuji_births": 3720,
+   "deaths_starve": 0,
+   "deaths_age": 3817,
+   "gather": 352480,
+   "hunt": 145914,
+   "eat_blocked": 1234278,
+   "food_eaten": 516400,
+   "grows": 0,
+   "fail_memories": 33,
+   "avoided_by_memory": 31,
+   "crowd_avoid": 4974480,
+   "settlements": 54,
+   "natural_births": 1965,
+   "houses": 480,
+   "houses_lost": 0,
+   "repairs": 436,
+   "farms_discovered": 48,
+   "wood_cut": 17985.499619293245,
+   "wood_used": 2944.5000000000027,
+   "farm_tiles": 2302,
+   "farm_decayed": 29,
+   "join_refused": 5815,
+   "stored": 164644.45159699023,
+   "shared": 895.3000053167343,
+   "migrations": 0,
+   "expansions": 64,
+   "job_changes": 6998,
+   "spoiled": 138136.41075796506,
+   "living_settlements": 54,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "独自体制": 1,
+     "長老合議制": 1
+    },
+    "関係": {
+     "戦争中": 1
+    },
+    "方針": {
+     "軍備": 2,
+     "内政": 1
+    },
+    "人口上位": [
+     745,
+     359,
+     18
+    ],
+    "国民の合計": 1122
+   },
+   "villages": 23,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 13,
+   "reforms": 7,
+   "coups": 1,
+   "revolutions": 1,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.7,
+   "food": 453902,
+   "explored": 0.211,
+   "wall_s": 163.5,
+   "cpu_s": 135.1,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 64.0,
+   "year": 640,
+   "pop": 1855,
+   "children": 135,
+   "age_dist": {
+    "子ども": 135,
+    "若年(寿命の0〜40%)": 686,
+    "中年(40〜70%)": 560,
+    "高齢(70%〜)": 474
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 31,
+    "場所の好みの平均": 0.08,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.07,
+     2.15,
+     0.24,
+     0.16
+    ],
+    "最高レベル": 10,
+    "職業": {
+     "なし": 144,
+     "狩人": 624,
+     "採集者": 330,
+     "農民": 498,
+     "大工": 97,
+     "研究者": 107,
+     "長": 55
+    }
+   },
+   "settlement_detail": {
+    "生存": 55,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 3,
+    "倉の合計": 26075
+   },
+   "wood_stock": 411035,
+   "species": {
+    "人間": 238,
+    "獣人": 245,
+    "ドワーフ": 326,
+    "魔族": 348,
+    "エルフ": 492,
+    "龍族": 206
+   },
+   "fuji_births": 3840,
+   "deaths_starve": 0,
+   "deaths_age": 3998,
+   "gather": 370731,
+   "hunt": 153131,
+   "eat_blocked": 1324974,
+   "food_eaten": 542700,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 31,
+   "crowd_avoid": 5264717,
+   "settlements": 55,
+   "natural_births": 2050,
+   "houses": 488,
+   "houses_lost": 0,
+   "repairs": 452,
+   "farms_discovered": 49,
+   "wood_cut": 19162.842503499985,
+   "wood_used": 3048.3000000000025,
+   "farm_tiles": 2410,
+   "farm_decayed": 29,
+   "join_refused": 6037,
+   "stored": 174557.1606684476,
+   "shared": 1058.0000062584877,
+   "migrations": 0,
+   "expansions": 69,
+   "job_changes": 7345,
+   "spoiled": 147424.19760031172,
+   "living_settlements": 55,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2
+    },
+    "関係": {
+     "戦争中": 1
+    },
+    "方針": {
+     "軍備": 2,
+     "内政": 1
+    },
+    "人口上位": [
+     735,
+     371,
+     19
+    ],
+    "国民の合計": 1125
+   },
+   "villages": 23,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 13,
+   "reforms": 7,
+   "coups": 2,
+   "revolutions": 2,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.3,
+   "food": 453987,
+   "explored": 0.211,
+   "wall_s": 169.3,
+   "cpu_s": 140.3,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 66.0,
+   "year": 660,
+   "pop": 1872,
+   "children": 130,
+   "age_dist": {
+    "子ども": 130,
+    "若年(寿命の0〜40%)": 684,
+    "中年(40〜70%)": 600,
+    "高齢(70%〜)": 458
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 32,
+    "場所の好みの平均": 0.075,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.08,
+     2.17,
+     0.23,
+     0.16
+    ],
+    "最高レベル": 10,
+    "職業": {
+     "なし": 139,
+     "狩人": 620,
+     "採集者": 358,
+     "農民": 497,
+     "大工": 99,
+     "研究者": 104,
+     "長": 55
+    }
+   },
+   "settlement_detail": {
+    "生存": 55,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 3,
+    "倉の合計": 25988
+   },
+   "wood_stock": 411013,
+   "species": {
+    "人間": 250,
+    "獣人": 243,
+    "ドワーフ": 316,
+    "魔族": 352,
+    "エルフ": 498,
+    "龍族": 213
+   },
+   "fuji_births": 3960,
+   "deaths_starve": 0,
+   "deaths_age": 4187,
+   "gather": 389490,
+   "hunt": 160297,
+   "eat_blocked": 1415384,
+   "food_eaten": 569471,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 32,
+   "crowd_avoid": 5562769,
+   "settlements": 55,
+   "natural_births": 2136,
+   "houses": 498,
+   "houses_lost": 0,
+   "repairs": 474,
+   "farms_discovered": 49,
+   "wood_cut": 20373.059222602824,
+   "wood_used": 3175.5000000000036,
+   "farm_tiles": 2491,
+   "farm_decayed": 29,
+   "join_refused": 6248,
+   "stored": 183932.36408206075,
+   "shared": 1125.700006365776,
+   "migrations": 0,
+   "expansions": 71,
+   "job_changes": 7770,
+   "spoiled": 156818.87676995434,
+   "living_settlements": 55,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2
+    },
+    "関係": {
+     "戦争中": 1
+    },
+    "方針": {
+     "軍備": 2,
+     "内政": 1
+    },
+    "人口上位": [
+     717,
+     375,
+     19
+    ],
+    "国民の合計": 1111
+   },
+   "villages": 23,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 13,
+   "reforms": 7,
+   "coups": 2,
+   "revolutions": 2,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.7,
+   "food": 454043,
+   "explored": 0.212,
+   "wall_s": 176.4,
+   "cpu_s": 145.9,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 68.0,
+   "year": 680,
+   "pop": 1901,
+   "children": 122,
+   "age_dist": {
+    "子ども": 122,
+    "若年(寿命の0〜40%)": 699,
+    "中年(40〜70%)": 599,
+    "高齢(70%〜)": 481
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 33,
+    "場所の好みの平均": 0.089,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.1,
+     2.21,
+     0.23,
+     0.15
+    ],
+    "最高レベル": 11,
+    "職業": {
+     "なし": 131,
+     "狩人": 626,
+     "採集者": 372,
+     "農民": 507,
+     "大工": 99,
+     "研究者": 111,
+     "長": 55
+    }
+   },
+   "settlement_detail": {
+    "生存": 55,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 4,
+    "倉の合計": 26459
+   },
+   "wood_stock": 410982,
+   "species": {
+    "人間": 257,
+    "獣人": 239,
+    "ドワーフ": 311,
+    "魔族": 359,
+    "エルフ": 510,
+    "龍族": 225
+   },
+   "fuji_births": 4080,
+   "deaths_starve": 0,
+   "deaths_age": 4368,
+   "gather": 408429,
+   "hunt": 167551,
+   "eat_blocked": 1510027,
+   "food_eaten": 596617,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 33,
+   "crowd_avoid": 5861868,
+   "settlements": 55,
+   "natural_births": 2226,
+   "houses": 502,
+   "houses_lost": 0,
+   "repairs": 495,
+   "farms_discovered": 50,
+   "wood_cut": 21641.896612071978,
+   "wood_used": 3289.500000000003,
+   "farm_tiles": 2562,
+   "farm_decayed": 29,
+   "join_refused": 6486,
+   "stored": 193953.282862328,
+   "shared": 1210.8000066876411,
+   "migrations": 0,
+   "expansions": 71,
+   "job_changes": 8091,
+   "spoiled": 166283.05446798773,
+   "living_settlements": 55,
+   "nations": {
+    "存続": 3,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2
+    },
+    "関係": {
+     "戦争中": 1
+    },
+    "方針": {
+     "軍備": 2,
+     "内政": 1
+    },
+    "人口上位": [
+     755,
+     370,
+     19
+    ],
+    "国民の合計": 1144
+   },
+   "villages": 23,
+   "nations_founded": 5,
+   "nations_fallen": 2,
+   "successions": 13,
+   "reforms": 7,
+   "coups": 2,
+   "revolutions": 2,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.1,
+   "food": 453993,
+   "explored": 0.212,
+   "wall_s": 185.2,
+   "cpu_s": 151.4,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 70.0,
+   "year": 700,
+   "pop": 1936,
+   "children": 115,
+   "age_dist": {
+    "子ども": 115,
+    "若年(寿命の0〜40%)": 694,
+    "中年(40〜70%)": 635,
+    "高齢(70%〜)": 492
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 34,
+    "場所の好みの平均": 0.091,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.09,
+     2.23,
+     0.23,
+     0.15
+    ],
+    "最高レベル": 11,
+    "職業": {
+     "なし": 124,
+     "狩人": 632,
+     "採集者": 375,
+     "農民": 528,
+     "大工": 103,
+     "研究者": 117,
+     "長": 57
+    }
+   },
+   "settlement_detail": {
+    "生存": 56,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 4,
+    "倉の合計": 27018
+   },
+   "wood_stock": 410941,
+   "species": {
+    "人間": 265,
+    "獣人": 253,
+    "ドワーフ": 307,
+    "魔族": 368,
+    "エルフ": 510,
+    "龍族": 233
+   },
+   "fuji_births": 4200,
+   "deaths_starve": 0,
+   "deaths_age": 4540,
+   "gather": 427709,
+   "hunt": 174858,
+   "eat_blocked": 1614796,
+   "food_eaten": 624243,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 34,
+   "crowd_avoid": 6171487,
+   "settlements": 56,
+   "natural_births": 2313,
+   "houses": 508,
+   "houses_lost": 0,
+   "repairs": 513,
+   "farms_discovered": 52,
+   "wood_cut": 22923.13494315147,
+   "wood_used": 3395.4000000000037,
+   "farm_tiles": 2652,
+   "farm_decayed": 34,
+   "join_refused": 6727,
+   "stored": 204235.35917014256,
+   "shared": 1316.3000071048737,
+   "migrations": 0,
+   "expansions": 71,
+   "job_changes": 8437,
+   "spoiled": 175900.6429977089,
+   "living_settlements": 56,
+   "nations": {
+    "存続": 4,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 2,
+     "長老合議制": 2
+    },
+    "関係": {
+     "戦争中": 1,
+     "なし": 1
+    },
+    "方針": {
+     "内政": 1,
+     "軍備": 3
+    },
+    "人口上位": [
+     754,
+     372,
+     56,
+     18
+    ],
+    "国民の合計": 1200
+   },
+   "villages": 23,
+   "nations_founded": 6,
+   "nations_fallen": 2,
+   "successions": 16,
+   "reforms": 7,
+   "coups": 2,
+   "revolutions": 2,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 18,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.8,
+   "food": 453973,
+   "explored": 0.212,
+   "wall_s": 192.3,
+   "cpu_s": 156.9,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 72.0,
+   "year": 720,
+   "pop": 1924,
+   "children": 100,
+   "age_dist": {
+    "子ども": 100,
+    "若年(寿命の0〜40%)": 690,
+    "中年(40〜70%)": 633,
+    "高齢(70%〜)": 501
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 38,
+    "場所の好みの平均": 0.097,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.13,
+     2.3,
+     0.24,
+     0.16
+    ],
+    "最高レベル": 11,
+    "職業": {
+     "なし": 109,
+     "狩人": 662,
+     "採集者": 344,
+     "農民": 536,
+     "大工": 103,
+     "研究者": 116,
+     "長": 54
+    }
+   },
+   "settlement_detail": {
+    "生存": 56,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 5,
+    "倉の合計": 27950
+   },
+   "wood_stock": 410889,
+   "species": {
+    "人間": 236,
+    "獣人": 252,
+    "ドワーフ": 291,
+    "魔族": 374,
+    "エルフ": 521,
+    "龍族": 250
+   },
+   "fuji_births": 4320,
+   "deaths_starve": 0,
+   "deaths_age": 4740,
+   "gather": 446955,
+   "hunt": 182418,
+   "eat_blocked": 1718537,
+   "food_eaten": 652181,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 38,
+   "crowd_avoid": 6484374,
+   "settlements": 56,
+   "natural_births": 2381,
+   "houses": 511,
+   "houses_lost": 0,
+   "repairs": 532,
+   "farms_discovered": 55,
+   "wood_cut": 24252.528638219825,
+   "wood_used": 3483.9000000000037,
+   "farm_tiles": 2785,
+   "farm_decayed": 50,
+   "join_refused": 6930,
+   "stored": 215223.95471631363,
+   "shared": 1428.1000069975853,
+   "migrations": 0,
+   "expansions": 72,
+   "job_changes": 8938,
+   "spoiled": 185845.91009415008,
+   "living_settlements": 56,
+   "nations": {
+    "存続": 4,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 2,
+     "長老合議制": 2
+    },
+    "関係": {
+     "戦争中": 1,
+     "なし": 1
+    },
+    "方針": {
+     "軍備": 3,
+     "研究": 1
+    },
+    "人口上位": [
+     743,
+     380,
+     103,
+     19
+    ],
+    "国民の合計": 1245
+   },
+   "villages": 24,
+   "nations_founded": 6,
+   "nations_fallen": 2,
+   "successions": 16,
+   "reforms": 7,
+   "coups": 2,
+   "revolutions": 2,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 20,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 2,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.6,
+   "food": 454127,
+   "explored": 0.212,
+   "wall_s": 199.2,
+   "cpu_s": 162.8,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 74.0,
+   "year": 740,
+   "pop": 1937,
+   "children": 109,
+   "age_dist": {
+    "子ども": 109,
+    "若年(寿命の0〜40%)": 694,
+    "中年(40〜70%)": 622,
+    "高齢(70%〜)": 512
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 41,
+    "場所の好みの平均": 0.094,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.14,
+     2.32,
+     0.25,
+     0.16
+    ],
+    "最高レベル": 11,
+    "職業": {
+     "なし": 118,
+     "狩人": 605,
+     "採集者": 390,
+     "農民": 545,
+     "大工": 107,
+     "研究者": 116,
+     "長": 56
+    }
+   },
+   "settlement_detail": {
+    "生存": 57,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 4,
+    "倉の合計": 28132
+   },
+   "wood_stock": 410824,
+   "species": {
+    "人間": 247,
+    "獣人": 245,
+    "ドワーフ": 282,
+    "魔族": 377,
+    "エルフ": 529,
+    "龍族": 257
+   },
+   "fuji_births": 4440,
+   "deaths_starve": 0,
+   "deaths_age": 4933,
+   "gather": 466142,
+   "hunt": 189806,
+   "eat_blocked": 1827294,
+   "food_eaten": 680012,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 41,
+   "crowd_avoid": 6796601,
+   "settlements": 57,
+   "natural_births": 2467,
+   "houses": 516,
+   "houses_lost": 0,
+   "repairs": 548,
+   "farms_discovered": 56,
+   "wood_cut": 25638.962159061397,
+   "wood_used": 3583.8000000000043,
+   "farm_tiles": 2908,
+   "farm_decayed": 74,
+   "join_refused": 7141,
+   "stored": 225644.90830237418,
+   "shared": 1540.600007534027,
+   "migrations": 0,
+   "expansions": 75,
+   "job_changes": 9288,
+   "spoiled": 195972.57643854377,
+   "living_settlements": 57,
+   "nations": {
+    "存続": 5,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 2,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "戦争中": 1,
+     "なし": 2
+    },
+    "方針": {
+     "開拓": 1,
+     "軍備": 3,
+     "研究": 1
+    },
+    "人口上位": [
+     741,
+     393,
+     101,
+     62,
+     18
+    ],
+    "国民の合計": 1315
+   },
+   "villages": 24,
+   "nations_founded": 7,
+   "nations_fallen": 2,
+   "successions": 16,
+   "reforms": 7,
+   "coups": 2,
+   "revolutions": 2,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 21,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.0,
+   "food": 454153,
+   "explored": 0.212,
+   "wall_s": 205.3,
+   "cpu_s": 168.3,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 76.0,
+   "year": 760,
+   "pop": 1919,
+   "children": 105,
+   "age_dist": {
+    "子ども": 105,
+    "若年(寿命の0〜40%)": 688,
+    "中年(40〜70%)": 639,
+    "高齢(70%〜)": 487
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 46,
+    "場所の好みの平均": 0.092,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.16,
+     2.39,
+     0.26,
+     0.16
+    ],
+    "最高レベル": 11,
+    "職業": {
+     "なし": 114,
+     "狩人": 597,
+     "採集者": 386,
+     "農民": 541,
+     "大工": 109,
+     "研究者": 116,
+     "長": 56
+    }
+   },
+   "settlement_detail": {
+    "生存": 57,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 5,
+    "倉の合計": 27992
+   },
+   "wood_stock": 410760,
+   "species": {
+    "人間": 235,
+    "獣人": 228,
+    "ドワーフ": 274,
+    "魔族": 385,
+    "エルフ": 535,
+    "龍族": 262
+   },
+   "fuji_births": 4560,
+   "deaths_starve": 0,
+   "deaths_age": 5141,
+   "gather": 485672,
+   "hunt": 197007,
+   "eat_blocked": 1928903,
+   "food_eaten": 707988,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 46,
+   "crowd_avoid": 7103295,
+   "settlements": 57,
+   "natural_births": 2537,
+   "houses": 521,
+   "houses_lost": 0,
+   "repairs": 570,
+   "farms_discovered": 56,
+   "wood_cut": 27029.611802864056,
+   "wood_used": 3702.000000000004,
+   "farm_tiles": 3002,
+   "farm_decayed": 97,
+   "join_refused": 7370,
+   "stored": 235781.652081497,
+   "shared": 1646.3000076413155,
+   "migrations": 0,
+   "expansions": 79,
+   "job_changes": 9617,
+   "spoiled": 206143.17718146197,
+   "living_settlements": 57,
+   "nations": {
+    "存続": 5,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 2,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "戦争中": 1,
+     "なし": 2
+    },
+    "方針": {
+     "開拓": 2,
+     "軍備": 3
+    },
+    "人口上位": [
+     734,
+     394,
+     167,
+     94,
+     16
+    ],
+    "国民の合計": 1405
+   },
+   "villages": 24,
+   "nations_founded": 7,
+   "nations_fallen": 2,
+   "successions": 17,
+   "reforms": 7,
+   "coups": 2,
+   "revolutions": 2,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 24,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 3,
+   "peaces": 2,
+   "captures": 6,
+   "vassals": 2,
+   "deaths_war": 37,
+   "refugees": 0,
+   "refugees_refused": 15,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.5,
+   "food": 454262,
+   "explored": 0.212,
+   "wall_s": 211.4,
+   "cpu_s": 173.9,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 78.0,
+   "year": 780,
+   "pop": 1958,
+   "children": 127,
+   "age_dist": {
+    "子ども": 127,
+    "若年(寿命の0〜40%)": 675,
+    "中年(40〜70%)": 636,
+    "高齢(70%〜)": 520
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 47,
+    "場所の好みの平均": 0.095,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.18,
+     2.4,
+     0.27,
+     0.16
+    ],
+    "最高レベル": 11,
+    "職業": {
+     "なし": 136,
+     "狩人": 597,
+     "採集者": 407,
+     "農民": 544,
+     "大工": 102,
+     "研究者": 116,
+     "長": 56
+    }
+   },
+   "settlement_detail": {
+    "生存": 57,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 8,
+    "倉の合計": 29013
+   },
+   "wood_stock": 410644,
+   "species": {
+    "人間": 230,
+    "獣人": 234,
+    "ドワーフ": 285,
+    "魔族": 396,
+    "エルフ": 543,
+    "龍族": 270
+   },
+   "fuji_births": 4680,
+   "deaths_starve": 0,
+   "deaths_age": 5307,
+   "gather": 505133,
+   "hunt": 204432,
+   "eat_blocked": 2031631,
+   "food_eaten": 736117,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 47,
+   "crowd_avoid": 7414682,
+   "settlements": 57,
+   "natural_births": 2626,
+   "houses": 538,
+   "houses_lost": 0,
+   "repairs": 591,
+   "farms_discovered": 57,
+   "wood_cut": 28486.14106550212,
+   "wood_used": 3858.900000000004,
+   "farm_tiles": 3117,
+   "farm_decayed": 109,
+   "join_refused": 7619,
+   "stored": 247133.17480829358,
+   "shared": 1733.200007200241,
+   "migrations": 0,
+   "expansions": 81,
+   "job_changes": 9917,
+   "spoiled": 216387.1860120419,
+   "living_settlements": 57,
+   "nations": {
+    "存続": 5,
+    "滅亡": 2,
+    "体制": {
+     "立憲君主制": 2,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "戦争中": 2,
+     "なし": 1
+    },
+    "方針": {
+     "開拓": 2,
+     "軍備": 2,
+     "研究": 1
+    },
+    "人口上位": [
+     747,
+     430,
+     177,
+     62,
+     18
+    ],
+    "国民の合計": 1434
+   },
+   "villages": 24,
+   "nations_founded": 7,
+   "nations_fallen": 2,
+   "successions": 18,
+   "reforms": 7,
+   "coups": 2,
+   "revolutions": 2,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 24,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 4,
+   "peaces": 2,
+   "captures": 7,
+   "vassals": 2,
+   "deaths_war": 41,
+   "refugees": 0,
+   "refugees_refused": 21,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.9,
+   "food": 454351,
+   "explored": 0.212,
+   "wall_s": 216.9,
+   "cpu_s": 179.2,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 80.0,
+   "year": 800,
+   "pop": 1983,
+   "children": 130,
+   "age_dist": {
+    "子ども": 130,
+    "若年(寿命の0〜40%)": 697,
+    "中年(40〜70%)": 640,
+    "高齢(70%〜)": 516
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 47,
+    "場所の好みの平均": 0.083,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.2,
+     2.44,
+     0.27,
+     0.16
+    ],
+    "最高レベル": 12,
+    "職業": {
+     "なし": 139,
+     "狩人": 585,
+     "採集者": 414,
+     "農民": 561,
+     "大工": 108,
+     "研究者": 119,
+     "長": 57
+    }
+   },
+   "settlement_detail": {
+    "生存": 57,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 6,
+    "倉の合計": 29269
+   },
+   "wood_stock": 410556,
+   "species": {
+    "人間": 223,
+    "獣人": 239,
+    "ドワーフ": 279,
+    "魔族": 406,
+    "エルフ": 556,
+    "龍族": 280
+   },
+   "fuji_births": 4800,
+   "deaths_starve": 0,
+   "deaths_age": 5484,
+   "gather": 525021,
+   "hunt": 211686,
+   "eat_blocked": 2137322,
+   "food_eaten": 764566,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 47,
+   "crowd_avoid": 7729722,
+   "settlements": 57,
+   "natural_births": 2717,
+   "houses": 541,
+   "houses_lost": 0,
+   "repairs": 610,
+   "farms_discovered": 57,
+   "wood_cut": 29926.044970893858,
+   "wood_used": 3965.400000000005,
+   "farm_tiles": 3255,
+   "farm_decayed": 121,
+   "join_refused": 7846,
+   "stored": 257998.09079536796,
+   "shared": 1867.9000071883202,
+   "migrations": 0,
+   "expansions": 81,
+   "job_changes": 10213,
+   "spoiled": 226861.54828944063,
+   "living_settlements": 57,
+   "nations": {
+    "存続": 4,
+    "滅亡": 3,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "戦争中": 1,
+     "なし": 1
+    },
+    "方針": {
+     "開拓": 2,
+     "軍備": 2
+    },
+    "人口上位": [
+     767,
+     493,
+     198,
+     19
+    ],
+    "国民の合計": 1477
+   },
+   "villages": 24,
+   "nations_founded": 7,
+   "nations_fallen": 3,
+   "successions": 19,
+   "reforms": 7,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 4,
+   "peaces": 3,
+   "captures": 9,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 25,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.2,
+   "food": 454294,
+   "explored": 0.212,
+   "wall_s": 223.3,
+   "cpu_s": 184.9,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 82.0,
+   "year": 820,
+   "pop": 1989,
+   "children": 114,
+   "age_dist": {
+    "子ども": 114,
+    "若年(寿命の0〜40%)": 726,
+    "中年(40〜70%)": 638,
+    "高齢(70%〜)": 511
+   },
+   "learning": {
+    "失敗の記憶": 42,
+    "記憶で避けた行き先": 54,
+    "場所の好みの平均": 0.075,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.19,
+     2.44,
+     0.27,
+     0.16
+    ],
+    "最高レベル": 12,
+    "職業": {
+     "なし": 123,
+     "狩人": 642,
+     "採集者": 389,
+     "農民": 557,
+     "大工": 104,
+     "研究者": 117,
+     "長": 57
+    }
+   },
+   "settlement_detail": {
+    "生存": 58,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 5,
+    "倉の合計": 29381
+   },
+   "wood_stock": 410478,
+   "species": {
+    "人間": 220,
+    "獣人": 239,
+    "ドワーフ": 280,
+    "魔族": 408,
+    "エルフ": 558,
+    "龍族": 284
+   },
+   "fuji_births": 4920,
+   "deaths_starve": 0,
+   "deaths_age": 5679,
+   "gather": 545199,
+   "hunt": 219011,
+   "eat_blocked": 2242301,
+   "food_eaten": 793448,
+   "grows": 0,
+   "fail_memories": 42,
+   "avoided_by_memory": 54,
+   "crowd_avoid": 8043583,
+   "settlements": 58,
+   "natural_births": 2798,
+   "houses": 552,
+   "houses_lost": 0,
+   "repairs": 629,
+   "farms_discovered": 57,
+   "wood_cut": 31361.35100398062,
+   "wood_used": 4079.400000000005,
+   "farm_tiles": 3335,
+   "farm_decayed": 133,
+   "join_refused": 8072,
+   "stored": 268781.70795959234,
+   "shared": 1990.700006723404,
+   "migrations": 0,
+   "expansions": 82,
+   "job_changes": 10598,
+   "spoiled": 237410.489836836,
+   "living_settlements": 58,
+   "nations": {
+    "存続": 4,
+    "滅亡": 3,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "戦争中": 1,
+     "なし": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "軍備": 2,
+     "内政": 1
+    },
+    "人口上位": [
+     766,
+     487,
+     196,
+     18
+    ],
+    "国民の合計": 1467
+   },
+   "villages": 24,
+   "nations_founded": 7,
+   "nations_fallen": 3,
+   "successions": 19,
+   "reforms": 7,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 4,
+   "peaces": 3,
+   "captures": 9,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 25,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.0,
+   "food": 454314,
+   "explored": 0.212,
+   "wall_s": 229.7,
+   "cpu_s": 190.5,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 84.0,
+   "year": 840,
+   "pop": 2049,
+   "children": 133,
+   "age_dist": {
+    "子ども": 133,
+    "若年(寿命の0〜40%)": 726,
+    "中年(40〜70%)": 661,
+    "高齢(70%〜)": 529
+   },
+   "learning": {
+    "失敗の記憶": 52,
+    "記憶で避けた行き先": 77,
+    "場所の好みの平均": 0.087,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.19,
+     2.44,
+     0.27,
+     0.16
+    ],
+    "最高レベル": 12,
+    "職業": {
+     "なし": 142,
+     "狩人": 659,
+     "採集者": 389,
+     "農民": 573,
+     "大工": 107,
+     "研究者": 121,
+     "長": 58
+    }
+   },
+   "settlement_detail": {
+    "生存": 58,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 6,
+    "倉の合計": 29692
+   },
+   "wood_stock": 410383,
+   "species": {
+    "人間": 224,
+    "獣人": 268,
+    "ドワーフ": 280,
+    "魔族": 411,
+    "エルフ": 571,
+    "龍族": 295
+   },
+   "fuji_births": 5040,
+   "deaths_starve": 0,
+   "deaths_age": 5846,
+   "gather": 565327,
+   "hunt": 226877,
+   "eat_blocked": 2349305,
+   "food_eaten": 822905,
+   "grows": 0,
+   "fail_memories": 52,
+   "avoided_by_memory": 77,
+   "crowd_avoid": 8355588,
+   "settlements": 58,
+   "natural_births": 2905,
+   "houses": 562,
+   "houses_lost": 0,
+   "repairs": 647,
+   "farms_discovered": 57,
+   "wood_cut": 32829.626160335516,
+   "wood_used": 4205.100000000006,
+   "farm_tiles": 3421,
+   "farm_decayed": 148,
+   "join_refused": 8310,
+   "stored": 279832.0542103015,
+   "shared": 2123.800006508827,
+   "migrations": 0,
+   "expansions": 84,
+   "job_changes": 10935,
+   "spoiled": 248016.46408491742,
+   "living_settlements": 58,
+   "nations": {
+    "存続": 5,
+    "滅亡": 3,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 3,
+     "独自体制": 1
+    },
+    "関係": {
+     "戦争中": 1,
+     "なし": 2
+    },
+    "方針": {
+     "開拓": 1,
+     "軍備": 2,
+     "内政": 2
+    },
+    "人口上位": [
+     798,
+     498,
+     199,
+     63,
+     17
+    ],
+    "国民の合計": 1575
+   },
+   "villages": 24,
+   "nations_founded": 8,
+   "nations_fallen": 3,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 4,
+   "peaces": 3,
+   "captures": 9,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 25,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.1,
+   "food": 454305,
+   "explored": 0.212,
+   "wall_s": 236.0,
+   "cpu_s": 196.1,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 86.0,
+   "year": 860,
+   "pop": 2115,
+   "children": 145,
+   "age_dist": {
+    "子ども": 145,
+    "若年(寿命の0〜40%)": 748,
+    "中年(40〜70%)": 668,
+    "高齢(70%〜)": 554
+   },
+   "learning": {
+    "失敗の記憶": 52,
+    "記憶で避けた行き先": 79,
+    "場所の好みの平均": 0.089,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.19,
+     2.45,
+     0.28,
+     0.17
+    ],
+    "最高レベル": 12,
+    "職業": {
+     "なし": 154,
+     "狩人": 645,
+     "採集者": 428,
+     "農民": 595,
+     "大工": 107,
+     "研究者": 129,
+     "長": 57
+    }
+   },
+   "settlement_detail": {
+    "生存": 58,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 4,
+    "倉の合計": 30974
+   },
+   "wood_stock": 410260,
+   "species": {
+    "人間": 244,
+    "獣人": 284,
+    "ドワーフ": 292,
+    "魔族": 422,
+    "エルフ": 575,
+    "龍族": 298
+   },
+   "fuji_births": 5160,
+   "deaths_starve": 0,
+   "deaths_age": 6017,
+   "gather": 586092,
+   "hunt": 234863,
+   "eat_blocked": 2462479,
+   "food_eaten": 853249,
+   "grows": 0,
+   "fail_memories": 52,
+   "avoided_by_memory": 79,
+   "crowd_avoid": 8677656,
+   "settlements": 58,
+   "natural_births": 3022,
+   "houses": 574,
+   "houses_lost": 0,
+   "repairs": 669,
+   "farms_discovered": 57,
+   "wood_cut": 34364.06244149208,
+   "wood_used": 4349.700000000006,
+   "farm_tiles": 3544,
+   "farm_decayed": 161,
+   "join_refused": 8502,
+   "stored": 292251.90834530815,
+   "shared": 2337.800006568432,
+   "migrations": 0,
+   "expansions": 85,
+   "job_changes": 11297,
+   "spoiled": 258940.19719745457,
+   "living_settlements": 58,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "なし": 1
+    },
+    "方針": {
+     "開拓": 2,
+     "研究": 1,
+     "軍備": 1
+    },
+    "人口上位": [
+     829,
+     519,
+     209,
+     70
+    ],
+    "国民の合計": 1627
+   },
+   "villages": 25,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 5,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.7,
+   "food": 454253,
+   "explored": 0.213,
+   "wall_s": 242.7,
+   "cpu_s": 201.9,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 88.0,
+   "year": 880,
+   "pop": 2155,
+   "children": 133,
+   "age_dist": {
+    "子ども": 133,
+    "若年(寿命の0〜40%)": 759,
+    "中年(40〜70%)": 689,
+    "高齢(70%〜)": 574
+   },
+   "learning": {
+    "失敗の記憶": 52,
+    "記憶で避けた行き先": 83,
+    "場所の好みの平均": 0.106,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.2,
+     2.46,
+     0.28,
+     0.17
+    ],
+    "最高レベル": 12,
+    "職業": {
+     "なし": 142,
+     "狩人": 703,
+     "採集者": 407,
+     "農民": 611,
+     "大工": 104,
+     "研究者": 131,
+     "長": 57
+    }
+   },
+   "settlement_detail": {
+    "生存": 58,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 5,
+    "倉の合計": 31607
+   },
+   "wood_stock": 410146,
+   "species": {
+    "人間": 248,
+    "獣人": 302,
+    "ドワーフ": 300,
+    "魔族": 422,
+    "エルフ": 582,
+    "龍族": 301
+   },
+   "fuji_births": 5280,
+   "deaths_starve": 0,
+   "deaths_age": 6199,
+   "gather": 607367,
+   "hunt": 243155,
+   "eat_blocked": 2578961,
+   "food_eaten": 884461,
+   "grows": 0,
+   "fail_memories": 52,
+   "avoided_by_memory": 83,
+   "crowd_avoid": 9006136,
+   "settlements": 58,
+   "natural_births": 3124,
+   "houses": 580,
+   "houses_lost": 0,
+   "repairs": 692,
+   "farms_discovered": 57,
+   "wood_cut": 35935.24490122791,
+   "wood_used": 4485.600000000008,
+   "farm_tiles": 3682,
+   "farm_decayed": 173,
+   "join_refused": 8686,
+   "stored": 304400.1106663048,
+   "shared": 2543.0000062584877,
+   "migrations": 0,
+   "expansions": 89,
+   "job_changes": 11633,
+   "spoiled": 270250.1838082144,
+   "living_settlements": 58,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "不可侵": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "軍備": 1,
+     "研究": 1,
+     "内政": 1
+    },
+    "人口上位": [
+     847,
+     509,
+     209,
+     78
+    ],
+    "国民の合計": 1643
+   },
+   "villages": 25,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 6,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.0,
+   "food": 454382,
+   "explored": 0.213,
+   "wall_s": 249.4,
+   "cpu_s": 207.7,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 90.0,
+   "year": 900,
+   "pop": 2179,
+   "children": 127,
+   "age_dist": {
+    "子ども": 127,
+    "若年(寿命の0〜40%)": 747,
+    "中年(40〜70%)": 707,
+    "高齢(70%〜)": 598
+   },
+   "learning": {
+    "失敗の記憶": 52,
+    "記憶で避けた行き先": 84,
+    "場所の好みの平均": 0.105,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.19,
+     2.49,
+     0.28,
+     0.16
+    ],
+    "最高レベル": 12,
+    "職業": {
+     "なし": 136,
+     "狩人": 735,
+     "採集者": 390,
+     "農民": 620,
+     "大工": 106,
+     "研究者": 135,
+     "長": 57
+    }
+   },
+   "settlement_detail": {
+    "生存": 58,
+    "消滅": 0,
+    "最大人口": 224,
+    "衰退中(最大の半分未満)": 6,
+    "倉の合計": 32534
+   },
+   "wood_stock": 410028,
+   "species": {
+    "人間": 251,
+    "獣人": 322,
+    "ドワーフ": 297,
+    "魔族": 413,
+    "エルフ": 585,
+    "龍族": 311
+   },
+   "fuji_births": 5400,
+   "deaths_starve": 0,
+   "deaths_age": 6394,
+   "gather": 629024,
+   "hunt": 251407,
+   "eat_blocked": 2703923,
+   "food_eaten": 916051,
+   "grows": 0,
+   "fail_memories": 52,
+   "avoided_by_memory": 84,
+   "crowd_avoid": 9339476,
+   "settlements": 58,
+   "natural_births": 3223,
+   "houses": 591,
+   "houses_lost": 0,
+   "repairs": 710,
+   "farms_discovered": 57,
+   "wood_cut": 37560.025483107565,
+   "wood_used": 4617.000000000008,
+   "farm_tiles": 3783,
+   "farm_decayed": 185,
+   "join_refused": 8890,
+   "stored": 317137.3104510233,
+   "shared": 2788.200005710125,
+   "migrations": 0,
+   "expansions": 91,
+   "job_changes": 12035,
+   "spoiled": 281814.9068919562,
+   "living_settlements": 58,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "不可侵": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "軍備": 3
+    },
+    "人口上位": [
+     842,
+     516,
+     212,
+     86
+    ],
+    "国民の合計": 1656
+   },
+   "villages": 26,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 6,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.9,
+   "food": 454206,
+   "explored": 0.213,
+   "wall_s": 256.6,
+   "cpu_s": 213.6,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 92.0,
+   "year": 920,
+   "pop": 2209,
+   "children": 127,
+   "age_dist": {
+    "子ども": 127,
+    "若年(寿命の0〜40%)": 753,
+    "中年(40〜70%)": 720,
+    "高齢(70%〜)": 609
+   },
+   "learning": {
+    "失敗の記憶": 52,
+    "記憶で避けた行き先": 85,
+    "場所の好みの平均": 0.096,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.19,
+     2.5,
+     0.29,
+     0.17
+    ],
+    "最高レベル": 12,
+    "職業": {
+     "なし": 136,
+     "狩人": 736,
+     "採集者": 400,
+     "農民": 632,
+     "大工": 109,
+     "研究者": 138,
+     "長": 58
+    }
+   },
+   "settlement_detail": {
+    "生存": 58,
+    "消滅": 0,
+    "最大人口": 226,
+    "衰退中(最大の半分未満)": 5,
+    "倉の合計": 33712
+   },
+   "wood_stock": 409973,
+   "species": {
+    "人間": 260,
+    "獣人": 319,
+    "ドワーフ": 302,
+    "魔族": 419,
+    "エルフ": 590,
+    "龍族": 319
+   },
+   "fuji_births": 5520,
+   "deaths_starve": 0,
+   "deaths_age": 6592,
+   "gather": 650934,
+   "hunt": 259714,
+   "eat_blocked": 2833178,
+   "food_eaten": 948113,
+   "grows": 0,
+   "fail_memories": 52,
+   "avoided_by_memory": 85,
+   "crowd_avoid": 9676080,
+   "settlements": 58,
+   "natural_births": 3331,
+   "houses": 594,
+   "houses_lost": 0,
+   "repairs": 731,
+   "farms_discovered": 57,
+   "wood_cut": 39150.40140514373,
+   "wood_used": 4723.20000000001,
+   "farm_tiles": 3938,
+   "farm_decayed": 197,
+   "join_refused": 9106,
+   "stored": 330466.36779957265,
+   "shared": 3048.8000050783157,
+   "migrations": 0,
+   "expansions": 94,
+   "job_changes": 12396,
+   "spoiled": 293705.50471226923,
+   "living_settlements": 58,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "不可侵": 1
+    },
+    "方針": {
+     "開拓": 2,
+     "軍備": 2
+    },
+    "人口上位": [
+     858,
+     526,
+     204,
+     91
+    ],
+    "国民の合計": 1679
+   },
+   "villages": 27,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 6,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.2,
+   "food": 454336,
+   "explored": 0.213,
+   "wall_s": 264.1,
+   "cpu_s": 219.7,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 94.0,
+   "year": 940,
+   "pop": 2202,
+   "children": 134,
+   "age_dist": {
+    "子ども": 134,
+    "若年(寿命の0〜40%)": 748,
+    "中年(40〜70%)": 703,
+    "高齢(70%〜)": 617
+   },
+   "learning": {
+    "失敗の記憶": 52,
+    "記憶で避けた行き先": 88,
+    "場所の好みの平均": 0.079,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.2,
+     2.57,
+     0.29,
+     0.17
+    ],
+    "最高レベル": 13,
+    "職業": {
+     "なし": 143,
+     "狩人": 748,
+     "採集者": 383,
+     "農民": 628,
+     "大工": 107,
+     "研究者": 135,
+     "長": 58
+    }
+   },
+   "settlement_detail": {
+    "生存": 58,
+    "消滅": 0,
+    "最大人口": 232,
+    "衰退中(最大の半分未満)": 6,
+    "倉の合計": 34155
+   },
+   "wood_stock": 409921,
+   "species": {
+    "人間": 243,
+    "獣人": 312,
+    "ドワーフ": 305,
+    "魔族": 421,
+    "エルフ": 594,
+    "龍族": 327
+   },
+   "fuji_births": 5640,
+   "deaths_starve": 0,
+   "deaths_age": 6817,
+   "gather": 673139,
+   "hunt": 267893,
+   "eat_blocked": 2962526,
+   "food_eaten": 980390,
+   "grows": 0,
+   "fail_memories": 52,
+   "avoided_by_memory": 88,
+   "crowd_avoid": 10016291,
+   "settlements": 58,
+   "natural_births": 3429,
+   "houses": 598,
+   "houses_lost": 0,
+   "repairs": 749,
+   "farms_discovered": 58,
+   "wood_cut": 40730.19999952317,
+   "wood_used": 4837.20000000001,
+   "farm_tiles": 4022,
+   "farm_decayed": 217,
+   "join_refused": 9322,
+   "stored": 343415.4782504365,
+   "shared": 3348.0000047683716,
+   "migrations": 0,
+   "expansions": 94,
+   "job_changes": 12737,
+   "spoiled": 305912.53637452086,
+   "living_settlements": 58,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "不可侵": 1
+    },
+    "方針": {
+     "軍備": 2,
+     "内政": 2
+    },
+    "人口上位": [
+     864,
+     516,
+     199,
+     96
+    ],
+    "国民の合計": 1675
+   },
+   "villages": 27,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 6,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.0,
+   "food": 454368,
+   "explored": 0.213,
+   "wall_s": 271.3,
+   "cpu_s": 225.7,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 96.0,
+   "year": 960,
+   "pop": 2208,
+   "children": 150,
+   "age_dist": {
+    "子ども": 150,
+    "若年(寿命の0〜40%)": 757,
+    "中年(40〜70%)": 710,
+    "高齢(70%〜)": 591
+   },
+   "learning": {
+    "失敗の記憶": 52,
+    "記憶で避けた行き先": 93,
+    "場所の好みの平均": 0.072,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.19,
+     2.61,
+     0.29,
+     0.17
+    ],
+    "最高レベル": 13,
+    "職業": {
+     "なし": 159,
+     "狩人": 728,
+     "採集者": 402,
+     "農民": 619,
+     "大工": 108,
+     "研究者": 134,
+     "長": 58
+    }
+   },
+   "settlement_detail": {
+    "生存": 59,
+    "消滅": 0,
+    "最大人口": 232,
+    "衰退中(最大の半分未満)": 5,
+    "倉の合計": 34641
+   },
+   "wood_stock": 409902,
+   "species": {
+    "人間": 245,
+    "獣人": 299,
+    "ドワーフ": 306,
+    "魔族": 414,
+    "エルフ": 608,
+    "龍族": 336
+   },
+   "fuji_births": 5760,
+   "deaths_starve": 0,
+   "deaths_age": 7046,
+   "gather": 695493,
+   "hunt": 275948,
+   "eat_blocked": 3090700,
+   "food_eaten": 1012763,
+   "grows": 0,
+   "fail_memories": 52,
+   "avoided_by_memory": 93,
+   "crowd_avoid": 10363512,
+   "settlements": 59,
+   "natural_births": 3544,
+   "houses": 603,
+   "houses_lost": 0,
+   "repairs": 771,
+   "farms_discovered": 58,
+   "wood_cut": 42327.69929518701,
+   "wood_used": 4966.500000000011,
+   "farm_tiles": 4113,
+   "farm_decayed": 241,
+   "join_refused": 9558,
+   "stored": 356477.72428094596,
+   "shared": 3592.700004160404,
+   "migrations": 0,
+   "expansions": 97,
+   "job_changes": 13117,
+   "spoiled": 318244.3819442562,
+   "living_settlements": 59,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "不可侵": 1
+    },
+    "方針": {
+     "軍備": 2,
+     "開拓": 2
+    },
+    "人口上位": [
+     853,
+     509,
+     206,
+     98
+    ],
+    "国民の合計": 1666
+   },
+   "villages": 27,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 6,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.7,
+   "food": 454395,
+   "explored": 0.214,
+   "wall_s": 279.8,
+   "cpu_s": 231.9,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 98.0,
+   "year": 980,
+   "pop": 2216,
+   "children": 119,
+   "age_dist": {
+    "子ども": 119,
+    "若年(寿命の0〜40%)": 748,
+    "中年(40〜70%)": 735,
+    "高齢(70%〜)": 614
+   },
+   "learning": {
+    "失敗の記憶": 61,
+    "記憶で避けた行き先": 100,
+    "場所の好みの平均": 0.071,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.2,
+     2.65,
+     0.29,
+     0.17
+    ],
+    "最高レベル": 13,
+    "職業": {
+     "なし": 128,
+     "狩人": 730,
+     "採集者": 419,
+     "農民": 632,
+     "大工": 111,
+     "研究者": 138,
+     "長": 58
+    }
+   },
+   "settlement_detail": {
+    "生存": 59,
+    "消滅": 0,
+    "最大人口": 236,
+    "衰退中(最大の半分未満)": 7,
+    "倉の合計": 35103
+   },
+   "wood_stock": 409914,
+   "species": {
+    "人間": 268,
+    "獣人": 272,
+    "ドワーフ": 310,
+    "魔族": 413,
+    "エルフ": 604,
+    "龍族": 349
+   },
+   "fuji_births": 5880,
+   "deaths_starve": 0,
+   "deaths_age": 7239,
+   "gather": 717985,
+   "hunt": 283917,
+   "eat_blocked": 3216864,
+   "food_eaten": 1045298,
+   "grows": 0,
+   "fail_memories": 61,
+   "avoided_by_memory": 100,
+   "crowd_avoid": 10710094,
+   "settlements": 59,
+   "natural_births": 3625,
+   "houses": 607,
+   "houses_lost": 0,
+   "repairs": 794,
+   "farms_discovered": 58,
+   "wood_cut": 43919.6409194947,
+   "wood_used": 5103.000000000012,
+   "farm_tiles": 4213,
+   "farm_decayed": 262,
+   "join_refused": 9797,
+   "stored": 369693.43363345414,
+   "shared": 3782.7000031471252,
+   "migrations": 0,
+   "expansions": 97,
+   "job_changes": 13509,
+   "spoiled": 330807.313072093,
+   "living_settlements": 59,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "不可侵": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "軍備": 2,
+     "研究": 1
+    },
+    "人口上位": [
+     853,
+     520,
+     211,
+     109
+    ],
+    "国民の合計": 1693
+   },
+   "villages": 27,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 25,
+   "treaties": 6,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 4330.560285982541,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.1,
+   "food": 454382,
+   "explored": 0.214,
+   "wall_s": 290.1,
+   "cpu_s": 238.1,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 100.0,
+   "year": 1000,
+   "pop": 2207,
+   "children": 138,
+   "age_dist": {
+    "子ども": 138,
+    "若年(寿命の0〜40%)": 737,
+    "中年(40〜70%)": 751,
+    "高齢(70%〜)": 581
+   },
+   "learning": {
+    "失敗の記憶": 61,
+    "記憶で避けた行き先": 106,
+    "場所の好みの平均": 0.067,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.21,
+     2.69,
+     0.29,
+     0.17
+    ],
+    "最高レベル": 13,
+    "職業": {
+     "なし": 147,
+     "狩人": 691,
+     "採集者": 434,
+     "農民": 628,
+     "大工": 113,
+     "研究者": 134,
+     "長": 60
+    }
+   },
+   "settlement_detail": {
+    "生存": 59,
+    "消滅": 0,
+    "最大人口": 244,
+    "衰退中(最大の半分未満)": 6,
+    "倉の合計": 36460
+   },
+   "wood_stock": 409933,
+   "species": {
+    "人間": 268,
+    "獣人": 245,
+    "ドワーフ": 304,
+    "魔族": 422,
+    "エルフ": 610,
+    "龍族": 358
+   },
+   "fuji_births": 6000,
+   "deaths_starve": 0,
+   "deaths_age": 7470,
+   "gather": 740380,
+   "hunt": 291899,
+   "eat_blocked": 3346036,
+   "food_eaten": 1077722,
+   "grows": 0,
+   "fail_memories": 61,
+   "avoided_by_memory": 106,
+   "crowd_avoid": 11054701,
+   "settlements": 59,
+   "natural_births": 3727,
+   "houses": 613,
+   "houses_lost": 0,
+   "repairs": 812,
+   "farms_discovered": 58,
+   "wood_cut": 45491.018821811726,
+   "wood_used": 5223.600000000012,
+   "farm_tiles": 4308,
+   "farm_decayed": 274,
+   "join_refused": 10025,
+   "stored": 384163.5824439265,
+   "shared": 4049.7000020742416,
+   "migrations": 0,
+   "expansions": 98,
+   "job_changes": 13875,
+   "spoiled": 343654.14783961704,
+   "living_settlements": 59,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "交易": 1
+    },
+    "方針": {
+     "軍備": 1,
+     "研究": 1,
+     "内政": 1,
+     "開拓": 1
+    },
+    "人口上位": [
+     854,
+     530,
+     213,
+     109
+    ],
+    "国民の合計": 1706
+   },
+   "villages": 27,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 5210.985133219489,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.4,
+   "food": 454474,
+   "explored": 0.214,
+   "wall_s": 300.1,
+   "cpu_s": 244.2,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 102.0,
+   "year": 1020,
+   "pop": 2202,
+   "children": 127,
+   "age_dist": {
+    "子ども": 127,
+    "若年(寿命の0〜40%)": 747,
+    "中年(40〜70%)": 723,
+    "高齢(70%〜)": 605
+   },
+   "learning": {
+    "失敗の記憶": 79,
+    "記憶で避けた行き先": 111,
+    "場所の好みの平均": 0.07,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.22,
+     2.72,
+     0.29,
+     0.17
+    ],
+    "最高レベル": 13,
+    "職業": {
+     "なし": 136,
+     "狩人": 713,
+     "採集者": 419,
+     "農民": 625,
+     "大工": 113,
+     "研究者": 137,
+     "長": 59
+    }
+   },
+   "settlement_detail": {
+    "生存": 60,
+    "消滅": 0,
+    "最大人口": 252,
+    "衰退中(最大の半分未満)": 4,
+    "倉の合計": 37143
+   },
+   "wood_stock": 409932,
+   "species": {
+    "人間": 274,
+    "獣人": 235,
+    "ドワーフ": 293,
+    "魔族": 430,
+    "エルフ": 604,
+    "龍族": 366
+   },
+   "fuji_births": 6120,
+   "deaths_starve": 0,
+   "deaths_age": 7678,
+   "gather": 762669,
+   "hunt": 299951,
+   "eat_blocked": 3473782,
+   "food_eaten": 1110161,
+   "grows": 0,
+   "fail_memories": 79,
+   "avoided_by_memory": 111,
+   "crowd_avoid": 11400551,
+   "settlements": 60,
+   "natural_births": 3810,
+   "houses": 617,
+   "houses_lost": 0,
+   "repairs": 833,
+   "farms_discovered": 58,
+   "wood_cut": 47129.821975946455,
+   "wood_used": 5336.400000000013,
+   "farm_tiles": 4414,
+   "farm_decayed": 286,
+   "join_refused": 10247,
+   "stored": 398314.9894459881,
+   "shared": 4335.600001633167,
+   "migrations": 0,
+   "expansions": 99,
+   "job_changes": 14249,
+   "spoiled": 356836.45211687114,
+   "living_settlements": 60,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "交易": 1
+    },
+    "方針": {
+     "開拓": 2,
+     "軍備": 2
+    },
+    "人口上位": [
+     853,
+     525,
+     206,
+     113
+    ],
+    "国民の合計": 1697
+   },
+   "villages": 27,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 5980.678976844456,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 16.9,
+   "food": 454517,
+   "explored": 0.214,
+   "wall_s": 309.3,
+   "cpu_s": 250.3,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 104.0,
+   "year": 1040,
+   "pop": 2218,
+   "children": 149,
+   "age_dist": {
+    "子ども": 149,
+    "若年(寿命の0〜40%)": 715,
+    "中年(40〜70%)": 764,
+    "高齢(70%〜)": 590
+   },
+   "learning": {
+    "失敗の記憶": 97,
+    "記憶で避けた行き先": 115,
+    "場所の好みの平均": 0.073,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.22,
+     2.72,
+     0.29,
+     0.18
+    ],
+    "最高レベル": 13,
+    "職業": {
+     "なし": 158,
+     "狩人": 710,
+     "採集者": 416,
+     "農民": 622,
+     "大工": 120,
+     "研究者": 131,
+     "長": 61
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 253,
+    "衰退中(最大の半分未満)": 4,
+    "倉の合計": 37105
+   },
+   "wood_stock": 409953,
+   "species": {
+    "人間": 261,
+    "獣人": 239,
+    "ドワーフ": 300,
+    "魔族": 443,
+    "エルフ": 602,
+    "龍族": 373
+   },
+   "fuji_births": 6240,
+   "deaths_starve": 0,
+   "deaths_age": 7890,
+   "gather": 785189,
+   "hunt": 307858,
+   "eat_blocked": 3601321,
+   "food_eaten": 1142767,
+   "grows": 0,
+   "fail_memories": 97,
+   "avoided_by_memory": 115,
+   "crowd_avoid": 11740889,
+   "settlements": 61,
+   "natural_births": 3918,
+   "houses": 621,
+   "houses_lost": 0,
+   "repairs": 851,
+   "farms_discovered": 58,
+   "wood_cut": 48782.53598630436,
+   "wood_used": 5455.200000000014,
+   "farm_tiles": 4489,
+   "farm_decayed": 293,
+   "join_refused": 10436,
+   "stored": 411904.2583480552,
+   "shared": 4585.500000953674,
+   "migrations": 0,
+   "expansions": 100,
+   "job_changes": 14582,
+   "spoiled": 370214.09437393723,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "交易": 1
+    },
+    "方針": {
+     "開拓": 1,
+     "軍備": 2,
+     "内政": 1
+    },
+    "人口上位": [
+     851,
+     531,
+     200,
+     120
+    ],
+    "国民の合計": 1702
+   },
+   "villages": 27,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 19,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 6631.70302207378,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.1,
+   "food": 454609,
+   "explored": 0.214,
+   "wall_s": 316.1,
+   "cpu_s": 256.3,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 106.0,
+   "year": 1060,
+   "pop": 2215,
+   "children": 149,
+   "age_dist": {
+    "子ども": 149,
+    "若年(寿命の0〜40%)": 747,
+    "中年(40〜70%)": 751,
+    "高齢(70%〜)": 568
+   },
+   "learning": {
+    "失敗の記憶": 97,
+    "記憶で避けた行き先": 123,
+    "場所の好みの平均": 0.08,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.21,
+     2.73,
+     0.3,
+     0.18
+    ],
+    "最高レベル": 13,
+    "職業": {
+     "なし": 158,
+     "狩人": 747,
+     "採集者": 381,
+     "農民": 619,
+     "大工": 118,
+     "研究者": 130,
+     "長": 62
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 253,
+    "衰退中(最大の半分未満)": 7,
+    "倉の合計": 37249
+   },
+   "wood_stock": 409970,
+   "species": {
+    "人間": 247,
+    "獣人": 260,
+    "ドワーフ": 293,
+    "魔族": 433,
+    "エルフ": 605,
+    "龍族": 377
+   },
+   "fuji_births": 6360,
+   "deaths_starve": 0,
+   "deaths_age": 8112,
+   "gather": 807530,
+   "hunt": 315919,
+   "eat_blocked": 3740477,
+   "food_eaten": 1175380,
+   "grows": 0,
+   "fail_memories": 97,
+   "avoided_by_memory": 123,
+   "crowd_avoid": 12084734,
+   "settlements": 61,
+   "natural_births": 4017,
+   "houses": 624,
+   "houses_lost": 0,
+   "repairs": 874,
+   "farms_discovered": 58,
+   "wood_cut": 50457.530973219946,
+   "wood_used": 5580.300000000016,
+   "farm_tiles": 4573,
+   "farm_decayed": 293,
+   "join_refused": 10645,
+   "stored": 425867.8279918507,
+   "shared": 4987.700001239777,
+   "migrations": 0,
+   "expansions": 100,
+   "job_changes": 14962,
+   "spoiled": 383630.6298234526,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 4,
+    "滅亡": 4,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 2,
+     "独自体制": 1
+    },
+    "関係": {
+     "交易": 1
+    },
+    "方針": {
+     "軍備": 2,
+     "開拓": 1,
+     "研究": 1
+    },
+    "人口上位": [
+     838,
+     527,
+     208,
+     125
+    ],
+    "国民の合計": 1698
+   },
+   "villages": 28,
+   "nations_founded": 8,
+   "nations_fallen": 4,
+   "successions": 20,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 2,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 7286.93716683432,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.9,
+   "food": 454694,
+   "explored": 0.214,
+   "wall_s": 322.9,
+   "cpu_s": 262.4,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 108.0,
+   "year": 1080,
+   "pop": 2266,
+   "children": 131,
+   "age_dist": {
+    "子ども": 131,
+    "若年(寿命の0〜40%)": 766,
+    "中年(40〜70%)": 761,
+    "高齢(70%〜)": 608
+   },
+   "learning": {
+    "失敗の記憶": 97,
+    "記憶で避けた行き先": 132,
+    "場所の好みの平均": 0.071,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.22,
+     2.77,
+     0.31,
+     0.18
+    ],
+    "最高レベル": 14,
+    "職業": {
+     "なし": 140,
+     "狩人": 778,
+     "採集者": 379,
+     "農民": 654,
+     "大工": 118,
+     "研究者": 136,
+     "長": 61
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 253,
+    "衰退中(最大の半分未満)": 6,
+    "倉の合計": 38032
+   },
+   "wood_stock": 409997,
+   "species": {
+    "人間": 261,
+    "獣人": 270,
+    "ドワーフ": 301,
+    "魔族": 434,
+    "エルフ": 614,
+    "龍族": 386
+   },
+   "fuji_births": 6480,
+   "deaths_starve": 0,
+   "deaths_age": 8276,
+   "gather": 830190,
+   "hunt": 323976,
+   "eat_blocked": 3884072,
+   "food_eaten": 1208483,
+   "grows": 0,
+   "fail_memories": 97,
+   "avoided_by_memory": 132,
+   "crowd_avoid": 12434032,
+   "settlements": 61,
+   "natural_births": 4112,
+   "houses": 628,
+   "houses_lost": 0,
+   "repairs": 898,
+   "farms_discovered": 59,
+   "wood_cut": 52156.56821429734,
+   "wood_used": 5723.400000000017,
+   "farm_tiles": 4697,
+   "farm_decayed": 293,
+   "join_refused": 10874,
+   "stored": 440632.59516166523,
+   "shared": 5403.300001204014,
+   "migrations": 0,
+   "expansions": 101,
+   "job_changes": 15430,
+   "spoiled": 397197.5865927552,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 3,
+    "滅亡": 5,
+    "体制": {
+     "立憲君主制": 1,
+     "長老合議制": 1,
+     "独自体制": 1
+    },
+    "関係": {},
+    "方針": {
+     "軍備": 3
+    },
+    "人口上位": [
+     989,
+     535,
+     202
+    ],
+    "国民の合計": 1726
+   },
+   "villages": 28,
+   "nations_founded": 8,
+   "nations_fallen": 5,
+   "successions": 20,
+   "reforms": 8,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 3,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 7960.4342072422,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.4,
+   "food": 454593,
+   "explored": 0.214,
+   "wall_s": 329.6,
+   "cpu_s": 268.4,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 110.0,
+   "year": 1100,
+   "pop": 2264,
+   "children": 118,
+   "age_dist": {
+    "子ども": 118,
+    "若年(寿命の0〜40%)": 767,
+    "中年(40〜70%)": 752,
+    "高齢(70%〜)": 627
+   },
+   "learning": {
+    "失敗の記憶": 106,
+    "記憶で避けた行き先": 135,
+    "場所の好みの平均": 0.071,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.25,
+     2.8,
+     0.31,
+     0.19
+    ],
+    "最高レベル": 14,
+    "職業": {
+     "なし": 127,
+     "狩人": 735,
+     "採集者": 435,
+     "農民": 647,
+     "大工": 120,
+     "研究者": 139,
+     "長": 61
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 253,
+    "衰退中(最大の半分未満)": 7,
+    "倉の合計": 38172
+   },
+   "wood_stock": 410010,
+   "species": {
+    "人間": 254,
+    "獣人": 268,
+    "ドワーフ": 295,
+    "魔族": 437,
+    "エルフ": 613,
+    "龍族": 397
+   },
+   "fuji_births": 6600,
+   "deaths_starve": 0,
+   "deaths_age": 8487,
+   "gather": 853031,
+   "hunt": 332137,
+   "eat_blocked": 4029963,
+   "food_eaten": 1241953,
+   "grows": 0,
+   "fail_memories": 106,
+   "avoided_by_memory": 135,
+   "crowd_avoid": 12787497,
+   "settlements": 61,
+   "natural_births": 4201,
+   "houses": 631,
+   "houses_lost": 0,
+   "repairs": 916,
+   "farms_discovered": 59,
+   "wood_cut": 53904.3627282382,
+   "wood_used": 5836.200000000018,
+   "farm_tiles": 4785,
+   "farm_decayed": 293,
+   "join_refused": 11067,
+   "stored": 454827.94848301634,
+   "shared": 5731.300001144409,
+   "migrations": 0,
+   "expansions": 101,
+   "job_changes": 15750,
+   "spoiled": 410924.79027680826,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 3,
+    "滅亡": 5,
+    "体制": {
+     "王政": 1,
+     "長老合議制": 1,
+     "独自体制": 1
+    },
+    "関係": {},
+    "方針": {
+     "内政": 1,
+     "軍備": 2
+    },
+    "人口上位": [
+     989,
+     523,
+     209
+    ],
+    "国民の合計": 1721
+   },
+   "villages": 29,
+   "nations_founded": 8,
+   "nations_fallen": 5,
+   "successions": 20,
+   "reforms": 9,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 3,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 7960.4342072422,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.2,
+   "food": 454649,
+   "explored": 0.214,
+   "wall_s": 336.3,
+   "cpu_s": 274.4,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 112.0,
+   "year": 1120,
+   "pop": 2276,
+   "children": 130,
+   "age_dist": {
+    "子ども": 130,
+    "若年(寿命の0〜40%)": 748,
+    "中年(40〜70%)": 766,
+    "高齢(70%〜)": 632
+   },
+   "learning": {
+    "失敗の記憶": 106,
+    "記憶で避けた行き先": 141,
+    "場所の好みの平均": 0.076,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.26,
+     2.83,
+     0.31,
+     0.18
+    ],
+    "最高レベル": 14,
+    "職業": {
+     "なし": 139,
+     "狩人": 774,
+     "採集者": 394,
+     "農民": 647,
+     "大工": 120,
+     "研究者": 140,
+     "長": 62
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 253,
+    "衰退中(最大の半分未満)": 9,
+    "倉の合計": 37534
+   },
+   "wood_stock": 410031,
+   "species": {
+    "人間": 260,
+    "獣人": 269,
+    "ドワーフ": 299,
+    "魔族": 431,
+    "エルフ": 612,
+    "龍族": 405
+   },
+   "fuji_births": 6720,
+   "deaths_starve": 0,
+   "deaths_age": 8687,
+   "gather": 876065,
+   "hunt": 340287,
+   "eat_blocked": 4176728,
+   "food_eaten": 1275762,
+   "grows": 0,
+   "fail_memories": 106,
+   "avoided_by_memory": 141,
+   "crowd_avoid": 13143857,
+   "settlements": 61,
+   "natural_births": 4293,
+   "houses": 636,
+   "houses_lost": 0,
+   "repairs": 938,
+   "farms_discovered": 59,
+   "wood_cut": 55686.33607161053,
+   "wood_used": 5956.500000000019,
+   "farm_tiles": 4893,
+   "farm_decayed": 293,
+   "join_refused": 11320,
+   "stored": 468064.3878368549,
+   "shared": 5971.700000762939,
+   "migrations": 0,
+   "expansions": 101,
+   "job_changes": 16138,
+   "spoiled": 424558.2476026073,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 3,
+    "滅亡": 5,
+    "体制": {
+     "王政": 1,
+     "長老合議制": 1,
+     "独自体制": 1
+    },
+    "関係": {},
+    "方針": {
+     "軍備": 3
+    },
+    "人口上位": [
+     992,
+     530,
+     208
+    ],
+    "国民の合計": 1730
+   },
+   "villages": 29,
+   "nations_founded": 8,
+   "nations_fallen": 5,
+   "successions": 20,
+   "reforms": 9,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 3,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 7960.4342072422,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.7,
+   "food": 454580,
+   "explored": 0.214,
+   "wall_s": 342.9,
+   "cpu_s": 280.3,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 114.0,
+   "year": 1140,
+   "pop": 2278,
+   "children": 119,
+   "age_dist": {
+    "子ども": 119,
+    "若年(寿命の0〜40%)": 736,
+    "中年(40〜70%)": 768,
+    "高齢(70%〜)": 655
+   },
+   "learning": {
+    "失敗の記憶": 106,
+    "記憶で避けた行き先": 142,
+    "場所の好みの平均": 0.076,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.31,
+     2.85,
+     0.31,
+     0.19
+    ],
+    "最高レベル": 14,
+    "職業": {
+     "なし": 128,
+     "狩人": 777,
+     "採集者": 400,
+     "農民": 650,
+     "大工": 120,
+     "研究者": 142,
+     "長": 61
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 253,
+    "衰退中(最大の半分未満)": 9,
+    "倉の合計": 37398
+   },
+   "wood_stock": 410051,
+   "species": {
+    "人間": 246,
+    "獣人": 272,
+    "ドワーフ": 308,
+    "魔族": 431,
+    "エルフ": 608,
+    "龍族": 413
+   },
+   "fuji_births": 6840,
+   "deaths_starve": 0,
+   "deaths_age": 8884,
+   "gather": 898999,
+   "hunt": 348462,
+   "eat_blocked": 4332277,
+   "food_eaten": 1309633,
+   "grows": 0,
+   "fail_memories": 106,
+   "avoided_by_memory": 142,
+   "crowd_avoid": 13504066,
+   "settlements": 61,
+   "natural_births": 4372,
+   "houses": 643,
+   "houses_lost": 0,
+   "repairs": 956,
+   "farms_discovered": 59,
+   "wood_cut": 57485.62441651828,
+   "wood_used": 6089.400000000021,
+   "farm_tiles": 4989,
+   "farm_decayed": 293,
+   "join_refused": 11560,
+   "stored": 481845.10769122466,
+   "shared": 6403.4000007510185,
+   "migrations": 0,
+   "expansions": 102,
+   "job_changes": 16432,
+   "spoiled": 438043.94852676295,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 3,
+    "滅亡": 5,
+    "体制": {
+     "王政": 1,
+     "長老合議制": 1,
+     "独自体制": 1
+    },
+    "関係": {},
+    "方針": {
+     "軍備": 3
+    },
+    "人口上位": [
+     993,
+     524,
+     216
+    ],
+    "国民の合計": 1733
+   },
+   "villages": 29,
+   "nations_founded": 8,
+   "nations_fallen": 5,
+   "successions": 20,
+   "reforms": 9,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 3,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 7960.4342072422,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.4,
+   "food": 454579,
+   "explored": 0.214,
+   "wall_s": 349.5,
+   "cpu_s": 286.3,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 116.0,
+   "year": 1160,
+   "pop": 2239,
+   "children": 120,
+   "age_dist": {
+    "子ども": 120,
+    "若年(寿命の0〜40%)": 739,
+    "中年(40〜70%)": 742,
+    "高齢(70%〜)": 638
+   },
+   "learning": {
+    "失敗の記憶": 106,
+    "記憶で避けた行き先": 142,
+    "場所の好みの平均": 0.073,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.34,
+     2.92,
+     0.31,
+     0.19
+    ],
+    "最高レベル": 14,
+    "職業": {
+     "なし": 129,
+     "狩人": 714,
+     "採集者": 446,
+     "農民": 634,
+     "大工": 117,
+     "研究者": 140,
+     "長": 59
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 253,
+    "衰退中(最大の半分未満)": 7,
+    "倉の合計": 37126
+   },
+   "wood_stock": 410055,
+   "species": {
+    "人間": 221,
+    "獣人": 246,
+    "ドワーフ": 304,
+    "魔族": 430,
+    "エルフ": 617,
+    "龍族": 421
+   },
+   "fuji_births": 6960,
+   "deaths_starve": 0,
+   "deaths_age": 9121,
+   "gather": 921859,
+   "hunt": 356614,
+   "eat_blocked": 4485222,
+   "food_eaten": 1343481,
+   "grows": 0,
+   "fail_memories": 106,
+   "avoided_by_memory": 142,
+   "crowd_avoid": 13859494,
+   "settlements": 61,
+   "natural_births": 4450,
+   "houses": 643,
+   "houses_lost": 0,
+   "repairs": 979,
+   "farms_discovered": 59,
+   "wood_cut": 59339.88184845454,
+   "wood_used": 6207.000000000022,
+   "farm_tiles": 5090,
+   "farm_decayed": 297,
+   "join_refused": 11792,
+   "stored": 495438.89508319274,
+   "shared": 6788.700000166893,
+   "migrations": 0,
+   "expansions": 103,
+   "job_changes": 16854,
+   "spoiled": 451524.10967010166,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 3,
+    "滅亡": 5,
+    "体制": {
+     "王政": 1,
+     "長老合議制": 1,
+     "独自体制": 1
+    },
+    "関係": {},
+    "方針": {
+     "開拓": 1,
+     "軍備": 2
+    },
+    "人口上位": [
+     978,
+     517,
+     210
+    ],
+    "国民の合計": 1705
+   },
+   "villages": 29,
+   "nations_founded": 8,
+   "nations_fallen": 5,
+   "successions": 20,
+   "reforms": 9,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 3,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 7960.4342072422,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.4,
+   "food": 454758,
+   "explored": 0.215,
+   "wall_s": 355.7,
+   "cpu_s": 292.0,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 118.0,
+   "year": 1180,
+   "pop": 2257,
+   "children": 136,
+   "age_dist": {
+    "子ども": 136,
+    "若年(寿命の0〜40%)": 750,
+    "中年(40〜70%)": 746,
+    "高齢(70%〜)": 625
+   },
+   "learning": {
+    "失敗の記憶": 106,
+    "記憶で避けた行き先": 144,
+    "場所の好みの平均": 0.066,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.31,
+     2.95,
+     0.3,
+     0.19
+    ],
+    "最高レベル": 14,
+    "職業": {
+     "なし": 145,
+     "狩人": 727,
+     "採集者": 423,
+     "農民": 646,
+     "大工": 117,
+     "研究者": 138,
+     "長": 61
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 253,
+    "衰退中(最大の半分未満)": 7,
+    "倉の合計": 37463
+   },
+   "wood_stock": 410047,
+   "species": {
+    "人間": 221,
+    "獣人": 254,
+    "ドワーフ": 313,
+    "魔族": 428,
+    "エルフ": 615,
+    "龍族": 426
+   },
+   "fuji_births": 7080,
+   "deaths_starve": 0,
+   "deaths_age": 9327,
+   "gather": 944573,
+   "hunt": 364600,
+   "eat_blocked": 4632361,
+   "food_eaten": 1377105,
+   "grows": 0,
+   "fail_memories": 106,
+   "avoided_by_memory": 144,
+   "crowd_avoid": 14212885,
+   "settlements": 61,
+   "natural_births": 4554,
+   "houses": 644,
+   "houses_lost": 0,
+   "repairs": 1003,
+   "farms_discovered": 59,
+   "wood_cut": 61270.893633580265,
+   "wood_used": 6346.500000000024,
+   "farm_tiles": 5178,
+   "farm_decayed": 309,
+   "join_refused": 12031,
+   "stored": 509542.61566073075,
+   "shared": 7184.49999910593,
+   "migrations": 0,
+   "expansions": 103,
+   "job_changes": 17334,
+   "spoiled": 464895.1503606103,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 3,
+    "滅亡": 5,
+    "体制": {
+     "王政": 1,
+     "長老合議制": 1,
+     "独自体制": 1
+    },
+    "関係": {},
+    "方針": {
+     "研究": 1,
+     "軍備": 2
+    },
+    "人口上位": [
+     978,
+     536,
+     217
+    ],
+    "国民の合計": 1731
+   },
+   "villages": 29,
+   "nations_founded": 8,
+   "nations_fallen": 5,
+   "successions": 20,
+   "reforms": 9,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 3,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 7960.4342072422,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.6,
+   "food": 454794,
+   "explored": 0.215,
+   "wall_s": 361.8,
+   "cpu_s": 297.8,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 120.0,
+   "year": 1200,
+   "pop": 2292,
+   "children": 132,
+   "age_dist": {
+    "子ども": 132,
+    "若年(寿命の0〜40%)": 724,
+    "中年(40〜70%)": 786,
+    "高齢(70%〜)": 650
+   },
+   "learning": {
+    "失敗の記憶": 115,
+    "記憶で避けた行き先": 147,
+    "場所の好みの平均": 0.069,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.35,
+     2.95,
+     0.31,
+     0.19
+    ],
+    "最高レベル": 14,
+    "職業": {
+     "なし": 141,
+     "狩人": 745,
+     "採集者": 428,
+     "農民": 658,
+     "大工": 119,
+     "研究者": 140,
+     "長": 61
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 269,
+    "衰退中(最大の半分未満)": 6,
+    "倉の合計": 38331
+   },
+   "wood_stock": 410026,
+   "species": {
+    "人間": 218,
+    "獣人": 263,
+    "ドワーフ": 328,
+    "魔族": 427,
+    "エルフ": 620,
+    "龍族": 436
+   },
+   "fuji_births": 7200,
+   "deaths_starve": 0,
+   "deaths_age": 9502,
+   "gather": 967464,
+   "hunt": 372750,
+   "eat_blocked": 4782553,
+   "food_eaten": 1411187,
+   "grows": 0,
+   "fail_memories": 115,
+   "avoided_by_memory": 147,
+   "crowd_avoid": 14572119,
+   "settlements": 61,
+   "natural_births": 4644,
+   "houses": 653,
+   "houses_lost": 0,
+   "repairs": 1021,
+   "farms_discovered": 60,
+   "wood_cut": 63234.68537013538,
+   "wood_used": 6478.800000000025,
+   "farm_tiles": 5304,
+   "farm_decayed": 321,
+   "join_refused": 12250,
+   "stored": 524374.3601050116,
+   "shared": 7548.299998164177,
+   "migrations": 0,
+   "expansions": 104,
+   "job_changes": 17824,
+   "spoiled": 478494.8567545195,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 3,
+    "滅亡": 5,
+    "体制": {
+     "王政": 1,
+     "長老合議制": 1,
+     "独自体制": 1
+    },
+    "関係": {},
+    "方針": {
+     "軍備": 2,
+     "内政": 1
+    },
+    "人口上位": [
+     1000,
+     543,
+     215
+    ],
+    "国民の合計": 1758
+   },
+   "villages": 29,
+   "nations_founded": 8,
+   "nations_fallen": 5,
+   "successions": 20,
+   "reforms": 9,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 3,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 7960.4342072422,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.5,
+   "food": 454834,
+   "explored": 0.215,
+   "wall_s": 368.1,
+   "cpu_s": 303.8,
+   "rss_mb": 130
+  },
+  {
+   "t_h": 120.0,
+   "year": 1200,
+   "pop": 2292,
+   "children": 132,
+   "age_dist": {
+    "子ども": 132,
+    "若年(寿命の0〜40%)": 724,
+    "中年(40〜70%)": 786,
+    "高齢(70%〜)": 650
+   },
+   "learning": {
+    "失敗の記憶": 115,
+    "記憶で避けた行き先": 147,
+    "場所の好みの平均": 0.069,
+    "平均レベル(戦闘・生産・研究・統率)": [
+     1.35,
+     2.95,
+     0.31,
+     0.19
+    ],
+    "最高レベル": 14,
+    "職業": {
+     "なし": 141,
+     "狩人": 745,
+     "採集者": 428,
+     "農民": 658,
+     "大工": 119,
+     "研究者": 140,
+     "長": 61
+    }
+   },
+   "settlement_detail": {
+    "生存": 61,
+    "消滅": 0,
+    "最大人口": 269,
+    "衰退中(最大の半分未満)": 6,
+    "倉の合計": 38331
+   },
+   "wood_stock": 410026,
+   "species": {
+    "人間": 218,
+    "獣人": 263,
+    "ドワーフ": 328,
+    "魔族": 427,
+    "エルフ": 620,
+    "龍族": 436
+   },
+   "fuji_births": 7200,
+   "deaths_starve": 0,
+   "deaths_age": 9502,
+   "gather": 967464,
+   "hunt": 372750,
+   "eat_blocked": 4782553,
+   "food_eaten": 1411187,
+   "grows": 0,
+   "fail_memories": 115,
+   "avoided_by_memory": 147,
+   "crowd_avoid": 14572119,
+   "settlements": 61,
+   "natural_births": 4644,
+   "houses": 653,
+   "houses_lost": 0,
+   "repairs": 1021,
+   "farms_discovered": 60,
+   "wood_cut": 63234.68537013538,
+   "wood_used": 6478.800000000025,
+   "farm_tiles": 5304,
+   "farm_decayed": 321,
+   "join_refused": 12250,
+   "stored": 524374.3601050116,
+   "shared": 7548.299998164177,
+   "migrations": 0,
+   "expansions": 104,
+   "job_changes": 17824,
+   "spoiled": 478494.8567545195,
+   "living_settlements": 61,
+   "nations": {
+    "存続": 3,
+    "滅亡": 5,
+    "体制": {
+     "王政": 1,
+     "長老合議制": 1,
+     "独自体制": 1
+    },
+    "関係": {},
+    "方針": {
+     "軍備": 2,
+     "内政": 1
+    },
+    "人口上位": [
+     1000,
+     543,
+     215
+    ],
+    "国民の合計": 1758
+   },
+   "villages": 29,
+   "nations_founded": 8,
+   "nations_fallen": 5,
+   "successions": 20,
+   "reforms": 9,
+   "coups": 3,
+   "revolutions": 3,
+   "secessions": 0,
+   "mergers": 3,
+   "joins": 26,
+   "treaties": 7,
+   "betrayals": 0,
+   "wars": 5,
+   "peaces": 4,
+   "captures": 10,
+   "vassals": 2,
+   "deaths_war": 50,
+   "refugees": 0,
+   "refugees_refused": 27,
+   "imitations": 1,
+   "novel_govs": 3,
+   "trade_food": 7960.4342072422,
+   "tribute_food": 279.8387839673782,
+   "joint_fronts": 0,
+   "unifications": 0,
+   "avg_hunger": 17.5,
+   "food": 454834,
+   "explored": 0.215
+  }
+ ],
+ "events": [
+  {
+   "t": 0,
+   "text": "最初のエルフが富士山から生まれた",
+   "person": 0
+  },
+  {
+   "t": 3600,
+   "text": "集落1ができた（6人）",
+   "settlement": 0,
+   "person": 5
+  },
+  {
+   "t": 4200,
+   "text": "集落2ができた（6人）",
+   "settlement": 1,
+   "person": 20
+  },
+  {
+   "t": 10800,
+   "text": "集落3ができた（6人）",
+   "settlement": 2,
+   "person": 138
+  },
+  {
+   "t": 10800,
+   "text": "集落4ができた（5人）",
+   "settlement": 3,
+   "person": 13
+  },
+  {
+   "t": 11400,
+   "text": "集落1で農業が始まった",
+   "settlement": 0,
+   "person": 1
+  },
+  {
+   "t": 13200,
+   "text": "集落5ができた（6人）",
+   "settlement": 4,
+   "person": 114
+  },
+  {
+   "t": 13200,
+   "text": "集落6ができた（5人）",
+   "settlement": 5,
+   "person": 83
+  },
+  {
+   "t": 13200,
+   "text": "集落7ができた（5人）",
+   "settlement": 6,
+   "person": 175
+  },
+  {
+   "t": 15000,
+   "text": "集落8ができた（6人）",
+   "settlement": 7,
+   "person": 14
+  },
+  {
+   "t": 15000,
+   "text": "集落9ができた（5人）",
+   "settlement": 8,
+   "person": 191
+  },
+  {
+   "t": 16200,
+   "text": "集落10ができた（5人）",
+   "settlement": 9,
+   "person": 234
+  },
+  {
+   "t": 17400,
+   "text": "集落2で初めて子どもが生まれた",
+   "settlement": 1,
+   "person": 291
+  },
+  {
+   "t": 18600,
+   "text": "集落11ができた（5人）",
+   "settlement": 10,
+   "person": 29
+  },
+  {
+   "t": 19200,
+   "text": "集落12ができた（5人）",
+   "settlement": 11,
+   "person": 296
+  },
+  {
+   "t": 19800,
+   "text": "集落7で初めて子どもが生まれた",
+   "settlement": 6,
+   "person": 332
+  },
+  {
+   "t": 20400,
+   "text": "集落13ができた（5人）",
+   "settlement": 12,
+   "person": 55
+  },
+  {
+   "t": 20400,
+   "text": "集落2が村になった（30人）",
+   "nation": null,
+   "settlement": 1
+  },
+  {
+   "t": 21000,
+   "text": "集落14ができた（5人）",
+   "settlement": 13,
+   "person": 282
+  },
+  {
+   "t": 21000,
+   "text": "集落15ができた（5人）",
+   "settlement": 14,
+   "person": 284
+  },
+  {
+   "t": 21600,
+   "text": "集落3で初めて子どもが生まれた",
+   "settlement": 2,
+   "person": 364
+  },
+  {
+   "t": 21600,
+   "text": "集落6で農業が始まった",
+   "settlement": 5,
+   "person": 30
+  },
+  {
+   "t": 21600,
+   "text": "集落6で初めて子どもが生まれた",
+   "settlement": 5,
+   "person": 365
+  },
+  {
+   "t": 22200,
+   "text": "集落16ができた（5人）",
+   "settlement": 15,
+   "person": 212
+  },
+  {
+   "t": 22200,
+   "text": "集落17ができた（5人）",
+   "settlement": 16,
+   "person": 130
+  },
+  {
+   "t": 22800,
+   "text": "集落5で初めて子どもが生まれた",
+   "settlement": 4,
+   "person": 386
+  },
+  {
+   "t": 23400,
+   "text": "集落18ができた（5人）",
+   "settlement": 17,
+   "person": 292
+  },
+  {
+   "t": 24600,
+   "text": "集落7で農業が始まった",
+   "settlement": 6,
+   "person": 175
+  },
+  {
+   "t": 25200,
+   "text": "集落19ができた（5人）",
+   "settlement": 18,
+   "person": 61
+  },
+  {
+   "t": 25800,
+   "text": "集落14で初めて子どもが生まれた",
+   "settlement": 13,
+   "person": 441
+  }
+ ],
+ "nation_events": [
+  {
+   "t": 49200,
+   "text": "バアヤ国が建国された（建国者 687・立憲君主制・62人）",
+   "nation": 0,
+   "settlement": 12,
+   "person": 687
+  },
+  {
+   "t": 50400,
+   "text": "ノク国が建国された（建国者 16・独裁・60人）",
+   "nation": 1,
+   "settlement": 1,
+   "person": 16
+  },
+  {
+   "t": 50400,
+   "text": "集落11がノク国に加わった",
+   "nation": 1,
+   "settlement": 10
+  },
+  {
+   "t": 50400,
+   "text": "集落15がノク国に加わった",
+   "nation": 1,
+   "settlement": 14
+  },
+  {
+   "t": 50400,
+   "text": "集落18がノク国に加わった",
+   "nation": 1,
+   "settlement": 17
+  },
+  {
+   "t": 50400,
+   "text": "集落24がノク国に加わった",
+   "nation": 1,
+   "settlement": 23
+  },
+  {
+   "t": 51600,
+   "text": "集落5がノク国に加わった",
+   "nation": 1,
+   "settlement": 4
+  },
+  {
+   "t": 55200,
+   "text": "ノク国で政治改革が行われた（独自体制（実力・権力0.5・参加0.1））",
+   "nation": 1,
+   "person": null
+  },
+  {
+   "t": 56400,
+   "text": "集落8がノク国に加わった",
+   "nation": 1,
+   "settlement": 7
+  },
+  {
+   "t": 58800,
+   "text": "バアヤ国の新しい指導者 379（継ぐ子がなく有力者が就いた）",
+   "nation": 0,
+   "person": 379
+  },
+  {
+   "t": 66000,
+   "text": "集落35がバアヤ国に加わった",
+   "nation": 0,
+   "settlement": 34
+  },
+  {
+   "t": 66000,
+   "text": "ノク国でクーデターが起きた（独裁）",
+   "nation": 1,
+   "person": 85
+  },
+  {
+   "t": 72000,
+   "text": "バアヤ国の新しい指導者 1082（継ぐ子がなく有力者が就いた）",
+   "nation": 0,
+   "person": 1082
+  },
+  {
+   "t": 72000,
+   "text": "ノク国で革命が起きた（貴族寡頭制）",
+   "nation": 1,
+   "person": 321
+  },
+  {
+   "t": 74400,
+   "text": "マリミ国が建国された（建国者 999・王政・62人）",
+   "nation": 2,
+   "settlement": 2,
+   "person": 999
+  },
+  {
+   "t": 74400,
+   "text": "集落26がマリミ国に加わった",
+   "nation": 2,
+   "settlement": 25
+  },
+  {
+   "t": 80400,
+   "text": "ラナレ国が建国された（建国者 162・貴族寡頭制・63人）",
+   "nation": 3,
+   "settlement": 6,
+   "person": 162
+  },
+  {
+   "t": 80400,
+   "text": "集落9がマリミ国に加わった",
+   "nation": 2,
+   "settlement": 8
+  },
+  {
+   "t": 85200,
+   "text": "バアヤ国の新しい指導者 1550（継ぐ子がなく有力者が就いた）",
+   "nation": 0,
+   "person": 1550
+  },
+  {
+   "t": 88800,
+   "text": "集落21がラナレ国に加わった",
+   "nation": 3,
+   "settlement": 20
+  },
+  {
+   "t": 99600,
+   "text": "ノク国とラナレ国が不可侵を結んだ",
+   "nation": 1,
+   "other": 3
+  },
+  {
+   "t": 105600,
+   "text": "バアヤ国の新しい指導者 1828（世襲で子が継いだ）",
+   "nation": 0,
+   "person": 1828
+  },
+  {
+   "t": 109200,
+   "text": "ノク国とラナレ国が交易を結んだ",
+   "nation": 1,
+   "other": 3
+  },
+  {
+   "t": 116400,
+   "text": "バアヤ国とノク国が不可侵を結んだ",
+   "nation": 0,
+   "other": 1
+  },
+  {
+   "t": 120000,
+   "text": "バアヤ国の新しい指導者 2106（世襲で子が継いだ）",
+   "nation": 0,
+   "person": 2106
+  },
+  {
+   "t": 122400,
+   "text": "マリミ国の新しい指導者 193（継ぐ子がなく有力者が就いた）",
+   "nation": 2,
+   "person": 193
+  },
+  {
+   "t": 122400,
+   "text": "ラナレ国がノク国に平和的に合併した",
+   "nation": 1,
+   "other": 3
+  },
+  {
+   "t": 140400,
+   "text": "ワワノ国が建国された（建国者 2369・長老合議制・60人）",
+   "nation": 4,
+   "settlement": 5,
+   "person": 2369
+  },
+  {
+   "t": 140400,
+   "text": "集落45がワワノ国に加わった",
+   "nation": 4,
+   "settlement": 44
+  },
+  {
+   "t": 142800,
+   "text": "バアヤ国の新しい指導者 1352（継ぐ子がなく有力者が就いた）",
+   "nation": 0,
+   "person": 1352
+  },
+  {
+   "t": 142800,
+   "text": "ノク国の新しい指導者 16（合議で選ばれた）",
+   "nation": 1,
+   "person": 16
+  },
+  {
+   "t": 144000,
+   "text": "集落33がワワノ国に加わった",
+   "nation": 4,
+   "settlement": 32
+  },
+  {
+   "t": 144000,
+   "text": "集落38がワワノ国に加わった",
+   "nation": 4,
+   "settlement": 37
+  },
+  {
+   "t": 144000,
+   "text": "マリミ国の新しい指導者 1657（継ぐ子がなく有力者が就いた）",
+   "nation": 2,
+   "person": 1657
+  },
+  {
+   "t": 145200,
+   "text": "バアヤ国とノク国が交易を結んだ",
+   "nation": 0,
+   "other": 1
+  },
+  {
+   "t": 153600,
+   "text": "集落50がノク国に加わった",
+   "nation": 1,
+   "settlement": 49
+  },
+  {
+   "t": 154800,
+   "text": "集落51がノク国に加わった",
+   "nation": 1,
+   "settlement": 50
+  },
+  {
+   "t": 156000,
+   "text": "ノク国で政治改革が行われた（貴族寡頭制）",
+   "nation": 1,
+   "person": null
+  },
+  {
+   "t": 158400,
+   "text": "ノク国で政治改革が行われた（貴族寡頭制）",
+   "nation": 1,
+   "person": null
+  },
+  {
+   "t": 160800,
+   "text": "マリミ国がワワノ国に宣戦した",
+   "nation": 2,
+   "other": 4
+  },
+  {
+   "t": 162000,
+   "text": "集落6から11人が逃れたが、受け入れる国がなかった",
+   "nation": 4,
+   "settlement": 5
+  },
+  {
+   "t": 162000,
+   "text": "マリミ国がワワノ国の集落6を奪った",
+   "nation": 2,
+   "other": 4,
+   "settlement": 5
+  },
+  {
+   "t": 163200,
+   "text": "ノク国でバアヤ国の体制を手本に改めた（立憲君主制）",
+   "nation": 1,
+   "person": null
+  },
+  {
+   "t": 163200,
+   "text": "ワワノ国の新しい指導者 1058（合議で選ばれた）",
+   "nation": 4,
+   "person": 1058
+  },
+  {
+   "t": 163200,
+   "text": "バアヤ国とノク国が同盟を結んだ",
+   "nation": 0,
+   "other": 1
+  },
+  {
+   "t": 164400,
+   "text": "集落12がワワノ国に加わった",
+   "nation": 4,
+   "settlement": 11
+  },
+  {
+   "t": 165600,
+   "text": "マリミ国で政治改革が行われた（王政）",
+   "nation": 2,
+   "person": null
+  },
+  {
+   "t": 165600,
+   "text": "マリミ国がワワノ国の集落33を奪った",
+   "nation": 2,
+   "other": 4,
+   "settlement": 32
+  },
+  {
+   "t": 166800,
+   "text": "ワワノ国の新しい指導者 1800（合議で選ばれた）",
+   "nation": 4,
+   "person": 1800
+  },
+  {
+   "t": 171600,
+   "text": "集落52がワワノ国に加わった",
+   "nation": 4,
+   "settlement": 51
+  },
+  {
+   "t": 171600,
+   "text": "バアヤ国がノク国に平和的に合併した",
+   "nation": 1,
+   "other": 0
+  },
+  {
+   "t": 172800,
+   "text": "ワワノ国がマリミ国の属国となって講和した",
+   "nation": 2,
+   "other": 4
+  },
+  {
+   "t": 174000,
+   "text": "マリミ国で政治改革が行われた（独自体制（選挙・権力0.6・参加0.3））",
+   "nation": 2,
+   "person": null
+  },
+  {
+   "t": 177600,
+   "text": "マリミ国がワワノ国に宣戦した",
+   "nation": 2,
+   "other": 4
+  },
+  {
+   "t": 178800,
+   "text": "集落38から1人が逃れたが、受け入れる国がなかった",
+   "nation": 4,
+   "settlement": 37
+  },
+  {
+   "t": 178800,
+   "text": "マリミ国がワワノ国の集落38を奪った",
+   "nation": 2,
+   "other": 4,
+   "settlement": 37
+  },
+  {
+   "t": 180000,
+   "text": "ワワノ国の新しい指導者 2127（合議で選ばれた）",
+   "nation": 4,
+   "person": 2127
+  },
+  {
+   "t": 181200,
+   "text": "集落4がワワノ国に加わった",
+   "nation": 4,
+   "settlement": 3
+  },
+  {
+   "t": 181200,
+   "text": "マリミ国がワワノ国の集落52を奪った",
+   "nation": 2,
+   "other": 4,
+   "settlement": 51
+  },
+  {
+   "t": 186000,
+   "text": "ワワノ国がマリミ国の属国となって講和した",
+   "nation": 2,
+   "other": 4
+  },
+  {
+   "t": 194400,
+   "text": "マリミ国がワワノ国に宣戦した",
+   "nation": 2,
+   "other": 4
+  },
+  {
+   "t": 196800,
+   "text": "マリミ国がワワノ国の集落45を奪った",
+   "nation": 2,
+   "other": 4,
+   "settlement": 44
+  },
+  {
+   "t": 198000,
+   "text": "ワワノ国の新しい指導者 3266（合議で選ばれた）",
+   "nation": 4,
+   "person": 3266
+  },
+  {
+   "t": 198000,
+   "text": "集落12から3人が逃れたが、受け入れる国がなかった",
+   "nation": 4,
+   "settlement": 11
+  },
+  {
+   "t": 198000,
+   "text": "マリミ国がワワノ国の集落12を奪った",
+   "nation": 2,
+   "other": 4,
+   "settlement": 11
+  },
+  {
+   "t": 205200,
+   "text": "ワワノ国で政治改革が行われた（長老合議制）",
+   "nation": 4,
+   "person": null
+  },
+  {
+   "t": 211200,
+   "text": "ワワノ国で政治改革が行われた（長老合議制）",
+   "nation": 4,
+   "person": null
+  },
+  {
+   "t": 223200,
+   "text": "マリミ国でクーデターが起きた（独裁）",
+   "nation": 2,
+   "person": 1597
+  },
+  {
+   "t": 229200,
+   "text": "マリミ国で革命が起きた（長老合議制）",
+   "nation": 2,
+   "person": 1657
+  },
+  {
+   "t": 246000,
+   "text": "ノク国の新しい指導者 998（世襲で子が継いだ）",
+   "nation": 1,
+   "person": 998
+  },
+  {
+   "t": 248400,
+   "text": "ノク国の新しい指導者 3997（世襲で子が継いだ）",
+   "nation": 1,
+   "person": 3997
+  },
+  {
+   "t": 249600,
+   "text": "レスサ国が建国された（建国者 5402・立憲君主制・60人）",
+   "nation": 5,
+   "settlement": 28,
+   "person": 5402
+  },
+  {
+   "t": 250800,
+   "text": "レスサ国の新しい指導者 5937（世襲で子が継いだ）",
+   "nation": 5,
+   "person": 5937
+  },
+  {
+   "t": 252000,
+   "text": "集落23がレスサ国に加わった",
+   "nation": 5,
+   "settlement": 22
+  },
+  {
+   "t": 254400,
+   "text": "集落42がレスサ国に加わった",
+   "nation": 5,
+   "settlement": 41
+  },
+  {
+   "t": 264000,
+   "text": "ラエナ国が建国された（建国者 3303・独自体制（選挙・権力0.6・参加0.4）・60人）",
+   "nation": 6,
+   "settlement": 9,
+   "person": 3303
+  },
+  {
+   "t": 264000,
+   "text": "集落57がマリミ国に加わった",
+   "nation": 2,
+   "settlement": 56
+  },
+  {
+   "t": 267600,
+   "text": "集落17がラエナ国に加わった",
+   "nation": 6,
+   "settlement": 16
+  },
+  {
+   "t": 267600,
+   "text": "レスサ国の新しい指導者 6249（世襲で子が継いだ）",
+   "nation": 5,
+   "person": 6249
+  },
+  {
+   "t": 270000,
+   "text": "集落16がラエナ国に加わった",
+   "nation": 6,
+   "settlement": 15
+  },
+  {
+   "t": 272400,
+   "text": "集落1がラエナ国に加わった",
+   "nation": 6,
+   "settlement": 0
+  },
+  {
+   "t": 276000,
+   "text": "レスサ国の新しい指導者 6795（世襲で子が継いだ）",
+   "nation": 5,
+   "person": 6795
+  },
+  {
+   "t": 278400,
+   "text": "マリミ国がレスサ国に宣戦した",
+   "nation": 2,
+   "other": 5
+  },
+  {
+   "t": 279600,
+   "text": "集落23から6人が逃れたが、受け入れる国がなかった",
+   "nation": 5,
+   "settlement": 22
+  },
+  {
+   "t": 279600,
+   "text": "マリミ国がレスサ国の集落23を奪った",
+   "nation": 2,
+   "other": 5,
+   "settlement": 22
+  },
+  {
+   "t": 280800,
+   "text": "集落20がラエナ国に加わった",
+   "nation": 6,
+   "settlement": 19
+  },
+  {
+   "t": 283200,
+   "text": "マリミ国でクーデターが起きた（独裁）",
+   "nation": 2,
+   "person": 1597
+  },
+  {
+   "t": 283200,
+   "text": "集落29から3人が逃れたが、受け入れる国がなかった",
+   "nation": 5,
+   "settlement": 28
+  },
+  {
+   "t": 283200,
+   "text": "マリミ国がレスサ国の集落29を奪った",
+   "nation": 2,
+   "other": 5,
+   "settlement": 28
+  },
+  {
+   "t": 284400,
+   "text": "マリミ国で革命が起きた（長老合議制）",
+   "nation": 2,
+   "person": 1657
+  },
+  {
+   "t": 284400,
+   "text": "レスサ国の新しい指導者 5392（継ぐ子がなく有力者が就いた）",
+   "nation": 5,
+   "person": 5392
+  },
+  {
+   "t": 284400,
+   "text": "集落42から1人が逃れたが、受け入れる国がなかった",
+   "nation": 5,
+   "settlement": 41
+  },
+  {
+   "t": 284400,
+   "text": "マリミ国がレスサ国の集落42を奪った",
+   "nation": 2,
+   "other": 5,
+   "settlement": 41
+  },
+  {
+   "t": 284400,
+   "text": "レスサ国がマリミ国に征服されて滅亡した",
+   "nation": 5
+  },
+  {
+   "t": 284400,
+   "text": "マリミ国とレスサ国の戦争が終わった（征服）",
+   "nation": 2,
+   "other": 5
+  },
+  {
+   "t": 297600,
+   "text": "バマ国が建国された（建国者 4253・長老合議制・60人）",
+   "nation": 7,
+   "settlement": 52,
+   "person": 4253
+  },
+  {
+   "t": 301200,
+   "text": "マリミ国で政治改革が行われた（長老合議制）",
+   "nation": 2,
+   "person": null
+  },
+  {
+   "t": 302400,
+   "text": "ラエナ国がワワノ国に宣戦した",
+   "nation": 6,
+   "other": 4
+  },
+  {
+   "t": 304800,
+   "text": "集落4から2人が逃れたが、受け入れる国がなかった",
+   "nation": 4,
+   "settlement": 3
+  },
+  {
+   "t": 304800,
+   "text": "ラエナ国がワワノ国の集落4を奪った",
+   "nation": 6,
+   "other": 4,
+   "settlement": 3
+  },
+  {
+   "t": 304800,
+   "text": "ワワノ国がラエナ国に征服されて滅亡した",
+   "nation": 4
+  },
+  {
+   "t": 304800,
+   "text": "ラエナ国とワワノ国の戦争が終わった（征服）",
+   "nation": 6,
+   "other": 4
+  },
+  {
+   "t": 312000,
+   "text": "ノク国とバマ国が不可侵を結んだ",
+   "nation": 1,
+   "other": 7
+  },
+  {
+   "t": 352800,
+   "text": "ノク国とバマ国が交易を結んだ",
+   "nation": 1,
+   "other": 7
+  },
+  {
+   "t": 354000,
+   "text": "集落59がマリミ国に加わった",
+   "nation": 2,
+   "settlement": 58
+  },
+  {
+   "t": 380400,
+   "text": "ノク国の新しい指導者 6891（世襲で子が継いだ）",
+   "nation": 1,
+   "person": 6891
+  },
+  {
+   "t": 387600,
+   "text": "バマ国がノク国に平和的に合併した",
+   "nation": 1,
+   "other": 7
+  },
+  {
+   "t": 390000,
+   "text": "ノク国で政治改革が行われた（王政）",
+   "nation": 1,
+   "person": null
+  }
+ ],
+ "nations": [
+  {
+   "id": 0,
+   "name": "バアヤ国",
+   "founder": 687,
+   "leader": 1352,
+   "gov": {
+    "select": "世襲",
+    "power": 0.5,
+    "voice": 0.8
+   },
+   "gov_name": "立憲君主制",
+   "settlements": [],
+   "capital": 12,
+   "founded_t": 49200,
+   "alive": false,
+   "legit": 0.9,
+   "unrest": 0.01453708577599529,
+   "policy": "開拓",
+   "parent": null,
+   "merged_into": 1,
+   "overlord": null,
+   "gov_history": [
+    [
+     49200,
+     "立憲君主制"
+    ]
+   ],
+   "leaders": [
+    [
+     49200,
+     687
+    ],
+    [
+     58800,
+     379
+    ],
+    [
+     72000,
+     1082
+    ],
+    [
+     85200,
+     1550
+    ],
+    [
+     105600,
+     1828
+    ],
+    [
+     120000,
+     2106
+    ],
+    [
+     142800,
+     1352
+    ]
+   ],
+   "growth": 0.01951219512195122,
+   "fallen_t": 171600
+  },
+  {
+   "id": 1,
+   "name": "ノク国",
+   "founder": 16,
+   "leader": 6891,
+   "gov": {
+    "select": "世襲",
+    "power": 0.7,
+    "voice": 1.0
+   },
+   "gov_name": "王政",
+   "settlements": [
+    1,
+    10,
+    14,
+    17,
+    23,
+    4,
+    7,
+    6,
+    20,
+    49,
+    50,
+    12,
+    34,
+    52
+   ],
+   "capital": 1,
+   "founded_t": 50400,
+   "alive": true,
+   "legit": 0.9,
+   "unrest": 0.07232994714322526,
+   "policy": "軍備",
+   "parent": null,
+   "merged_into": null,
+   "overlord": null,
+   "gov_history": [
+    [
+     50400,
+     "独裁"
+    ],
+    [
+     55200,
+     "独自体制（実力・権力0.5・参加0.1）"
+    ],
+    [
+     66000,
+     "独裁"
+    ],
+    [
+     72000,
+     "貴族寡頭制"
+    ],
+    [
+     163200,
+     "立憲君主制"
+    ],
+    [
+     390000,
+     "王政"
+    ]
+   ],
+   "leaders": [
+    [
+     50400,
+     16
+    ],
+    [
+     66000,
+     85
+    ],
+    [
+     72000,
+     321
+    ],
+    [
+     142800,
+     16
+    ],
+    [
+     246000,
+     998
+    ],
+    [
+     248400,
+     3997
+    ],
+    [
+     380400,
+     6891
+    ]
+   ],
+   "growth": 0.007035175879396985
+  },
+  {
+   "id": 2,
+   "name": "マリミ国",
+   "founder": 999,
+   "leader": 1657,
+   "gov": {
+    "select": "合議",
+    "power": 0.3,
+    "voice": 0.9
+   },
+   "gov_name": "長老合議制",
+   "settlements": [
+    2,
+    25,
+    8,
+    5,
+    32,
+    37,
+    51,
+    44,
+    11,
+    56,
+    22,
+    28,
+    41,
+    58
+   ],
+   "capital": 2,
+   "founded_t": 74400,
+   "alive": true,
+   "legit": 0.8,
+   "unrest": 0.1154210485853081,
+   "policy": "内政",
+   "parent": null,
+   "merged_into": null,
+   "overlord": null,
+   "gov_history": [
+    [
+     74400,
+     "王政"
+    ],
+    [
+     174000,
+     "独自体制（選挙・権力0.6・参加0.3）"
+    ],
+    [
+     223200,
+     "独裁"
+    ],
+    [
+     229200,
+     "長老合議制"
+    ],
+    [
+     283200,
+     "独裁"
+    ],
+    [
+     284400,
+     "長老合議制"
+    ]
+   ],
+   "leaders": [
+    [
+     74400,
+     999
+    ],
+    [
+     122400,
+     193
+    ],
+    [
+     144000,
+     1657
+    ],
+    [
+     223200,
+     1597
+    ],
+    [
+     229200,
+     1657
+    ],
+    [
+     283200,
+     1597
+    ],
+    [
+     284400,
+     1657
+    ]
+   ],
+   "growth": -0.0054446460980036296
+  },
+  {
+   "id": 3,
+   "name": "ラナレ国",
+   "founder": 162,
+   "leader": 162,
+   "gov": {
+    "select": "合議",
+    "power": 0.6,
+    "voice": 0.4
+   },
+   "gov_name": "貴族寡頭制",
+   "settlements": [],
+   "capital": 6,
+   "founded_t": 80400,
+   "alive": false,
+   "legit": 0.8,
+   "unrest": 0.08109943683472798,
+   "policy": "研究",
+   "parent": null,
+   "merged_into": 1,
+   "overlord": null,
+   "gov_history": [
+    [
+     80400,
+     "貴族寡頭制"
+    ]
+   ],
+   "leaders": [
+    [
+     80400,
+     162
+    ]
+   ],
+   "growth": 0.0,
+   "fallen_t": 122400
+  },
+  {
+   "id": 4,
+   "name": "ワワノ国",
+   "founder": 2369,
+   "leader": 3266,
+   "gov": {
+    "select": "合議",
+    "power": 0.4,
+    "voice": 0.8
+   },
+   "gov_name": "長老合議制",
+   "settlements": [],
+   "capital": 3,
+   "founded_t": 140400,
+   "alive": false,
+   "legit": 0.8,
+   "unrest": 0.08123371114151723,
+   "policy": "内政",
+   "parent": null,
+   "merged_into": null,
+   "overlord": 2,
+   "gov_history": [
+    [
+     140400,
+     "長老合議制"
+    ]
+   ],
+   "leaders": [
+    [
+     140400,
+     2369
+    ],
+    [
+     163200,
+     1058
+    ],
+    [
+     166800,
+     1800
+    ],
+    [
+     180000,
+     2127
+    ],
+    [
+     198000,
+     3266
+    ]
+   ],
+   "growth": 0.0,
+   "fallen_t": 304800
+  },
+  {
+   "id": 5,
+   "name": "レスサ国",
+   "founder": 5402,
+   "leader": 5392,
+   "gov": {
+    "select": "世襲",
+    "power": 0.5,
+    "voice": 0.5
+   },
+   "gov_name": "立憲君主制",
+   "settlements": [],
+   "capital": 41,
+   "founded_t": 249600,
+   "alive": false,
+   "legit": 0.6083127338592405,
+   "unrest": 0.3367752031493133,
+   "policy": "研究",
+   "parent": null,
+   "merged_into": null,
+   "overlord": null,
+   "gov_history": [
+    [
+     249600,
+     "立憲君主制"
+    ]
+   ],
+   "leaders": [
+    [
+     249600,
+     5402
+    ],
+    [
+     250800,
+     5937
+    ],
+    [
+     267600,
+     6249
+    ],
+    [
+     276000,
+     6795
+    ],
+    [
+     284400,
+     5392
+    ]
+   ],
+   "growth": -0.8548387096774194,
+   "fallen_t": 284400
+  },
+  {
+   "id": 6,
+   "name": "ラエナ国",
+   "founder": 3303,
+   "leader": 3303,
+   "gov": {
+    "select": "選挙",
+    "power": 0.6,
+    "voice": 0.4
+   },
+   "gov_name": "独自体制（選挙・権力0.6・参加0.4）",
+   "settlements": [
+    9,
+    16,
+    15,
+    0,
+    19,
+    3
+   ],
+   "capital": 9,
+   "founded_t": 264000,
+   "alive": true,
+   "legit": 0.9,
+   "unrest": 0.24363617962273343,
+   "policy": "軍備",
+   "parent": null,
+   "merged_into": null,
+   "overlord": null,
+   "gov_history": [
+    [
+     264000,
+     "独自体制（選挙・権力0.6・参加0.4）"
+    ]
+   ],
+   "leaders": [
+    [
+     264000,
+     3303
+    ]
+   ],
+   "growth": 0.009433962264150943
+  },
+  {
+   "id": 7,
+   "name": "バマ国",
+   "founder": 4253,
+   "leader": 4253,
+   "gov": {
+    "select": "合議",
+    "power": 0.5,
+    "voice": 0.7
+   },
+   "gov_name": "長老合議制",
+   "settlements": [],
+   "capital": 52,
+   "founded_t": 297600,
+   "alive": false,
+   "legit": 0.8,
+   "unrest": 0.0,
+   "policy": "研究",
+   "parent": null,
+   "merged_into": 1,
+   "overlord": null,
+   "gov_history": [
+    [
+     297600,
+     "長老合議制"
+    ]
+   ],
+   "leaders": [
+    [
+     297600,
+     4253
+    ]
+   ],
+   "growth": 0.014925373134328358,
+   "fallen_t": 387600
+  }
+ ]
+}

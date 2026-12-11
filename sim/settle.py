@@ -167,8 +167,11 @@ class Settlements:
         old = s.job[workers].copy()
         need_houses = max(0, (int(mem.size * 1.2) + HOUSE_CAP - 1) // HOUSE_CAP + 1 - st["houses"])
         n_build = min(workers.size, max(1, need_houses // 2 + (1 if st["house_cond"] < 0.6 else 0)))
+        if st.get("econ", 0) >= 2 and st.get("price") and st["price"]["tools"] > 5.0 * st["price"]["food"]:
+            n_build = min(workers.size, n_build + 1)  # 道具が高い（足りない）→ 作り手を増やす（需要のある物を作る）
         n_farm = min(workers.size - n_build, max(0, workers.size // 3)) if st["farming"] else 0
         n_res = min(workers.size - n_build - n_farm, max(0, workers.size // 12))
+        n_mer = min(workers.size - n_build - n_farm - n_res, workers.size // 15) if st.get("econ", 0) >= 2 else 0  # 貨幣ができたら商人
         # 適性 = 能力 + 才能（能力が同じなら才能の高い人）
         prod = s.ability[workers, G.F_PROD] + s.ranks[workers, G.F_PROD] * 2
         res = s.ability[workers, G.F_RESEARCH] + s.ranks[workers, G.F_RESEARCH] * 2
@@ -189,6 +192,13 @@ class Settlements:
                 break
             if not taken[i]:
                 jobs[i] = G.J_RESEARCH; taken[i] = True; k += 1
+        trade = s.ability[workers, G.F_TRADE] + s.ranks[workers, G.F_TRADE] * 2
+        k = 0
+        for i in np.argsort(-trade):
+            if k >= n_mer:
+                break
+            if not taken[i]:
+                jobs[i] = G.J_MERCHANT; taken[i] = True; k += 1
         lead = s.ability[workers, G.F_LEAD] + s.ranks[workers, G.F_LEAD] * 2
         li = int(np.argmax(np.where(taken, -1e9, lead))) if (~taken).any() else None
         if li is not None:
@@ -230,7 +240,7 @@ class Settlements:
             wood = w.wood[y0:y1, x0:x1]
             forest = mine & (wood > 0.5)
             avail = float(wood[forest].sum())
-            cut = min(avail, power)
+            cut = float(min(avail, power))
             if cut > 0:
                 wood[forest] -= wood[forest] * (cut / avail)
                 st["wood"] += cut
@@ -296,29 +306,38 @@ class Settlements:
         """農民と採集者が畑・土地の余った食べ物を倉に入れ、空腹の者（子ども優先）に配る。"""
         s, w = self.sim, self.sim.world
         from .sim import NEED
-        st["store"] *= 0.97                         # 倉の食料は少しずつ傷む
-        self.stats["spoiled"] = self.stats.get("spoiled", 0.0) + st["store"] / 0.97 * 0.03
-        cap = 20.0 * mem.size                       # 倉の上限（所属人数 × 20）
+        log = self.sim.economy.log
+        rate = log.spoil_rate(st)                   # 倉の食料は少しずつ傷む（保存技術・倉庫で減る）
+        self.stats["spoiled"] = self.stats.get("spoiled", 0.0) + st["store"] * rate
+        st["store"] *= 1 - rate
+        cap = log.store_cap(st, mem.size)           # 倉の上限は最近の消費量で決まる（需要に応じた備蓄）
         gatherers = workers[np.isin(s.job[workers], (G.J_FARMER, G.J_GATHER))]
         if gatherers.size and len(st["farm"]) and st["store"] < cap:
             f = st["farm"]
-            take = np.maximum(0, w.food[f[:, 0], f[:, 1]] - 3) * 0.5   # 余った分の半分を収穫（倉の上限まで）
+            farmers = max(1, int(np.count_nonzero(s.job[workers] == G.J_FARMER)))
+            tool = 0.15 * min(1.0, st.get("tools", 0.0) / farmers)                # 道具があると多く収穫できる
+            take = np.maximum(0, w.food[f[:, 0], f[:, 1]] - 3) * (0.5 + tool)    # 余った分の半分を収穫（倉の上限まで）
             room = cap - st["store"]
             if take.sum() > room:
                 take *= room / take.sum()
             w.food[f[:, 0], f[:, 1]] -= take
             st["store"] += float(take.sum())
+            st["harvest_now"] = st.get("harvest_now", 0.0) + float(take.sum())
             self.stats["stored"] += float(take.sum())
         hungry = mem[s.hunger[mem] > 55]
+        used = 0.0
         if hungry.size and st["store"] > 0:
             order = hungry[np.lexsort((-s.hunger[hungry], s.adults(hungry)))]  # 子ども→空腹の強い順
-            for i in order:
-                need = float(NEED[s.species[i]])
-                if st["store"] < need:
-                    break
-                st["store"] -= need
-                s.hunger[i] = max(0.0, s.hunger[i] - PARAMS["eat_amount"])
-                self.stats["shared"] += need
+            needs = NEED[s.species[order]].astype(np.float64)
+            ok = np.cumsum(needs) <= st["store"]
+            order, needs = order[ok], needs[ok]
+            got = self.sim.economy.food_sale(st, order, needs)   # お金がある段階なら買う（払えない人は子ども・福祉の分）
+            order, needs = order[got], needs[got]
+            used = float(needs.sum())
+            st["store"] -= used
+            s.hunger[order] = np.maximum(0.0, s.hunger[order] - PARAMS["eat_amount"])
+            self.stats["shared"] += used
+        st["use_ema"] = 0.8 * st.get("use_ema", 0.0) + 0.2 * used
 
     def _research_and_lead(self, st, workers):
         s = self.sim
