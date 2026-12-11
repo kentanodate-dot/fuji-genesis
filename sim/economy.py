@@ -275,7 +275,9 @@ class Economy:
         """大工が木材から道具を作る（木材 2 → 道具 1）。道具は畑の収穫を増やし、使うと傷む。"""
         s = self.sim
         st["tools"] = st.get("tools", 0.0)
-        worn = st["tools"] * 0.03
+        from .tech import has
+        metal = has(st, 13)
+        worn = st["tools"] * (0.018 if metal else 0.03)   # 冶金の道具は長持ち
         st["tools"] -= worn
         self.stats["tools_worn"] += worn
         farmers = int(np.count_nonzero(s.job[mem] == G.J_FARMER))
@@ -285,10 +287,11 @@ class Economy:
         if k < 1:
             return
         k = float(int(k))
-        st["wood"] -= 2 * k
+        ore = self.sim.magic.use_ore(st, k) if metal else 0.0   # 冶金: 鉱石 1 で木材 1 を置き換える
+        st["wood"] -= 2 * k - ore
         st["tools"] += k
         self.stats["tools_made"] += k
-        self.stats["wood_to_tools"] += 2 * k
+        self.stats["wood_to_tools"] += 2 * k - ore
         self._pay_income(st, builders, min(st["mcash"] * 0.3, k * st["price"]["tools"] * 0.8), G.F_PROD)
 
     def _prices(self, st, mem):
@@ -527,6 +530,7 @@ class Economy:
         tools = sum(x.get("tools", 0.0) for x in sl)
         out["tools"] = tools - (self.stats["tools_made"] - self.stats["tools_worn"] - L["shipped_tools"] + L["arrived_tools"])
         out["negative_cash"] = float(min(0.0, s.cash[: s.n].min() if s.n else 0.0))
+        out.update(s.magic.audit())   # 魔力・鉱物の収支
         fs = F.stats  # 未収金: 発生 = 払った + 貸倒れ + 残り
         out["receivables"] = fs.get("receivable_new", 0.0) - fs.get("receivable_paid", 0.0) - fs.get("receivable_lost", 0.0) - F.receivables()
         return out
@@ -536,6 +540,7 @@ class Economy:
         s, L = self.sim, self.log.stats
         sc = {f"money_{c['id']}": max(1.0, c["minted"]) for c in self.cur}
         sc["receivables"] = max(1.0, self.firms.stats.get("receivable_new", 0.0))
+        sc.update(s.magic.audit_scale())
         sc.update(food=max(1.0, s.settle.stats["stored"] + L["arrived_food"]),
                   wood=max(1.0, s.settle.stats["wood_cut"] + L["arrived_wood"]),
                   tools=max(1.0, self.stats["tools_made"] + L["arrived_tools"]))

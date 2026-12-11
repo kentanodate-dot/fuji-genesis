@@ -153,6 +153,8 @@ class Settlements:
         self._farm(st, workers)
         self._store_and_share(st, workers, mem)
         self._research_and_lead(st, workers)
+        self.sim.tech.step(st, mem)                 # 知識の集計・伝承・発明
+        st["med_mult"] = self.sim.tech.medicine(st)
         fed = float((s.hunger[mem] < 50).mean())
         room = min(1.0, st["houses"] * HOUSE_CAP / mem.size)
         st["happy"] = 0.7 * st["happy"] + 0.3 * (0.6 * fed + 0.4 * room)
@@ -248,7 +250,7 @@ class Settlements:
             s.gain(builders, G.F_PROD, 2.0)
         # 家の傷みと修繕
         if st["houses"]:
-            st["house_cond"] -= HOUSE_DECAY
+            st["house_cond"] -= HOUSE_DECAY * (0.6 if int(st.get("known", 0)) >> 11 & 1 else 1.0)  # 石材加工で傷みにくい
             if st["house_cond"] < 0.6 and builders.size:
                 cost = st["houses"] * 0.3
                 if st["wood"] >= cost:
@@ -316,7 +318,7 @@ class Settlements:
             f = st["farm"]
             farmers = max(1, int(np.count_nonzero(s.job[workers] == G.J_FARMER)))
             tool = 0.15 * min(1.0, st.get("tools", 0.0) / farmers)                # 道具があると多く収穫できる
-            take = np.maximum(0, w.food[f[:, 0], f[:, 1]] - 3) * (0.5 + tool)    # 余った分の半分を収穫（倉の上限まで）
+            take = np.maximum(0, w.food[f[:, 0], f[:, 1]] - 3) * min(0.9, (0.5 + tool) * self.sim.tech.harvest_mult(st))  # 技術で増える（土地にある分まで）
             room = cap - st["store"]
             if take.sum() > room:
                 take *= room / take.sum()
@@ -345,7 +347,9 @@ class Settlements:
         s = self.sim
         res = workers[s.job[workers] == G.J_RESEARCH]
         pol = st.get("policy")  # 国の方針: 研究・軍備
-        st["research"] += float((1 + s.ability[res, G.F_RESEARCH] / 100).sum()) * (1.5 if pol == "研究" else 1.0)
+        gain = float((1 + s.ability[res, G.F_RESEARCH] / 100).sum()) * (1.5 if pol == "研究" else 1.0)
+        st["research"] += gain
+        st["research_now"] = st.get("research_now", 0.0) + gain   # 今回の研究（発明に使う）
         s.gain(res, G.F_RESEARCH, 3.0 if pol == "研究" else 2.0)
         lead = workers[s.job[workers] == G.J_LEADER]
         s.gain(lead, G.F_LEAD, 2.0)

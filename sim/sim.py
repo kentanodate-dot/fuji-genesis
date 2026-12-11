@@ -62,7 +62,8 @@ class Sim:
               "bravery": np.float32, "social": np.float32, "talent": np.int8, "species": np.int8,
               "mother": np.int64, "father": np.int64, "born_t": np.int64, "gathered": np.int32, "hunted": np.int32, "fuji": bool,
               "sex": np.int8, "last_birth": np.int64, "fail_x": np.int16, "fail_y": np.int16, "pref": np.float32, "job": np.int8,
-              "cash": np.float64, "cur": np.int16, "deposit": np.float64}  # 所持金・持っている通貨（-1 なし）・預金
+              "cash": np.float64, "cur": np.int16, "deposit": np.float64,  # 所持金・持っている通貨（-1 なし）・預金
+              "know": np.int64, "mana": np.float32, "mana_max": np.float32, "affinity": np.int8}  # 知っている技術（ビット）・魔力・属性
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32)}
 
@@ -96,6 +97,10 @@ class Sim:
         self.nations = Nations(self)
         from .economy import Economy
         self.economy = Economy(self)
+        from .tech import Tech
+        from .magic import Magic
+        self.tech = Tech(self)
+        self.magic = Magic(self)
 
     # ---- 配列 ----
     def _grow(self, new_cap: int):
@@ -138,6 +143,9 @@ class Sim:
         self.pref[i] = 0.0
         self.job[i] = G.J_NONE
         self.cash[i], self.cur[i], self.deposit[i] = 0.0, -1, 0.0
+        self.know[i] = 0
+        if hasattr(self, "magic"):
+            self.magic.born(i)
         self.ranks[i] = ranks if ranks is not None else G.draw_ranks(self.rng, 1)[0]
         self.exp[i] = 0; self.ability[i] = 0; self.job_exp[i] = 0
         return i
@@ -183,6 +191,9 @@ class Sim:
         self.settle.step(self.ticks)
         from .settle import CHECK_TICKS
         self.economy.step(self.ticks, CHECK_TICKS)
+        if self.ticks % CHECK_TICKS == 0 and self.ticks:
+            self.magic.step()
+            self.tech.disease()
         self.nations.step(self.ticks)
         self.ticks += 1
         self.t += dt
@@ -330,5 +341,6 @@ class Sim:
                 "living_settlements": sum(1 for s in self.settle.list if s["alive"]),
                 "nations": self.nations.summary(), **self.nations.stats,
                 "economy": self.economy.summary(), **self.economy.stats, **self.economy.firms.stats, **self.economy.log.stats,
+                "tech": self.tech.summary(), "magic": self.magic.summary(), **self.tech.stats, **self.magic.stats,
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}
