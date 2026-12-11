@@ -135,8 +135,10 @@ class TestOcean(unittest.TestCase):
         E.cap0, E.reg0, E.t0 = s.world.food_cap.copy(), s.world.regen.copy(), s.t
         from sim.config import FIXED
         s.t = FIXED["season_hours"] * 3600                            # 食料生産が 0 になる時点
+        K0 = oc.K.copy()
         E._collapse()
-        self.assertAlmostEqual(float(oc.fish.sum()), 0.0, places=6)   # 海の食物連鎖も崩れる
+        self.assertAlmostEqual(float(oc.fish[~oc.deep].sum()), 0.0, places=6)   # 海岸の近くの魚は尽きる（漁で生き延びない）
+        self.assertLessEqual(float(oc.fish[oc.deep].sum()), float(K0[oc.deep].sum()) * 0.02 + 1e-6)   # 深い海にわずかに残るだけ
         self.ok()
 
 
