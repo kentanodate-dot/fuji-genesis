@@ -509,10 +509,10 @@ class Firms:
         for d in dead:
             d = int(d)
             kids = alive[(s.mother[alive] == d) | (s.father[alive] == d)]
-            c = int(s.cur[d])
             for b in self.banks:  # 預金は銀行から引き出して遺産に入れる
                 if d in b["deposits"]:
                     self._withdraw(b, d, b["deposits"][d])
+            c = int(s.cur[d])     # 通貨は引き出しの後で読む（別の通貨の預金を引き出すと、持つ通貨が変わることがある）
             heirs = [int(k) for k in kids if s.cur[k] == c or s.cash[k] <= 1e-9]
             amt = float(s.cash[d])
             if heirs and amt > 1e-9:

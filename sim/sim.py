@@ -56,7 +56,7 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
     return lab
 
 
-DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難"}
+DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤"}
 
 
 class Sim:
@@ -133,6 +133,8 @@ class Sim:
         self.equipment = Equipment(self)
         from .ocean import Ocean
         self.ocean = Ocean(self)
+        from .underground import Underground
+        self.underground = Underground(self)
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -260,6 +262,7 @@ class Sim:
             self.tech.nation_spread()
             self.peoples.step()
             self.ocean.step()
+            self.underground.step()
             self.language.step()
             self.ecology.step()
             self.monsters.step()
@@ -431,5 +434,6 @@ class Sim:
                 "deaths_disaster": self.endtimes.stats["deaths_disaster"], "deaths_mana": self.peoples.stats["deaths_mana"],
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
+                "underground": self.underground.summary(), "deaths_cave": self.underground.stats["deaths_cave"],
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

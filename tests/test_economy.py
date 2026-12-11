@@ -84,6 +84,26 @@ class TestEconomy(unittest.TestCase):
         self.assertGreater(float(s.cash[k]), 0.0)                       # 子が受け継いだ
         self.assertAlmostEqual(s.economy.money_total(c), before, places=6)  # 相続でお金は増えも減りもしない
 
+    def test_inheritance_after_withdrawing_other_currency(self):
+        """持つ通貨と違う通貨の預金を持つ人が亡くなっても、相続で止まらない（引き出した後の通貨で精算する）。"""
+        s = self.c
+        e = s.economy
+        self.assertGreaterEqual(len(e.cur), 2)
+        d = next(int(i) for i in np.nonzero(s.alive[: s.n] & (s.cur[: s.n] >= 0) & (s.deposit[: s.n] <= 1e-9))[0])
+        e.burn(int(s.cur[d]), ("p", d), float(s.cash[d]))              # 手持ちを 0 に（回収として記録）。持つ通貨は X のまま
+        y = next(c["id"] for c in e.cur if c["id"] != int(s.cur[d]))
+        b = {"id": len(e.firms.banks), "name": "試験銀行", "nation": -1, "cur": y, "wallet": {}, "deposits": {d: 5.0},
+             "loans": [], "founder": d, "alive": True, "founded_t": s.t, "losses": []}
+        e.mint(y, ("b", b), 5.0)
+        e.firms.banks.append(b)
+        s.deposit[d] += 5.0
+        s.alive[d] = False
+        e.firms._inherit()                                               # 以前は「別の通貨を持っている人には払えない」で止まった
+        self.assertNotIn(d, b["deposits"])
+        self.assertAlmostEqual(float(s.cash[d]), 0.0)
+        self.assertAlmostEqual(e.cur[y]["minted"] - e.cur[y]["burned"], e.money_total(y), places=6)   # 増えも減りもしない（国庫・市場か回収へ）
+        self.assertEqual(e.audit_ok(), {})
+
     def test_price_falls_when_supply_grows(self):
         s = self.c
         st = next((x for x in s.settle.list if x["alive"] and x.get("econ", 0) >= 2), None)

@@ -176,10 +176,14 @@ class Settlements:
         self.sim.tech.step(st, mem)                 # 知識の集計・伝承・発明
         st["med_mult"] = self.sim.tech.medicine(st)
         fed = float((s.hunger[mem] < 50).mean())
-        room = min(1.0, st["houses"] * HOUSE_CAP / mem.size)
+        room = min(1.0, self.rooms(st) / mem.size)
         st["happy"] = 0.7 * st["happy"] + 0.3 * (0.6 * fed + 0.4 * room)
         self._migrate(st, adult, fed)
         self._breed(st, mem, adult, fed)
+
+    def rooms(self, st) -> int:
+        """住まいの数（家 ＋ 地下都市）。"""
+        return st["houses"] * HOUSE_CAP + self.sim.underground.rooms(st)
 
     def _assign_jobs(self, st, workers, mem):
         """集落の需要（畑・家・食料）と本人の能力・才能で職業を決める。転職しても職業ごとの経験は残る。"""
@@ -188,7 +192,7 @@ class Settlements:
         if workers.size == 0:
             return
         old = s.job[workers].copy()
-        need_houses = max(0, (int(mem.size * 1.2) + HOUSE_CAP - 1) // HOUSE_CAP + 1 - st["houses"])
+        need_houses = max(0, (max(0, int(mem.size * 1.2) - s.underground.rooms(st)) + HOUSE_CAP - 1) // HOUSE_CAP + 1 - st["houses"])   # 地下都市の住まいの分は家がいらない
         n_build = min(workers.size, max(1, need_houses // 2 + (1 if st["house_cond"] < 0.6 else 0)))
         if st.get("econ", 0) >= 2 and st.get("price") and st["price"]["tools"] > 5.0 * st["price"]["food"]:
             n_build = min(workers.size, n_build + 1)  # 道具が高い（足りない）→ 作り手を増やす（需要のある物を作る）
@@ -197,7 +201,7 @@ class Settlements:
         n_mer = min(workers.size - n_build - n_farm - n_res, workers.size // 15) if st.get("econ", 0) >= 2 else 0  # 貨幣ができたら商人
         fish_ok = (int(st.get("known", 0)) >> 23 & 1) and self.sim.ocean.coastal(st) is not None
         n_fish = min(workers.size - n_build - n_farm - n_res - n_mer, workers.size // 8) if fish_ok else 0   # 海に面し漁業を知れば漁師
-        mine_ok = (int(st.get("known", 0)) >> 12 & 1) and self.sim.magic.deposits_in(st)
+        mine_ok = (int(st.get("known", 0)) >> 12 & 1) and (self.sim.magic.deposits_in(st) or self.sim.underground.can_dig(st))   # 坑道を掘る鉱夫も
         n_mine = min(workers.size - n_build - n_farm - n_res - n_mer, workers.size // 12) if mine_ok else 0  # 採掘を知り鉱脈があれば鉱夫
         # 適性 = 能力 + 才能（能力が同じなら才能の高い人）
         prod = s.ability[workers, G.F_PROD] + s.ranks[workers, G.F_PROD] * 2
@@ -414,7 +418,7 @@ class Settlements:
         """繁殖年齢の女性が、出産間隔を空けて子を産む（種族の繁殖能力・食料・住宅・幸福度）。"""
         s = self.sim
         from .sim import FERT, FERT_END, INTERVAL, YEAR
-        space = st["houses"] * HOUSE_CAP - mem.size
+        space = self.rooms(st) - mem.size
         if space <= 0 or adult.size < 2:
             return
         sp = s.species[adult]

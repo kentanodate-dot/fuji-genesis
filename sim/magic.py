@@ -159,7 +159,7 @@ class Magic:
     # ---------- 鉱物 ----------
     def deposits_in(self, st):
         y0, y1, x0, x1 = self.area(st)
-        return [dp for dp in self.deposits if dp["amount"] > 0 and y0 <= dp["y"] < y1 and x0 <= dp["x"] < x1]
+        return [dp for dp in self.deposits if dp["amount"] > 0 and not dp.get("level", 0) and y0 <= dp["y"] < y1 and x0 <= dp["x"] < x1]
 
     def _mine(self, st):
         """鉱夫の労働で掘る。鉱脈が集落の中心から遠いほど運ぶ手間で減る。"""
