@@ -19,7 +19,7 @@ from .world import T
 
 OMEN, STRIKE = 0.8, 0.9
 CAUSES = ["富士山の大噴火", "大地震", "連鎖噴火"]
-END_GRACE_H = 12.0         # 安全のための上限。終わりは「全滅の確認」で決める（実測は約 2〜3 時間）
+END_GRACE_H = 12.0         # 検証のための停止の上限（実運用は全滅まで続ける）。上限で止まったら移行しない
 
 
 class EndTimes:
@@ -54,13 +54,12 @@ class EndTimes:
             s.event(f"知的種族が死に絶えた（{self.cause}の後の食料の崩壊）")
 
     def done(self):
-        """シーズンの終わり = 知的種族の全滅の確認。上限を過ぎても生存者がいれば、その数を記録して止める（消さない）。"""
-        if self.phase == "全滅":
-            return True
-        if self.sim.t >= self.season_s() + END_GRACE_H * 3600:
-            self.stats["survivors_at_cutoff"] = int(self.sim.alive[: self.sim.n].sum())
-            return True
-        return False
+        """シーズンの終わり = 知的種族の全滅の確認だけ（時間切れでは終わらない）。"""
+        return self.phase == "全滅"
+
+    def over_limit(self, limit_h=END_GRACE_H):
+        """検証用の停止の上限を過ぎたか（過ぎても全滅でなければ、移行はしない）。"""
+        return self.sim.t >= self.season_s() + limit_h * 3600
 
     # ---------- 予兆 ----------
     def _omen(self):
@@ -120,6 +119,7 @@ class EndTimes:
             mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
             die = mem[s.rng.random(mem.size) < hit * 0.15]
             s.alive[die] = False
+            s.mark_dead(die, 7)
             self.stats["deaths_disaster"] += int(die.size)
         drop = float(s.magic.mana.sum()) * 0.5                             # 終焉で自然の魔力も減る
         s.magic.mana *= 0.5
@@ -174,15 +174,34 @@ class EndTimes:
 
 # ======================= 継承 =======================
 
+class NotExtinct(Exception):
+    """全滅していないのに次のシーズンへ移ろうとした（移行しない）。"""
+
+
+def finalize(sim):
+    """最後の死亡のあと: 死後の英雄認定・神格化・装備の片付け・神の休眠を済ませる（保存の前に）。"""
+    sim.legends.step()
+    sim.equipment._orphans()
+    sim.religion._dormancy()
+
+
+def soul_key(sim, i):
+    """人物 i の魂 ID。転生した人は前の生涯から続く魂、そうでなければこの生涯で生まれた魂。"""
+    return sim.soul_of.get(i) or f"soul-S{sim.season}-P{i}"
+
+
 def make_legacy(sim) -> dict:
-    """シーズンの終わりに、次のシーズンへ引き継ぐもの（と、引き継がないものの記録）をまとめる。"""
+    """シーズンの終わりに、次のシーズンへ引き継ぐもの（と、引き継がないものの記録）をまとめる。全滅していなければ作らない。"""
     s, w = sim, sim.world
     season = s.season
+    if s.alive[: s.n].any() or s.endtimes.phase != "全滅":
+        raise NotExtinct(f"第{season}期はまだ {int(s.alive[: s.n].sum())} 人が生きている（段階 {s.endtimes.phase}）")
     ruins = list(getattr(s, "ruins", []))
     for st in s.settle.list:                                   # 集落は遺跡になる（住民はいない）
         ruins.append({"id": f"S{season}-R{st['id']}", "season": season, "name": st["name"], "x": st["x"], "y": st["y"],
                       "kind": "都市" if st.get("peak", 0) >= 150 else ("村" if st.get("peak", 0) >= 30 else "集落"),
                       "books": int(st.get("books", 0)), "houses": int(st.get("houses", 0)), "state": 0.6 if st.get("foresee") else 0.4,
+                      "materials": float(st.get("houses", 0)) * 0.5,
                       "decoded": 0.0, "found_by": None, "fate": None})
     roads = [{"a": [k[0], k[1]], "season": season} for k in s.economy.log.roads]
     items = s.equipment.items
@@ -198,7 +217,7 @@ def make_legacy(sim) -> dict:
             elif wh[0] == "p":
                 h = int(s.settle.home[wh[1]])
                 st_id = h if h >= 0 else None
-                it["past_owner_soul"] = f"soul-S{season}-P{wh[1]}"   # 持ち主の魂（転生した時の目覚めのきっかけ）
+                it["past_owner_soul"] = soul_key(s, wh[1])   # 持ち主の本来の魂（転生した時の目覚めのきっかけ）
             it["where"] = ("遺跡", f"S{season}-R{st_id}") if st_id is not None else ("地面",)
             it["history"].append((f"S{season}", "持ち主が絶えて残された"))
             kept += 1
@@ -208,34 +227,40 @@ def make_legacy(sim) -> dict:
             it["history"].append((f"S{season}", "シーズンの終わりに朽ちた"))
             decayed += 1
     L = s.legends
-    souls = dict(L.souls)
-    for c in L.reincarnation:                                  # 転生の候補（神格化した魂は除く）
-        sid = c["soul"]
-        souls.setdefault(sid, {"lives": [sid], "hero_count": 1, "deify_next": False})
-        souls[sid]["candidate"] = True
-        souls[sid]["ranks"] = s.ranks[sid].copy() if isinstance(sid, int) and sid < s.n else souls[sid].get("ranks")
-        souls[sid]["exp"] = s.exp[sid].copy() if isinstance(sid, int) and sid < s.n else souls[sid].get("exp")
-    deified = {g.get("hero") for g in s.religion.gods if g.get("hero") is not None}
-    for sid in deified:
-        if sid in souls:
-            souls[sid]["deified"] = True
-            souls[sid]["candidate"] = False
-    perm_souls = {}
-    for sid, v in souls.items():                               # 魂 ID を世界で一意の文字列に
-        key = sid if isinstance(sid, str) else f"soul-S{season}-P{sid}"
+    perm_souls = {k: dict(v) for k, v in getattr(L, "souls_perm", {}).items()}   # 前の期から続く魂（そのまま持つ）
+    for i, v in L.souls.items():                               # この期に生まれた魂（転生でない人）
+        key = soul_key(s, i)
+        if key in perm_souls:
+            continue
         v = dict(v)
-        v["lives"] = [x if isinstance(x, str) else f"S{season}-P{x}" for x in v.get("lives", [])]
+        v["lives"] = [f"S{season}-P{i}"]
         perm_souls[key] = v
+    for c in L.reincarnation:                                  # 転生の候補（神格化した魂は除く）
+        i = c["soul"]
+        key = soul_key(s, i)
+        v = perm_souls.setdefault(key, {"lives": [f"S{season}-P{i}"], "hero_count": 1, "deify_next": False})
+        v["candidate"] = True
+        v["ranks"] = s.ranks[i].copy()
+        v["exp"] = s.exp[i].copy()
+        v["job"] = int(s.job[i])                               # 前世の職業（目覚めの条件に使う）
+    for g in s.religion.gods:                                  # 神格化は魂 ID に結びつける
+        h = g.get("hero")
+        if h is not None and not isinstance(h, str):
+            key = soul_key(s, h)
+            perm_souls.setdefault(key, {"lives": [f"S{season}-P{h}"], "hero_count": 1})
+            perm_souls[key]["deified"] = True
+            perm_souls[key]["candidate"] = False
+            g["hero_soul"] = key
     for g in s.religion.gods:                                  # 神は死なない（信者は全員亡くなったので休眠）
         if g["state"] == "活動":
             g["state"] = "休眠"
             g["history"].append((f"S{season}", "信者が絶えて休眠した（世界の終わり）"))
         if g.get("hero") is not None and not isinstance(g["hero"], str):
             g["hero"] = f"S{season}-P{g['hero']}"
-    history = {"season": season, "cause": s.endtimes.cause, "events": [dict(e, id=f"S{season}-E{i}") for i, e in enumerate(s.events)],
-               "battles": s.combat.history, "achievements": s.combat.achievements, "inventions": s.tech.first,
-               "nations": [{k: v for k, v in n.items() if k not in ("pv", "last", "fin_last")} for n in s.nations.list],
-               "heroes": {f"S{season}-P{k}": v for k, v in L.heroes.items()}, "titles": L.title_log,
+    # 引き継ぎに入れるのは期ごとの要約だけ（全文は永続の歴史ファイル history_S{N}.jsonl。毎期の複製で容量が増えないように）
+    history = {"season": season, "cause": s.endtimes.cause, "file": f"history_S{season}.jsonl", "events": len(s.events),
+               "battles": len(s.combat.history), "inventions": len(s.tech.first), "nations": len(s.nations.list),
+               "heroes": [f"S{season}-P{k}" for k in L.heroes],
                "endtimes": s.endtimes.summary(), "population_end": int(s.alive[: s.n].sum()),
                "survivors": [f"S{season}-P{i}" for i in range(s.n) if s.alive[i]],   # 上限で止めた時の生存者（記録する。引き継がない）
                "deaths": {"寿命": s.stats["deaths_age"], "餓死": s.stats["deaths_starve"], "病死": s.tech.stats["deaths_disease"],
@@ -354,29 +379,42 @@ class Inheritance:
         self._old_gods()
 
     def _awaken(self):
-        """前世の記憶の目覚め: 大人になり、戦いで功績を挙げるか、前世の遺物に触れると、前世の能力の 3 割が戻る（累積の上乗せはしない）。"""
+        """前世の記憶の目覚め: 大人になり、(1) 戦いで 3 体以上倒す、(2) 前世の遺物を持つ、(3) 前世と同じ職業でその分野のレベル 3 以上、
+        のどれかで目覚める。前世の経験の 3 割まで戻る（現世の経験と比べて大きい方。累積の上乗せはしない）。発生は強制しない。
+        目覚めない理由を数える（候補・大人でない・条件に届かない）。"""
         s = self.sim
+        from . import growth as G
+        cand = adult = 0
         for i, k in list(s.soul_of.items()):
-            if k in s.awakened or not s.alive[i] or not s.adults(np.array([i]))[0]:
+            if k in s.awakened or not s.alive[i]:
                 continue
+            cand += 1
+            if not s.adults(np.array([i]))[0]:
+                continue
+            adult += 1
             v = s.legends.souls_perm[k]
-            if s.kills[i] >= 3 or s.weapon[i] >= 0 and s.equipment.items[int(s.weapon[i])].get("past_owner_soul") == k:
-                past = v.get("exp")
-                if past is not None:
-                    s.exp[i] = np.maximum(s.exp[i], past * 0.3)   # 現世の経験と比べて大きい方（足し算で強くしない）
-                    s.gain(np.array([i]), 0, 0.0)
-                s.awakened.add(k)
-                self.stats["awakened"] += 1
-                s.event(f"{i} が前世の記憶に目覚めた（{k}）", person=int(i))
+            w = int(s.weapon[i])
+            relic = w >= 0 and s.equipment.items[w].get("past_owner_soul") == k
+            pj = v.get("job")
+            same_job = pj is not None and int(s.job[i]) == pj and pj in G.JOB_FIELD and \
+                int(G.level_of(s.exp[i, G.JOB_FIELD[pj]])) >= 3
+            if not (s.kills[i] >= 3 or relic or same_job):
+                continue
+            past = v.get("exp")
+            if past is not None:
+                s.exp[i] = np.maximum(s.exp[i], past * 0.3)
+            s.awakened.add(k)
+            self.stats["awakened"] += 1
+            s.event(f"{i} が前世の記憶に目覚めた（{k}・{'遺物' if relic else ('同じ職業' if same_job else '戦いの功績')}）", person=int(i))
+        self.stats["awaken_candidates"] = cand
+        self.stats["awaken_adults"] = adult
 
     def _ruins(self):
-        """集落の土地に古い遺跡があれば: 見つける → 文字を知れば少しずつ解読（知識の再発見）、知らなければ
-        石材として壊す・恐れて祀る（信仰の対象）・放っておく。遺跡の装備は見つけた集落の武器庫へ。"""
+        """集落の土地に古い遺跡があれば: 見つける → 文字を知る研究者がいれば少しずつ解読し、前提を理解できる知識を取り戻す。
+        解読は遺跡に残り、何度でも・後の世でも読める（一度で使い切らない）。文字がなければ、材料（有限）を取り出す・祀る・放っておく。"""
         s = self.sim
-        from .tech import BIT, has
+        from .tech import BIT, TECHS, has
         for r in s.ruins:
-            if r.get("fate") == "壊された":
-                continue
             for st in s.settle.list:
                 if not st["alive"] or abs(st["x"] - r["x"]) + abs(st["y"] - r["y"]) > st.get("radius", 6):
                     continue
@@ -385,32 +423,38 @@ class Inheritance:
                     self.stats["ruins_found"] += 1
                     s.event(f"{st['name']}の人々が古い{r['kind']}の遺跡（{r['name']}・第{r['season']}期）を見つけた", settlement=st["id"])
                     self._relics(r, st)
-                if has(st, 9) and r["books"] and r["state"] > 0:
+                res = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] == 5)
+                                 & ((s.know[: s.n] & BIT[9]) != 0))[0]          # 文字を読める研究者
+                if r["books"] and res.size:
                     r["decoded"] = min(1.0, r["decoded"] + 0.02 * (1 + st["research"] / 2000))
-                    if r["decoded"] >= 1.0 and not r.get("read"):
-                        r["read"] = True
+                    if r["decoded"] >= 1.0:
                         new = int(r["books"]) & ~int(st.get("known", 0))
-                        mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] == 5))[0]
-                        if mem.size and new:
-                            ok = [k for k in range(64) if new >> k & 1]
-                            from .tech import TECHS
-                            ok = [k for k in ok if k in TECHS and all(has(st, q) for q in TECHS[k][2])]   # 前提を理解できる分だけ
-                            for k in ok:
-                                s.know[mem] |= BIT[k]
-                            self.stats["knowledge_regained"] += len(ok)
-                        self.stats["decoded"] += 1
-                        s.event(f"{st['name']}が遺跡の古い文献を解読した（{r['name']}）", settlement=st["id"])
+                        ok = [k for k in TECHS if new >> k & 1 and all(has(st, q) for q in TECHS[k][2])]   # 前提を理解できる分だけ
+                        for k in ok:
+                            s.know[res] |= BIT[k]
+                            st["known"] = int(st.get("known", 0)) | (1 << k)
+                        self.stats["knowledge_regained"] += len(ok)
+                        by = r.setdefault("read_by", [])
+                        if st["name"] not in by:
+                            by.append(st["name"])
+                            self.stats["decoded"] += 1
+                            s.event(f"{st['name']}が遺跡の古い文献を解読した（{r['name']}）", settlement=st["id"])
                 elif not has(st, 9) and r.get("fate") is None and s.rng.random() < 0.01:
                     if s.rng.random() < 0.5:
-                        r["fate"] = "壊された"
-                        st["wood"] += r["houses"] * 0.5
-                        s.settle.stats["wood_cut"] += r["houses"] * 0.5
+                        r["fate"] = "材料を取り出している"
                         self.stats["ruins_scavenged"] += 1
-                        s.event(f"{st['name']}の人々は意味のわからない遺跡を壊し、石材と木材にした", settlement=st["id"])
+                        s.event(f"{st['name']}の人々は意味のわからない遺跡から材料を取り出し始めた", settlement=st["id"])
                     else:
                         r["fate"] = "祀られた"
                         self.stats["ruins_revered"] += 1
                         s.event(f"{st['name']}の人々は古い遺跡を恐れ、祀るようになった", settlement=st["id"])
+                if r.get("fate") == "材料を取り出している" and r.get("materials", 0.0) > 0:
+                    take = min(r["materials"], 1.0)              # 遺跡の材料は有限（伐採とは別に記録）
+                    r["materials"] -= take
+                    st["wood"] += take
+                    self.stats["ruin_materials"] = self.stats.get("ruin_materials", 0.0) + take
+                    if r["materials"] <= 1e-9:
+                        r["fate"] = "崩された"
                 break
 
     def _relics(self, r, st):

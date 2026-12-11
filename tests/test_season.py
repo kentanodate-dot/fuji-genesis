@@ -79,11 +79,20 @@ class TestSeason(unittest.TestCase):
             self.assertEqual(self.balance(s2), 0)
             self.assertFalse(any(st.get("econ", 0) >= 2 for st in s2.settle.list))   # 原始から
 
-    def test_ids_unique_across_seasons(self):
-        h1 = {e["id"] for e in self.lg["history"][-1]["events"]}
-        self.assertEqual(len(h1), len(self.lg["history"][-1]["events"]))
-        self.assertTrue(all(i.startswith("S1-E") for i in h1))
-        self.assertTrue(all(k.startswith("soul-S") for k in self.lg["souls"]))
+    def test_legacy_requires_extinction(self):
+        from sim.season import NotExtinct
+        from sim.sim import Sim
+        with Short():
+            s = Sim(3)
+            while s.t < 2 * 3600:
+                s.step()
+            with self.assertRaises(NotExtinct):                         # 生きている人がいれば引き継ぎを作らない
+                make_legacy(s)
+
+    def test_legacy_history_is_summary_only(self):
+        h = self.lg["history"][-1]
+        self.assertIn("file", h)
+        self.assertIsInstance(h["events"], int)                         # 全文は永続の歴史ファイル（毎期の複製で増えない）
 
     def test_reincarnation_within_fuji_births(self):
         from sim.sim import Sim
@@ -153,15 +162,122 @@ class TestSeason(unittest.TestCase):
             mem = np.nonzero((s2.settle.home[: s2.n] == st["id"]) & s2.alive[: s2.n])[0]
             s2.job[mem[:3]] = 5
             s2.know[mem[:3]] |= BIT[9]
+            s2.job[mem[:3]] = 0                                             # 研究者がいない間は
             for _ in range(80):
                 s2.inheritance._ruins()
             self.assertIsNotNone(r["found_by"])
-            self.assertTrue(r.get("read"))                                 # 解読して
+            self.assertEqual(r["decoded"], 0.0)                             # 解読は進まない（使い切りにもしない）
+            s2.job[mem[:3]] = 5
+            for _ in range(80):
+                s2.inheritance._ruins()
             self.assertTrue(((s2.know[mem[:3]] & BIT[0]) != 0).all())      # 知識を取り戻す
+            self.assertGreaterEqual(r["decoded"], 1.0)
+            other = next(x for x in s2.settle.list if x["alive"] and x is not st)
+            other["x"], other["y"] = st["x"], st["y"]
+            om = np.nonzero((s2.settle.home[: s2.n] == other["id"]) & s2.alive[: s2.n])[0]
+            s2.job[om[:2]] = 5; s2.know[om[:2]] |= BIT[9]
+            other["known"] = int(other.get("known", 0)) | int(BIT[9])
+            st["radius"] = -1
+            for _ in range(5):
+                s2.inheritance._ruins()
+            self.assertTrue(((s2.know[om[:2]] & BIT[0]) != 0).all())      # 別の集落も同じ遺跡から読める
+            self.assertEqual(s2.economy.audit_ok(), {})
+
+    def test_ruin_materials_finite(self):
+        from sim.sim import Sim
+        with Short():
+            s2 = Sim(1, legacy=copy.deepcopy(self.lg))
+            while s2.t < 2 * 3600:
+                s2.step()
+            st = next(x for x in s2.settle.list if x["alive"])
+            r = {"id": "S1-Ry", "season": 1, "name": "古い集落", "x": st["x"], "y": st["y"], "kind": "集落", "books": 0, "houses": 4,
+                 "state": 0.5, "decoded": 0.0, "found_by": "x", "fate": "材料を取り出している", "materials": 2.0}
+            s2.ruins.append(r)
+            w0 = st["wood"]
+            for _ in range(10):
+                s2.inheritance._ruins()
+            self.assertAlmostEqual(st["wood"] - w0, 2.0)                  # 材料は有限（2 だけ）
+            self.assertEqual(r["fate"], "崩された")
             self.assertEqual(s2.economy.audit_ok(), {})
 
 
 class TestSeasonRunner(unittest.TestCase):
+    def test_survivors_block_transition_and_restart(self):
+        """上限まで生存者が残ったら、生存者を別に保存して止める。再起動しても誤って次の期へ進まない（007-1）。"""
+        from sim import seasons as SS
+        from sim.season import NotExtinct
+        with Short(), tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            with self.assertRaises(NotExtinct):
+                SS.run_seasons(2, 2, out, limit_h=0.05)                 # 本編の直後で打ち切る（まだ生存者がいる）
+            self.assertTrue((out / "survivors_S1.json").exists())
+            self.assertTrue((out / "state_S1_unfinished.pkl.gz").exists())
+            self.assertFalse((out / "legacy_S1.pkl.gz").exists())       # 引き継ぎは作らない
+            import json
+            rec = json.loads((out / "survivors_S1.json").read_text())
+            self.assertGreater(len(rec["survivors"]), 0)
+            with self.assertRaises(NotExtinct):
+                SS.run_seasons(2, 2, out, limit_h=0.05)                 # 再起動しても移行しない
+            self.assertFalse((out / "legacy_S1.pkl.gz").exists())
+
+    def test_history_ids_and_people(self):
+        import json
+        from sim import seasons as SS
+        with Short(), tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            SS.run_seasons(4, 1, out)
+            recs = [json.loads(l) for l in open(out / "history_S1.jsonl", encoding="utf-8")]
+        ids = [r["id"] for r in recs if "id" in r]
+        self.assertEqual(len(ids), len(set(ids)))                       # ID は一意（戦いの ID が上書きされない）
+        battles = [r for r in recs if r["kind"] == "battle"]
+        self.assertTrue(all(r["id"].startswith("S1-B") for r in battles))
+        people = [r for r in recs if r["kind"] == "person"]
+        self.assertTrue(people and all(r["cause"] != "生きている" for r in people))   # 全員の死因（全滅後）
+        self.assertTrue(all(r["died_t"] >= 0 for r in people))
+        self.assertTrue(all(r["id"].startswith("S1-P") and r["soul"].startswith("soul-") for r in people))
+
+    def test_three_seasons_souls(self):
+        """3 期: 候補が転生しないまま残る・転生して英雄にならなくても魂は続く・2 生涯の英雄は神格化され次は転生しない（007-2）。"""
+        from sim import seasons as SS
+        from sim.season import make_legacy as ML
+        from sim.sim import Sim
+        with Short():
+            s1 = season1(5)
+            L = s1.legends
+            dead = [i for i in range(s1.n)][:3]
+            a, b, c = dead
+            for i in (a, b, c):                                         # 3 人の英雄（崇敬なし → 転生の候補）
+                L.heroes[i] = {"t": 0, "score": 50.0, "dead": 0}
+                L.souls[i] = {"lives": [i], "hero_count": 1, "deify_next": False}
+                L.reincarnation.append({"soul": i, "t": 0, "score": 50.0, "cult": 0.0})
+            lg1 = ML(s1)
+            ka, kb, kc = (f"soul-S1-P{i}" for i in (a, b, c))
+            self.assertTrue(all(lg1["souls"][k]["candidate"] for k in (ka, kb, kc)))
+            s2 = Sim(5, legacy=lg1)
+            s2.inheritance.on_fuji_birth_p = 0.0                         # ふつうの出生では転生させず、
+            ib = s2.new_person(*s2.world.fuji, 0, 20); s2.soul_of[ib] = kb; s2.inheritance.assigned.add(kb)   # b は転生（英雄にならない）
+            ic = s2.new_person(*s2.world.fuji, 0, 20); s2.soul_of[ic] = kc; s2.inheritance.assigned.add(kc)   # c は転生して 2 回目の英雄
+            s2.legends.score[ic] = 100.0
+            s2.legends._recognize()
+            self.assertEqual(s2.legends.souls_perm[kc]["hero_count"], 2)
+            while not s2.endtimes.done():
+                s2.step()
+            from sim.season import finalize
+            finalize(s2)
+            lg2 = ML(s2)
+            self.assertTrue(lg2["souls"][ka]["candidate"])               # a: 転生しなかった候補は残る
+            self.assertIn(kb, lg2["souls"])                              # b: 同じ魂 ID のまま（新しい魂にならない）
+            self.assertEqual(lg2["souls"][kb]["lives"][0], f"S1-P{b}")
+            self.assertTrue(lg2["souls"][kc].get("deified"))             # c: 2 生涯の英雄で神格化（魂 ID に結びつく）
+            self.assertFalse(lg2["souls"][kc].get("candidate"))
+            s3 = Sim(5, legacy=lg2)
+            s3.inheritance.on_fuji_birth_p = 1.0
+            for _ in range(50):
+                i = s3.new_person(*s3.world.fuji, 0, 20)
+                s3.inheritance.on_fuji_birth(i)
+            self.assertNotIn(kc, s3.soul_of.values())                    # 神格化した魂は転生しない
+            self.assertEqual(len(set(s3.soul_of.values())), len(s3.soul_of))   # 同じ魂の二重出生なし
+
     def test_restart_skips_finished_and_backup_recovers(self):
         from sim import seasons as SS
         with Short(), tempfile.TemporaryDirectory() as d:

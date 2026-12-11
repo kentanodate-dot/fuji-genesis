@@ -278,6 +278,7 @@ class Tech:
         s.hp[v] = max(0.0, float(s.hp[v]) - dmg)
         if s.hp[v] <= 0:
             s.alive[v] = False
+            s.mark_dead(np.array([v]), 6)
             self.stats["deaths_magic"] += 1
             s.event(f"{st['name']}で魔法の研究中に事故が起き、研究者 {v} が亡くなった", settlement=st["id"], person=v)
         else:
@@ -405,6 +406,7 @@ class Tech:
         dead = idx[die]
         if dead.size:
             s.alive[dead] = False
+            s.mark_dead(dead, 3)
             s.sick[dead] = 0
             self.stats["deaths_disease"] += int(dead.size)
             for d, b, stg in zip(dead, band[die], stage[die]):

@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 
 from .run import _plain
-from .season import make_legacy
+from .season import NotExtinct, finalize, make_legacy
 from .sim import Sim
 
 
@@ -51,25 +51,82 @@ def save_legacy(out: Path, n: int, lg: dict):
     _write(out / f"legacy_S{n}.pkl.gz.bak", lg)
 
 
+PERSON_KEYS = ("person",)
+LOCAL_KEYS = {"settlement": "S{s}-ST{v}", "nation": "S{s}-N{v}", "other": "S{s}-N{v}", "battle": "S{s}-B{v}"}
+WORLD_KEYS = {"monster": "M{v}", "item": "I{v}", "dungeon": "D{v}"}   # 世界で一意（シーズンをまたいで同じ）
+
+
+def perm_ids(sim, rec: dict) -> dict:
+    """記録の中の ID を、シーズンをまたいで一意な永続 ID に直す（元の値は local_ に残す）。"""
+    out = {}
+    for k, v in rec.items():
+        if v is None or isinstance(v, (dict, list, tuple)):
+            out[k] = v
+            continue
+        if k in PERSON_KEYS:
+            out[k] = f"S{sim.season}-P{v}"
+            out["soul"] = sim.soul_of.get(int(v)) or f"soul-S{sim.season}-P{v}"
+        elif k in LOCAL_KEYS:
+            out[k] = LOCAL_KEYS[k].format(s=sim.season, v=v)
+        elif k in WORLD_KEYS:
+            out[k] = WORLD_KEYS[k].format(v=v)
+        else:
+            out[k] = v
+    return out
+
+
 def write_history(out: Path, sim):
-    """シーズンの永続の歴史（事件・戦い・功績）。ID はシーズンをまたいで一意（S{N}-E{i} など）。"""
-    p = out / f"history_S{sim.season}.jsonl"
+    """シーズンの永続の歴史（公開用。住民が知っていることとは別）。事件・戦い・功績・人物の生涯。
+    どの記録も ID はシーズンをまたいで一意（S{N}-E{i}・S{N}-B{id}・S{N}-P{id}・soul-…・M/I/D{id}）。"""
+    from .sim import DEATH
+    from .species import SPECIES
+    s, N = sim, sim.season
+    p = out / f"history_S{N}.jsonl"
     tmp = p.with_suffix(".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
-        for i, e in enumerate(sim.events):
-            f.write(json.dumps({"kind": "event", "id": f"S{sim.season}-E{i}", **e}, ensure_ascii=False, default=_plain) + "\n")
-        for b in sim.combat.history:
-            f.write(json.dumps({"kind": "battle", "id": f"S{sim.season}-B{b['id']}", **b}, ensure_ascii=False, default=_plain) + "\n")
-        for a in sim.combat.achievements:
-            f.write(json.dumps({"kind": "achievement", "season": sim.season, **a}, ensure_ascii=False, default=_plain) + "\n")
+        def put(d):
+            f.write(json.dumps(d, ensure_ascii=False, default=_plain) + "\n")
+        for i, e in enumerate(s.events):
+            put({**perm_ids(s, e), "kind": "event", "id": f"S{N}-E{i}"})
+        for b in s.combat.history:
+            put({**{k: v for k, v in b.items() if k != "id"}, "kind": "battle", "id": f"S{N}-B{b['id']}", "local_id": b["id"],
+                 "kills": [[_ref(s, x) for x in kv] for kv in b.get("kills", [])],
+                 "defenders": [f"S{N}-P{i}" for i in b.get("defenders", [])]})
+        for a in s.combat.achievements:
+            put({"kind": "achievement", "battle": f"S{N}-B{a['battle']}", "t": a["t"], "by": _ref(s, a["by"]), "victim": _ref(s, a["victim"]),
+                 "cause": a["cause"]})
+        for i in range(s.n):                                   # 人物の生涯（誕生・死因・親子・所属・装備・魂）
+            h = int(s.settle.home[i])
+            st = s.settle.list[h] if h >= 0 else None
+            put({"kind": "person", "id": f"S{N}-P{i}", "soul": s.soul_of.get(i) or f"soul-S{N}-P{i}",
+                 "species": SPECIES[int(s.species[i])]["name"], "sex": int(s.sex[i]), "born_t": int(s.born_t[i]), "fuji": bool(s.fuji[i]),
+                 "died_t": int(s.died_t[i]), "cause": DEATH[int(s.cause[i])],
+                 "mother": f"S{N}-P{s.mother[i]}" if s.mother[i] >= 0 else None, "father": f"S{N}-P{s.father[i]}" if s.father[i] >= 0 else None,
+                 "settlement": f"S{N}-ST{h}" if st else None, "nation": f"S{N}-N{st['nation']}" if st and st.get("nation", -1) >= 0 else None,
+                 "weapon": f"I{int(s.weapon[i])}" if s.weapon[i] >= 0 else None, "kills": int(s.kills[i]),
+                 "hero": i in s.legends.heroes, "job": int(s.job[i])})
+        for st in s.settle.list:
+            put({"kind": "settlement", "id": f"S{N}-ST{st['id']}", "name": st["name"], "x": st["x"], "y": st["y"], "peak": st["peak"],
+                 "nation": f"S{N}-N{st['nation']}" if st.get("nation", -1) >= 0 else None})
+        for n in s.nations.list:
+            put({"kind": "nation", "id": f"S{N}-N{n['id']}", "name": n["name"], "gov_history": n["gov_history"],
+                 "leaders": [[t, f"S{N}-P{x}"] for t, x in n["leaders"]], "founded_t": n["founded_t"], "alive": n["alive"]})
     os.replace(tmp, p)
     return p.stat().st_size
 
 
-def run_season(sim, row_every_h=6.0, live=None):
+def _ref(s, r):
+    k, v = r[0], r[1]
+    return f"S{s.season}-P{v}" if k == "p" else f"M{v}"
+
+
+def run_season(sim, row_every_h=6.0, live=None, limit_h=None):
+    """全滅まで回す。limit_h（検証用）を過ぎても全滅しなければ NotExtinct（移行しない）。"""
     t0, c0 = time.time(), time.process_time()
     rows, nxt = [], 0.0
     while not sim.endtimes.done():
+        if limit_h is not None and sim.endtimes.over_limit(limit_h):
+            raise NotExtinct(f"第{sim.season}期: 上限 {limit_h}h を過ぎても {int(sim.alive[: sim.n].sum())} 人が生きている")
         sim.step()
         if sim.t / 3600 >= nxt:
             r = sim.snapshot()
@@ -86,7 +143,17 @@ def run_season(sim, row_every_h=6.0, live=None):
             "rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024, "rows": rows}
 
 
-def run_seasons(seed: int, n: int, out: str | Path, live_dir=None) -> list[dict]:
+def save_survivors(out: Path, sim, why: str):
+    """全滅しなかった時の記録（次の期へは移らない）。生存者の ID・維持資源・理由と、復元用の状態。"""
+    ids = [i for i in range(sim.n) if sim.alive[i]]
+    rec = {"season": sim.season, "t_h": round(sim.t / 3600, 2), "why": why, "survivors": [f"S{sim.season}-P{i}" for i in ids],
+           "food_in_stores": float(sum(st["store"] for st in sim.settle.list if st["alive"])),
+           "plants": float(sim.world.food.sum()), "animals": float(sim.ecology.pop.sum()), "phase": sim.endtimes.phase}
+    (out / f"survivors_S{sim.season}.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1))
+    _write(out / f"state_S{sim.season}_unfinished.pkl.gz", sim)
+
+
+def run_seasons(seed: int, n: int, out: str | Path, live_dir=None, limit_h=None) -> list[dict]:
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     results = []
@@ -99,7 +166,12 @@ def run_seasons(seed: int, n: int, out: str | Path, live_dir=None) -> list[dict]
             continue
         sim = Sim(seed, legacy=lg)
         assert sim.season == k
-        r = run_season(sim, live=(Path(live_dir) / f"seed{seed}_S{k}_live.jsonl") if live_dir else None)
+        try:
+            r = run_season(sim, live=(Path(live_dir) / f"seed{seed}_S{k}_live.jsonl") if live_dir else None, limit_h=limit_h)
+        except NotExtinct as e:                                # 生存者・資源・理由・復元用の状態を別に保存して止める（移行しない）
+            save_survivors(out, sim, str(e))
+            raise
+        finalize(sim)
         r["history_bytes"] = write_history(out, sim)
         lg = make_legacy(sim)
         save_legacy(out, k, lg)
@@ -113,8 +185,14 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--seasons", type=int, default=2)
     ap.add_argument("--out", default="data/seasons")
+    ap.add_argument("--mode", choices=["verify", "live"], default="verify", help="検証と運用の保存先を分ける")
+    ap.add_argument("--limit-h", type=float, default=None, help="検証用: 本編の後この時間で全滅しなければ失敗として止める")
     a = ap.parse_args()
-    res = run_seasons(a.seed, a.seasons, Path(a.out) / f"seed{a.seed}", live_dir="docs/runs")
+    try:
+        res = run_seasons(a.seed, a.seasons, Path(a.out) / a.mode / f"seed{a.seed}", live_dir="docs/runs", limit_h=a.limit_h)
+    except NotExtinct as e:
+        print(f"全滅していないので次の期へ移りませんでした: {e}")
+        raise SystemExit(2)
     summ = []
     for r in res:
         if r.get("skipped"):

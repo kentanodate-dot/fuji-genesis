@@ -130,6 +130,8 @@ class Legends:
                 self.heroes[i] = {"t": s.t, "score": sc, "posthumous": True}
                 soul = self.soul(i)
                 soul["hero_count"] += 1
+                if soul["hero_count"] >= 2:
+                    soul["deify_next"] = True          # 死後の認定で 2 回目になった場合も神格化
                 self.stats["heroes"] += 1
                 self.stats["posthumous"] += 1
                 s.event(f"{i} が死後に英雄と認められた（功績 {sc:.0f}）", person=i)
