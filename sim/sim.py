@@ -56,7 +56,7 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
     return lab
 
 
-DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害"}
+DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇"}
 
 
 class Sim:
@@ -71,9 +71,11 @@ class Sim:
               "adv_pts": np.int32, "adv_rank": np.int8,  # 冒険者の功績とランク（F〜S）
               "faith": np.int16, "faith2": np.int16,  # 主な信仰・2 つ目の信仰（神の ID、-1 なし）
               "revere": np.int32,  # 崇敬している英雄（人物 ID、-1 なし）
-              "died_t": np.int64, "cause": np.int8}  # 亡くなった時刻（-1 生きている）・死因（DEATH の番号）
+              "died_t": np.int64, "cause": np.int8,  # 亡くなった時刻（-1 生きている）・死因（DEATH の番号）
+              "gen": np.int16,  # 混血の世代（純血 0）
+              "lang": np.int16, "lang2": np.int16}  # 主な言葉・2 つ目の言葉（-1 なし）
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
-              "job_exp": (len(G.JOBS), np.float32)}
+              "job_exp": (len(G.JOBS), np.float32), "blood": (7, np.float32)}  # 血の割合（基本の 7 種族）
 
     def __init__(self, seed: int, cap: int = 20000, legacy: dict | None = None):
         """legacy を渡すと、前のシーズンの世界を引き継いだ新しいシーズン（人口 0・原始時代）になる。"""
@@ -89,6 +91,10 @@ class Sim:
         self.world = World(seed)
         self.cap = 0
         self.n = 0
+        from .peoples import Peoples
+        from .language import Language
+        self.peoples = Peoples(self)
+        self.language = Language(self)
         for f, dt in self.FIELDS.items():
             setattr(self, f, np.zeros(0, dt))
         for f, (k, dt) in self.MATRIX.items():
@@ -144,7 +150,7 @@ class Sim:
         """配列を広げる（ID は配列の番号のまま。中身はそのまま移す）。"""
         for f, dt in self.FIELDS.items():
             old = getattr(self, f)
-            fill = -1 if f in ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere", "died_t") else 0
+            fill = -1 if f in ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere", "died_t", "lang2") else 0
             a = np.full(new_cap, fill, dt)
             a[: old.size] = old
             setattr(self, f, a)
@@ -168,6 +174,8 @@ class Sim:
         self.tx[i], self.ty[i] = x, y
         self.hunger[i] = 20
         self.species[i] = species
+        species = self.peoples.set_blood(i, species, mother, father)   # 混血の子は血の割合で種族が決まる
+        self.language.born(i, mother)
         self.age[i] = age_years * YEAR
         self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
         self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
@@ -202,7 +210,7 @@ class Sim:
 
     def spawn_fuji(self):
         fx, fy = self.world.fuji
-        sp = int(self.rng.choice(len(SPECIES), p=PROVISIONAL_FUJI_WEIGHTS))
+        sp = self.peoples.fuji_species()               # 富士出生の種族（期ごとの重み）
         i = self.new_person(fx, fy, sp, float(ADULT[sp]))  # 富士出生は成人年齢で生まれる
         self.fuji[i] = True
         ty, tx = self.reach[self.rng.integers(0, len(self.reach))]  # 最初の行き先は毎回ランダム（歩いて行ける陸地）
@@ -245,6 +253,8 @@ class Sim:
             self.magic.step()
             self.tech.disease()
             self.tech.nation_spread()
+            self.peoples.step()
+            self.language.step()
             self.ecology.step()
             self.monsters.step()
             self.equipment.step()
@@ -298,6 +308,7 @@ class Sim:
     def _act(self, idx: np.ndarray, dt: int):
         w = self.world
         self.hunger[idx] += PARAMS["hunger_per_tick"]
+        self.hunger[idx[self.species[idx] == 6]] = 0.0   # 不死族は食べ物で生きない（魔力で生きる: peoples.py）
         self.age[idx] += dt
         x, y = self.x[idx].astype(np.int32), self.y[idx].astype(np.int32)
         self.explored[y, x] = True
@@ -411,6 +422,7 @@ class Sim:
                 "legends": self.legends.summary(), **{f"lg_{k}": v for k, v in self.legends.stats.items()},
                 "religion": self.religion.summary(), **{f"rl_{k}": v for k, v in self.religion.stats.items()},
                 "season": self.season, "endtimes": self.endtimes.summary(), "inheritance": self.inheritance.summary(),
-                "deaths_disaster": self.endtimes.stats["deaths_disaster"],
+                "deaths_disaster": self.endtimes.stats["deaths_disaster"], "deaths_mana": self.peoples.stats["deaths_mana"],
+                "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

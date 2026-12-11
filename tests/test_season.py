@@ -43,7 +43,7 @@ class TestSeason(unittest.TestCase):
         sn = s.snapshot()
         born = sn["fuji_births"] + sn["natural_births"]
         dead = (sn["deaths_starve"] + sn["deaths_age"] + sn["deaths_war"] + sn["deaths_disease"] + sn["deaths_magic"]
-                + sn["deaths_monster"] + sn["deaths_disaster"])
+                + sn["deaths_monster"] + sn["deaths_disaster"] + sn["deaths_mana"])
         return born - dead - sn["pop"]
 
     def test_everyone_dies_with_recorded_causes(self):
@@ -78,6 +78,19 @@ class TestSeason(unittest.TestCase):
             self.assertEqual(s2.economy.audit_ok(), {})
             self.assertEqual(self.balance(s2), 0)
             self.assertFalse(any(st.get("econ", 0) >= 2 for st in s2.settle.list))   # 原始から
+
+    def test_species_and_language_carry(self):
+        from sim.sim import Sim
+        lg = copy.deepcopy(self.lg)
+        self.assertAlmostEqual(float(np.sum(lg["fuji_w"])), 1.0, places=9)
+        self.assertTrue(all(w > 0 for w in lg["fuji_w"][:7]))                 # 基本の種族は再出現の可能性を残す
+        self.assertTrue(lg["langs"] and lg["species_seasons"])
+        lg["recognized"] = {8: {"name": "試験の民", "t": 0, "season": 1, "pop": 50}}
+        with Short():
+            s2 = Sim(1, legacy=lg)
+            self.assertEqual(len(s2.language.langs), len(lg["langs"]))      # 言語（死語も）を引き継ぐ
+            self.assertTrue(np.allclose(s2.peoples.fuji_w, lg["fuji_w"]))    # 富士出生の重み
+            self.assertIn(8, s2.peoples.recognized)                         # 過去の新種族
 
     def test_legacy_requires_extinction(self):
         from sim.season import NotExtinct

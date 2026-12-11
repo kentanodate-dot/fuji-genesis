@@ -17,7 +17,8 @@ from . import growth as G
 from .world import T
 
 ELEMENTS = ["火", "水", "風", "土", "光"]
-SPECIES_MANA = np.array([1.0, 1.2, 0.6, 2.0, 2.5, 3.0], np.float32)   # 人間・獣人・ドワーフ・魔族・エルフ・龍族
+from .species import SPECIES
+SPECIES_MANA = np.array([sp["mana"] for sp in SPECIES], np.float32)   # 種族ごとの魔力の多さ（混血は平均）
 MANA_REGEN = 0.02           # 10 分ごとに容量の 2% まで回復（容量を超えない）
 ORES = ["鉄", "銅", "金"]
 
@@ -92,7 +93,8 @@ class Magic:
         self.stats["mana_regen"] += float(self.mana.sum()) - before
         n = s.n
         a = s.alive[:n]
-        new = np.where(a, np.minimum(s.mana_max[:n], s.mana[:n] + s.mana_max[:n] * 0.1), s.mana[:n]).astype(np.float32)
+        grow = a & (s.species[:n] != 6)                  # 不死族の魔力は回復しない（蓄えだけ。生きる糧は土地の魔力）
+        new = np.where(grow, np.minimum(s.mana_max[:n], s.mana[:n] + s.mana_max[:n] * 0.1), s.mana[:n]).astype(np.float32)
         self.stats["p_regen"] += float(new.astype(np.float64).sum() - s.mana[:n].astype(np.float64).sum())  # 生きている人だけ回復
         s.mana[:n] = new
         s.hp[:n] = np.where(a, np.minimum(100.0, s.hp[:n] + 5.0), s.hp[:n])   # けがは少しずつ治る

@@ -149,6 +149,14 @@ class EndTimes:
         L = self.season_s()
         frac = float(np.clip((s.t - self.t0) / max(1.0, L - self.t0), 0, 1))
         before = float(w.food_cap.sum())
+        if not hasattr(self, "mcap0"):
+            self.mcap0 = s.magic.cap.copy()
+        newcap = self.mcap0 * (1 - frac)                    # 自然の魔力も枯れていく（不死族の糧もなくなる）
+        over = float(np.maximum(0.0, s.magic.mana - newcap).sum())
+        s.magic.cap = newcap
+        s.magic.mana = np.minimum(s.magic.mana, newcap)
+        s.magic.stats["mana_used"] += over
+        self.stats["mana_lost"] += over
         w.food_cap = (self.cap0 * (1 - frac)).astype(np.float32)
         w.regen = (self.reg0 * (1 - frac)).astype(np.float32)
         w.food = np.minimum(w.food, w.food_cap)
@@ -201,7 +209,7 @@ def make_legacy(sim) -> dict:
         ruins.append({"id": f"S{season}-R{st['id']}", "season": season, "name": st["name"], "x": st["x"], "y": st["y"],
                       "kind": "都市" if st.get("peak", 0) >= 150 else ("村" if st.get("peak", 0) >= 30 else "集落"),
                       "books": int(st.get("books", 0)), "houses": int(st.get("houses", 0)), "state": 0.6 if st.get("foresee") else 0.4,
-                      "materials": float(st.get("houses", 0)) * 0.5,
+                      "materials": float(st.get("houses", 0)) * 0.5, "lang": st.get("lang"),
                       "decoded": 0.0, "found_by": None, "fate": None})
     roads = [{"a": [k[0], k[1]], "season": season} for k in s.economy.log.roads]
     items = s.equipment.items
@@ -243,6 +251,7 @@ def make_legacy(sim) -> dict:
         v["ranks"] = s.ranks[i].copy()
         v["exp"] = s.exp[i].copy()
         v["job"] = int(s.job[i])                               # 前世の職業（目覚めの条件に使う）
+        v["lang"] = int(s.lang[i])                             # 前世の言葉（古代文字を読める）
     for g in s.religion.gods:                                  # 神格化は魂 ID に結びつける
         h = g.get("hero")
         if h is not None and not isinstance(h, str):
@@ -273,7 +282,10 @@ def make_legacy(sim) -> dict:
             "mana": s.magic.mana.copy(), "mana_cap": s.magic.cap.copy(), "deposits": [dict(d) for d in s.magic.deposits],
             "animals": s.ecology.pop.copy(), "extinct": dict(s.ecology.extinct),
             "monsters": s.monsters.list, "dungeons": s.dungeons.list, "items": items, "gods": s.religion.gods,
-            "souls": perm_souls, "ruins": ruins, "roads": list(getattr(s, "old_roads", [])) + roads,
+            "souls": perm_souls, "ruins": ruins, "langs": s.language.langs, "fuji_w": s.peoples.next_weights(),
+            "recognized": s.peoples.recognized,
+            "species_seasons": list(getattr(s, "species_seasons", [])) + [{"season": season, "peak": dict(s.peoples.peak),
+                                                                          "extinct": dict(s.peoples.extinct)}], "roads": list(getattr(s, "old_roads", [])) + roads,
             "history": list(getattr(s, "past", [])) + [history],
             "ledger": {"items_kept": kept, "items_decayed": decayed}}
 
@@ -339,6 +351,10 @@ def apply_legacy(sim, lg: dict):
     R.stats["prayer_total"] = sum(g["faith"] for g in R.gods)     # 引き継いだ信仰の量を始まりに
     s.legends.souls_perm = lg["souls"]
     s.ruins = lg["ruins"]
+    s.language.langs = lg.get("langs", s.language.langs)    # 言語（死語も）を引き継ぐ
+    s.peoples.fuji_w = np.array(lg["fuji_w"]) if "fuji_w" in lg else s.peoples.fuji_w   # 富士出生の重み（前の期の繁栄で変わる）
+    s.peoples.recognized = dict(lg.get("recognized", {}))    # 過去に認められた新種族
+    s.species_seasons = lg.get("species_seasons", [])
     s.old_roads = lg["roads"]
     s.past = lg["history"]
 
@@ -426,7 +442,8 @@ class Inheritance:
                 res = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] == 5)
                                  & ((s.know[: s.n] & BIT[9]) != 0))[0]          # 文字を読める研究者
                 if r["books"] and res.size:
-                    r["decoded"] = min(1.0, r["decoded"] + 0.02 * (1 + st["research"] / 2000))
+                    speed = s.language.read_speed(r, st, res)       # 古代文字: 知らない言葉はゆっくり
+                    r["decoded"] = min(1.0, r["decoded"] + 0.02 * (1 + st["research"] / 2000) * speed)
                     if r["decoded"] >= 1.0:
                         new = int(r["books"]) & ~int(st.get("known", 0))
                         ok = [k for k in TECHS if new >> k & 1 and all(has(st, q) for q in TECHS[k][2])]   # 前提を理解できる分だけ
