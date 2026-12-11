@@ -42,12 +42,22 @@ class Logistics:
                 break
         return r * (0.6 if st.get("warehouses", 0) else 1.0)
 
-    def store_cap(self, st, members: int) -> float:
-        """備蓄の上限 = 最近の消費の 6 回分＋余裕（需要に応じて変わる）。倉庫 1 棟ごとに 150 増える上限つき。"""
-        from .sim import NEED  # noqa: F401  (需要は settle 側で記録)
-        demand = st.get("use_ema", 0.0) * 6 + 2.0 * members
-        hard = 10.0 * members + 150.0 * st.get("warehouses", 0)
-        return max(5.0, min(demand, hard))
+    def store_cap(self, st, mem) -> float:
+        """必要な備蓄量（Issue #14）= 最近の倉からの消費 ×（入荷までの時間＋備え）＋ 非常用（種族別の 1 食分の半分 × 所属者）。
+        戦争中・食料不足が続く時は備えを増やす。倉庫 1 棟ごとに 150 増える上限つき。これを超える収穫はしない・余りは売る。"""
+        from .sim import NEED
+        s = self.sim
+        need_meal = float(NEED[s.species[mem]].sum()) if len(mem) else 0.0
+        lead = st.get("lead_ema", 2.0)
+        nid = st.get("nation", -1)
+        war = nid >= 0 and any(s.nations.rel[k]["war"] for k in s.nations.active if nid in k)
+        buffer = 3.0 + (3.0 if war or st.get("hungry_checks", 0) > 0 else 0.0)
+        target = st.get("use_ema", 0.0) * (lead + buffer) + 0.5 * need_meal
+        hard = 10.0 * len(mem) + 150.0 * st.get("warehouses", 0)
+        st["target"] = max(5.0, min(target, hard))
+        # 交易のための上乗せ: 物々交換・商売をしている集落は、最近の出荷量に応じて余分に収穫してよい（売れない物は作らない）
+        trade = (st.get("out_ema", 0.0) * 3 + 0.5 * len(mem)) if st.get("econ", 0) >= 1 else 0.0
+        return min(hard, st["target"] + trade)
 
     def check_tech(self, st):
         """保存技術・倉庫の解放（研究で決まる。時間だけでは進まない）。"""
@@ -86,6 +96,8 @@ class Logistics:
         if qty <= 1e-9 or src["id"] == dst["id"]:
             return None
         src[k] = src.get(k, 0.0) - qty
+        if good == "food":
+            src["out_ema"] = src.get("out_ema", 0.0) + 0.2 * qty  # 最近の出荷量（毎回 0.8 倍に減る: settle 側）
         sh = {"good": good, "qty": qty, "src": src["id"], "dst": dst["id"], "left": self.travel_checks(src, dst),
               "road": self.has_road(src, dst), "owner": owner, "t0": self.sim.t}
         self.ships.append(sh)
@@ -118,6 +130,9 @@ class Logistics:
                 keep.append(sh)
                 continue
             dst[STORE_KEY[sh["good"]]] = dst.get(STORE_KEY[sh["good"]], 0.0) + sh["qty"]
+            if sh["good"] == "food":  # 入荷までの時間（必要な備蓄量に使う）
+                took = (self.sim.t - sh["t0"]) / 600
+                dst["lead_ema"] = 0.8 * dst.get("lead_ema", 2.0) + 0.2 * took
             self.stats[f"arrived_{sh['good']}"] += sh["qty"]
             arrived.append(sh)
         self.ships = keep

@@ -131,6 +131,94 @@ class TestEconomy(unittest.TestCase):
                                float(s.deposit[: s.n].sum()), places=3)
 
 
+class TestFiscalAndTrade(unittest.TestCase):
+    """GPT_TASK:003-1・2: 国ごとの財政の成績、緊縮の効果、純利益、輸送中の持ち主の死亡・商会の倒産。"""
+    @classmethod
+    def setUpClass(cls):
+        cls.s, _ = run_fast(2, 30)
+
+    def setUp(self):
+        self.c = copy.deepcopy(self.s)
+        self.ns = [n for n in self.c.nations.list if n["alive"] and n.get("cur") is not None]
+        self.assertGreaterEqual(len(self.ns), 2)                           # skip しない
+
+    def test_other_nation_boom_not_counted(self):
+        e, a, b = self.c.economy, self.ns[0], self.ns[1]
+        r1, _ = e._fiscal_reward(a)
+        e.fin(b, "turnover", 1e9)                                         # 他国が好況でも
+        r2, _ = e._fiscal_reward(a)
+        self.assertEqual(r1, r2)                                          # 自国の成績は変わらない
+
+    def test_austerity_cuts_spending(self):
+        e, n = self.c.economy, self.ns[0]
+        e.mint(n["cur"], ("t", n), 1e6)                                   # 国庫に十分なお金がある時
+        f0 = n.get("fin", {}).get("wages", 0.0)
+        e._budget(n)
+        full = n["fin"]["wages"] - f0
+        for _ in range(3):
+            e._apply_fiscal(n, "緊縮")
+        f1 = n["fin"]["wages"]
+        e._budget(n)
+        if full <= 0:
+            self.fail("給料を払う人がいない")
+        self.assertLess(n["fin"]["wages"] - f1, full)                     # 緊縮で実際の支出が減る
+
+    def test_merchant_dies_in_transit_money_goes_to_heirs(self):
+        s, e = self.c, self.c.economy
+        st = next(x for x in s.settle.list if x["alive"] and x.get("econ", 0) >= 2 and e.firms._routes(x, True))
+        dst = e.firms._routes(st, True)[0]
+        kids = np.nonzero(s.alive[: s.n] & (s.mother[: s.n] >= 0))[0]
+        k = next(int(k) for k in kids if s.alive[s.mother[k]] and s.cash[k] <= 1e-9)
+        m = int(s.mother[k])
+        s.cash[m], s.cur[m] = 0.0, -1
+        e.mint(st["cur"], ("p", m), 50.0)
+        st["store"] += 30.0
+        s.settle.stats["stored"] += 30.0                                  # 収穫として記録（検算が合うように）
+        e.log.ship("food", 10.0, st, dst, {"kind": "merchant", "id": m, "cost": 10.0, "cur": st["cur"]})
+        s.alive[m] = False                                                # 輸送中に持ち主が死ぬ
+        e.mint(dst["cur"], ("m", dst), 1000.0)
+        for _ in range(30):
+            for sh in e.log.step():
+                e.firms.arrive(sh)
+        e.firms._inherit()
+        self.assertGreater(float(s.cash[k]), 0.0)                         # 代金は相続で子へ
+        self.assertEqual(e.audit_ok(), {})
+
+    def test_company_closed_in_transit(self):
+        s, e = self.c, self.c.economy
+        F_ = e.firms
+        st = next(x for x in s.settle.list if x["alive"] and x.get("econ", 0) >= 2 and F_._routes(x, True))
+        dst = F_._routes(st, True)[0]
+        c = {"id": len(F_.companies), "name": "試験商会", "owner": 0, "shares": {}, "home": st["id"], "cur": st["cur"], "wallet": {},
+             "routes": {}, "banned": {}, "inflight": 0, "alive": True, "founded_t": s.t, "profit_now": 0.0, "losses": 0, "history": [], "reps": []}
+        F_.companies.append(c)
+        e.mint(st["cur"], ("c", c), 20.0)
+        st["store"] += 30.0
+        s.settle.stats["stored"] += 30.0                                  # 収穫として記録（検算が合うように）
+        e.log.ship("food", 10.0, st, dst, {"kind": "company", "id": c["id"], "cost": 10.0, "cur": st["cur"]})
+        c["inflight"] += 1
+        F_._close(c, "試験で")                                            # 輸送中に潰れる
+        for _ in range(30):
+            for sh in e.log.step():
+                F_.arrive(sh)
+        self.assertAlmostEqual(sum(c["wallet"].values()), 0.0, places=6)  # 潰れた商会にお金は残らない
+        self.assertEqual(e.audit_ok(), {})
+
+    def test_net_profit_includes_tax(self):
+        s, e = self.c, self.c.economy
+        st = next(x for x in s.settle.list if x["alive"] and x.get("econ", 0) >= 3 and e.firms._routes(x, True))
+        dst = e.firms._routes(st, True)[0]
+        n = e.nation(dst)
+        n["tax"] = 0.4
+        i = int(np.nonzero(s.alive[: s.n] & (s.cur[: s.n] == st["cur"]))[0][0])
+        e.mint(dst["cur"], ("m", dst), 1e5)
+        sh = {"good": "food", "qty": 10.0, "src": st["id"], "dst": dst["id"], "owner": {"kind": "merchant", "id": i, "cost": 0.0, "cur": st["cur"]}}
+        before = e.firms.stats["merchant_profit"]
+        cash0 = float(s.cash[i])
+        e.firms.arrive(sh)
+        self.assertAlmostEqual(e.firms.stats["merchant_profit"] - before, float(s.cash[i]) - cash0, places=6)  # 利益 = 実際に残ったお金
+
+
 class TestLogistics(unittest.TestCase):
     def test_preservation_and_warehouse_lower_spoil(self):
         s = Sim(2)
@@ -145,11 +233,17 @@ class TestLogistics(unittest.TestCase):
 
     def test_store_cap_follows_demand(self):
         s = Sim(2)
+        y, x = s.reach[0]
+        mem = np.array([s.new_person(x, y, 0, 20) for _ in range(50)])
         log = s.economy.log
-        lo = log.store_cap({"use_ema": 1.0}, 50)
-        hi = log.store_cap({"use_ema": 30.0}, 50)
+        lo = log.store_cap({"use_ema": 1.0}, mem)
+        hi = log.store_cap({"use_ema": 30.0}, mem)
         self.assertLess(lo, hi)                                          # よく食べる集落ほど多く蓄える
         self.assertLessEqual(hi, 10.0 * 50)                              # 倉庫がなければ上限あり
+        crisis = log.store_cap({"use_ema": 10.0, "hungry_checks": 2}, mem)
+        self.assertGreater(crisis, log.store_cap({"use_ema": 10.0}, mem))  # 食料不足が続くと備えを増やす
+        dragons = np.array([s.new_person(x, y, 5, 200) for _ in range(50)])
+        self.assertGreater(log.store_cap({"use_ema": 0.0}, dragons), log.store_cap({"use_ema": 0.0}, mem))  # 種族別の需要
 
     def test_shipment_conserves_goods(self):
         s, _ = run_fast(3, 20)

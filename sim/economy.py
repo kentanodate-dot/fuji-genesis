@@ -177,12 +177,12 @@ class Economy:
 
     def _spare(self, st, g):
         if g == "food":
-            return max(0.0, st["store"] - st.get("use_ema", 0.0) * 4 - 2.0 * st.get("members", 0))
+            return max(0.0, st["store"] - st.get("target", 2.0 * st.get("members", 0)))  # 必要な備蓄を超えた分
         return max(0.0, st["wood"] - 6.0)
 
     def _need(self, st, g):
         if g == "food":
-            return max(0.0, st.get("use_ema", 0.0) * 4 + st.get("members", 0) - st["store"]) / 4
+            return max(0.0, st.get("target", st.get("members", 0)) - st["store"]) / 4
         return max(0.0, 8.0 - st["wood"]) if st["houses"] * 4 < st.get("members", 0) * 1.2 else 0.0
 
     # ---------- 市場（値段・収入・道具） ----------
@@ -238,8 +238,12 @@ class Economy:
         q = np.minimum(need, budget / p)
         if q.sum() > offer:
             q *= offer / q.sum()
+        spent = 0.0
         for i, v in zip(buy, q):
-            self.pay(("p", int(i)), ("m", st), c, float(v) * p)
+            spent += self.pay(("p", int(i)), ("m", st), c, float(v) * p)
+        nat = self.nation(st)
+        if nat and nat.get("cur") == c:
+            self.fin(nat, "turnover", spent)
         got = float(q.sum())
         st["store"] -= got
         s.settle.stats["shared"] += got           # 倉から出て食べられた量（収支に入る）
@@ -260,7 +264,11 @@ class Economy:
                 continue
             got = self.pay(("m", st), ("p", i), c, float(v))
             if rate and got:
-                self.stats["tax"] += self.pay(("p", i), ("t", nat), c, got * rate)
+                t = self.pay(("p", i), ("t", nat), c, got * rate)
+                self.stats["tax"] += t
+                self.fin(nat, "tax", t)
+            if nat and nat.get("cur") == c:
+                self.fin(nat, "turnover", got)
             self.stats["income_paid"] += got
 
     def _tools(self, st, mem):
@@ -409,20 +417,22 @@ class Economy:
         """国庫から指導者・研究者・兵（戦争中の狩人）に給料を払う。足りなければ通貨発行か、払えない（不満が増える）。"""
         s, c = self.sim, n["cur"]
         mem = s.nations.members(n)
-        war = any(r["war"] for k, r in s.nations.rel.items() if n["id"] in k)
+        war = any(s.nations.rel[k]["war"] for k in s.nations.active if n["id"] in k)
         jobs = [G.J_LEADER, G.J_RESEARCH] + ([G.J_HUNTER] if war else [])
         paid = mem[np.isin(s.job[mem], jobs) & ((s.cur[mem] == c) | (s.cash[mem] <= 1e-9))]
         if paid.size == 0:
             return
         cap = s.settle.list[n["capital"]]
-        wage = 0.3 * cap["price"]["food"] if cap.get("price") else 0.3
+        wage = 0.3 * (cap["price"]["food"] if cap.get("price") else 1.0) * n.get("wage_mult", 1.0)  # 緊縮で給料の水準が下がる
         need = wage * paid.size
         have = self.bal(("t", n), c)
         if have < need and n["fiscal"] == "通貨発行":  # 発行は 1 回あたり流通量の 0.5% まで
             cap_m = 0.005 * (self.cur[c]["minted"] - self.cur[c]["burned"])
             add = min(need - have, cap_m)
             self.mint(c, ("t", n), add)
+            self.fin(n, "minted", add)
             have += add
+        self.fin(n, "need", need)
         if have < need * 0.5:
             n["unpaid"] = n.get("unpaid", 0) + 1
             n["unrest"] = min(1.0, n["unrest"] + 0.05)
@@ -432,32 +442,63 @@ class Economy:
         else:
             n["unpaid"] = 0
         per = min(wage, have / paid.size)
+        spent = 0.0
         for i in paid:
-            self.stats["wages"] += self.pay(("t", n), ("p", int(i)), c, per)
+            spent += self.pay(("t", n), ("p", int(i)), c, per)
+        self.stats["wages"] += spent
+        self.fin(n, "wages", spent)
+        self.fin(n, "unpaid", max(0.0, need - spent))
 
-    def _fiscal_ai(self, n):
-        """経済政策を結果（市場の取引・食料・物価・不満）から学ぶ。うまくいっている隣国の税率を参考にする。"""
+    def fin(self, n, key, v):
+        """国ごとの財政の記録（累計）。税収・給料・未払い・必要額・発行・国内の取引額。"""
+        f = n.setdefault("fin", {"tax": 0.0, "wages": 0.0, "unpaid": 0.0, "need": 0.0, "minted": 0.0, "turnover": 0.0})
+        f[key] += float(v)
+
+    def _fiscal_reward(self, n) -> tuple[float, dict]:
+        """その国だけの期間の成績。他国の好況は入らない（国の記録・国民・自国通貨だけを見る）。"""
         s, c = self.sim, self.cur[n["cur"]]
         mem = s.nations.members(n)
+        f = dict(n.get("fin", {}))
+        last = n.get("fin_last") or {k: 0.0 for k in f}
+        d = {k: f.get(k, 0.0) - last.get(k, 0.0) for k in f}
+        idx = max(1e-9, c["index"])
+        real = d.get("turnover", 0.0) / idx                       # 物価で割った実質の取引額
+        prev_real = n.get("real_last", real)
+        growth = float(np.clip((real - prev_real) / max(1.0, prev_real), -1, 1))
         fed = float((s.hunger[mem] < 50).mean()) if mem.size else 0.0
         infl = c["index"] / c["hist"][-4] - 1 if len(c["hist"]) >= 4 else 0.0
-        now = (self.stats["income_paid"], fed)
-        if n["flast"] is not None:
-            turnover = (now[0] - n["flast"][0]) / max(1.0, n["flast"][0]) if n["flast"][0] else 0.0
-            reward = min(turnover, 1.0) + (fed - n["flast"][1]) - 5 * infl * infl - n["unrest"]
-            n["fv"][n["fiscal"]] += 0.3 * (reward - n["fv"][n["fiscal"]])
-            n["freward"] = reward
-        n["flast"] = now
-        pick = str(s.rng.choice(FISCAL)) if s.rng.random() < 0.15 else max(FISCAL, key=lambda f: n["fv"][f])
+        unpaid = d.get("unpaid", 0.0) / max(1e-9, d.get("need", 0.0)) if d.get("need", 0.0) > 0 else 0.0
+        reserve = min(1.0, self.bal(("t", n), n["cur"]) / max(1e-9, d.get("need", 0.0) or 1.0))  # 国庫が何回分の給料に足りるか
+        reward = growth + (fed - n.get("fed_last", fed)) + 0.3 * reserve - 0.7 * unpaid - 5 * infl * infl - n["unrest"]
+        rec = {"t_h": round(s.t / 3600, 1), "方針": n["fiscal"], "税収": round(d.get("tax", 0.0), 2), "給料": round(d.get("wages", 0.0), 2),
+               "未払い": round(d.get("unpaid", 0.0), 2), "発行": round(d.get("minted", 0.0), 2), "実質取引": round(real, 2),
+               "食べられている": round(fed, 3), "物価上昇": round(infl, 4), "成績": round(reward, 3)}
+        return reward, {"fin": f, "real": real, "fed": fed, "rec": rec}
+
+    def _apply_fiscal(self, n, pick):
         n["fiscal"] = pick
         if pick == "減税":
             n["tax"] = max(0.02, n["tax"] - 0.03)
         elif pick == "増税":
             n["tax"] = min(0.4, n["tax"] + 0.03)
-        elif pick == "緊縮":
+        elif pick == "緊縮":  # 支出を実際に減らす（給料の水準と福祉）
+            n["wage_mult"] = max(0.4, n.get("wage_mult", 1.0) * 0.85)
             n["welfare"] = max(0.05, n["welfare"] - 0.05)
         elif pick == "据え置き":
+            n["wage_mult"] = min(1.0, n.get("wage_mult", 1.0) + 0.05)
             n["welfare"] = min(0.6, n["welfare"] + 0.02)
+
+    def _fiscal_ai(self, n):
+        """経済政策を、その国の期間の成績（実質取引・暮らし・国庫・未払い・物価・不満）から学ぶ。隣国の税率も参考にする。"""
+        s = self.sim
+        reward, now = self._fiscal_reward(n)
+        if n.get("fin_last") is not None:
+            n["fv"][n["fiscal"]] += 0.3 * (reward - n["fv"][n["fiscal"]])
+            n["freward"] = reward
+            n["fin_hist"] = (n.get("fin_hist", []) + [now["rec"]])[-30:]
+        n["fin_last"], n["real_last"], n["fed_last"] = now["fin"], now["real"], now["fed"]
+        pick = str(s.rng.choice(FISCAL)) if s.rng.random() < 0.15 else max(FISCAL, key=lambda f: n["fv"][f])
+        self._apply_fiscal(n, pick)
         for m in s.nations.neighbors(n):
             if m.get("cur") is not None and m.get("freward", -9) > n.get("freward", -9) + 0.2 and s.rng.random() < 0.2:
                 n["tax"] = m["tax"]
@@ -486,12 +527,15 @@ class Economy:
         tools = sum(x.get("tools", 0.0) for x in sl)
         out["tools"] = tools - (self.stats["tools_made"] - self.stats["tools_worn"] - L["shipped_tools"] + L["arrived_tools"])
         out["negative_cash"] = float(min(0.0, s.cash[: s.n].min() if s.n else 0.0))
+        fs = F.stats  # 未収金: 発生 = 払った + 貸倒れ + 残り
+        out["receivables"] = fs.get("receivable_new", 0.0) - fs.get("receivable_paid", 0.0) - fs.get("receivable_lost", 0.0) - F.receivables()
         return out
 
     def audit_scale(self) -> dict:
         """各検算の「総量」（ずれを総量に対する割合で見るため。小数の丸め誤差と本当のずれを区別する）。"""
         s, L = self.sim, self.log.stats
         sc = {f"money_{c['id']}": max(1.0, c["minted"]) for c in self.cur}
+        sc["receivables"] = max(1.0, self.firms.stats.get("receivable_new", 0.0))
         sc.update(food=max(1.0, s.settle.stats["stored"] + L["arrived_food"]),
                   wood=max(1.0, s.settle.stats["wood_cut"] + L["arrived_wood"]),
                   tools=max(1.0, self.stats["tools_made"] + L["arrived_tools"]))
@@ -505,6 +549,18 @@ class Economy:
         return {k: v for k, v in a.items() if abs(v) > rel * sc.get(k, 1.0) + 1e-9}
 
     # ---------- 記録 ----------
+    def food_flow(self) -> dict:
+        """倉の食料の出入り（Issue #14）: 収穫・食べた・出荷・入荷・傷んだ・今の在庫・在庫が何回分（10分単位）の消費か。"""
+        s, L, st_ = self.sim, self.log.stats, self.sim.settle.stats
+        live = [x for x in s.settle.list if x["alive"]]
+        stock = sum(x["store"] for x in live)
+        use = sum(x.get("use_ema", 0.0) for x in live)
+        return {"収穫": round(st_["stored"]), "食べた": round(st_["shared"]), "出荷": round(L["shipped_food"]),
+                "入荷": round(L["arrived_food"]), "傷んだ": round(st_.get("spoiled", 0.0)), "在庫": round(stock),
+                "必要な備蓄": round(sum(x.get("target", 0.0) for x in live)),
+                "在庫は何回分の消費か": round(stock / use, 1) if use > 0 else None,
+                "傷んだ割合": round(st_.get("spoiled", 0.0) / max(1.0, st_["stored"]), 3)}
+
     def gini(self, ids) -> float:
         s = self.sim
         w = np.sort(s.cash[ids] + s.deposit[ids])
@@ -525,6 +581,6 @@ class Economy:
                "物価": {c["name"]: round(c["index"], 2) for c in self.cur if c["index"] and any(
                    st["alive"] and st.get("cur") == c["id"] for st in sl)},
                "税率": {n["name"]: round(n["tax"], 2) for n in s.nations.list if n["alive"] and n.get("cur") is not None},
-               "物流": self.log.summary()}
+               "物流": self.log.summary(), "倉の内訳": self.food_flow()}
         out.update(self.firms.summary())
         return out

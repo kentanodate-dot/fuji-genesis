@@ -54,6 +54,7 @@ class Firms:
         return (sum(x["wallet"].get(c, 0.0) for x in self.companies) + sum(b["wallet"].get(c, 0.0) for b in self.banks))
 
     def step(self):
+        self._collect()
         self._inherit()
         self._merchants()
         self._companies()
@@ -82,7 +83,9 @@ class Firms:
                 loss = 0.02 * self.e.log.travel_checks(src, b) + (0.03 if g == "food" else 0.0)
                 n = self.e.nation(b)
                 tax = n["tax"] * 0.5 if n and n.get("cur") == b.get("cur") else 0.0
-                est = p1 * (1 - loss) * 0.95 * (1 - tax) / max(1e-9, p0) - 1   # 手数料 5%・売上の税を引いた見込み
+                owed = sum(p["amt"] for p in b.get("payables", []))
+                can = max(0.0, b.get("mcash", 0.0) - owed) / max(1e-9, MERCHANT_QTY * b["price"][g])  # 買い手の市場が払えるか
+                est = p1 * (1 - loss) * 0.95 * (1 - tax) * min(1.0, can) / max(1e-9, p0) - 1   # 手数料・税・支払能力を見込む
                 cands.append((est + values.get((b["id"], g), 0.0), b, g))
         if not cands:
             return None
@@ -95,7 +98,7 @@ class Firms:
 
     def _spare(self, st, g):
         if g == "food":
-            return max(0.0, st["store"] - st.get("use_ema", 0.0) * 6 - 2.0 * st.get("members", 0))
+            return max(0.0, st["store"] - st.get("target", 2.0 * st.get("members", 0)))  # 必要な備蓄を超えた分だけ売る
         if g == "wood":
             return max(0.0, st["wood"] - 8.0)
         return max(0.0, st.get("tools", 0.0) - 2.0)
@@ -134,42 +137,81 @@ class Firms:
                     s.gain(np.array([i]), G.F_TRADE, 2.0)
 
     def arrive(self, sh):
-        """着いた荷の代金を、着いた集落の市場が払う（市場のお金が足りなければ払える分だけ）。"""
+        """着いた荷の精算。代金は着いた集落の市場が払う。払いきれない分は未収金（市場の借り）として残し、後で払う。
+        利益は 税・手数料・両替・輸送の損失を引いた純利益を、元の通貨に直して計算する（見込みと学習の基準をそろえる）。"""
         o = sh["owner"]
         if o["kind"] == "barter":
             return
-        sl = self.sim.settle.list
-        dst = sl[sh["dst"]]
+        sl, s = self.sim.settle.list, self.sim
+        dst, src = sl[sh["dst"]], sl[sh["src"]]
         if o["kind"] == "merchant":
             self.busy.discard(o["id"])
+        acc = ("p", o["id"]) if o["kind"] == "merchant" else ("c", self.companies[o["id"]])
+        net = 0.0
         if sh.get("seized") or dst.get("econ", 0) < 2:
-            rev = 0.0
+            self.stats["lost_cargo"] = self.stats.get("lost_cargo", 0.0) + o["cost"]   # 押収・お金のない所に着いた荷は損失
         else:
-            acc = ("p", o["id"]) if o["kind"] == "merchant" else ("c", self.companies[o["id"]])
-            if acc[0] == "p" and self.sim.cur[o["id"]] != dst["cur"] and self.sim.cash[o["id"]] > 1e-9:
-                rev = 0.0  # 別の通貨を持つ人には払えない（荷は着いた集落の物になる）
-            else:
-                rev = self.e.pay(("m", dst), acc, dst["cur"], sh["qty"] * dst["price"][sh["good"]] * 0.95)
-                self._sales_tax(dst, acc, rev)
-        src = sl[sh["src"]]
-        rev_home = rev * self.e.fx(dst["cur"], o["cur"]) if dst.get("cur", -1) >= 0 else 0.0
-        profit = (rev_home - o["cost"]) / max(1e-9, o["cost"])
+            due = sh["qty"] * dst["price"][sh["good"]] * 0.95          # 手数料 5%
+            ok = not (acc[0] == "p" and s.cur[o["id"]] != dst["cur"] and s.cash[o["id"]] > 1e-9)
+            rev = self.e.pay(("m", dst), acc, dst["cur"], due) if ok else 0.0
+            if due - rev > 1e-9:
+                dst.setdefault("payables", []).append({"acc": acc[0], "id": o["id"], "cur": dst["cur"], "amt": due - rev})
+                self.stats["receivable_new"] = self.stats.get("receivable_new", 0.0) + due - rev
+            net = rev - self._sales_tax(dst, acc, rev)
+        net_home = net * self.e.fx(dst["cur"], o["cur"]) if dst.get("cur", -1) >= 0 else 0.0
+        profit = (net_home - o["cost"]) / max(1e-9, o["cost"])
         if o["kind"] == "merchant":
             v = src.setdefault("mroutes", {})
-            self.stats["merchant_profit"] += rev_home - o["cost"]
+            self.stats["merchant_profit"] += net_home - o["cost"]
         else:
             c = self.companies[o["id"]]
             c["inflight"] -= 1
-            c["profit_now"] += rev_home - o["cost"]
-            v = c["routes"]
-            v = v.setdefault(src["id"], {})
+            c["profit_now"] += net_home - o["cost"]
+            v = c["routes"].setdefault(src["id"], {})
+            if not c["alive"]:   # 輸送中に潰れた商会: 届いた代金は持ち主のいないお金として国庫・市場へ
+                for cur, amt in list(c["wallet"].items()):
+                    if amt > 1e-9:
+                        self._to_state(("c", c), cur, amt, src)
         key = (sh["dst"], sh["good"])
         v[key] = v.get(key, 0.0) + 0.3 * (profit - v.get(key, 0.0))
+
+    def _collect(self):
+        """市場の未収金（払いきれなかった代金）を、市場のお金の 3 割までで少しずつ払う。潰れた商会の分は貸倒れとして記録。"""
+        s = self.sim
+        for st in s.settle.list:
+            pend = st.get("payables")
+            if not pend or not st["alive"] or st.get("econ", 0) < 2:
+                continue
+            budget = st["mcash"] * 0.3
+            keep = []
+            for p in pend:
+                if p["cur"] != st["cur"]:
+                    keep.append(p); continue
+                if p["acc"] == "c" and not self.companies[p["id"]]["alive"]:
+                    self.stats["receivable_lost"] = self.stats.get("receivable_lost", 0.0) + p["amt"]
+                    continue
+                acc = ("p", p["id"]) if p["acc"] == "p" else ("c", self.companies[p["id"]])
+                if acc[0] == "p" and s.cur[p["id"]] != st["cur"] and s.cash[p["id"]] > 1e-9:
+                    keep.append(p); continue
+                got = self.e.pay(("m", st), acc, st["cur"], min(p["amt"], budget))
+                budget -= got
+                p["amt"] -= got
+                self.stats["receivable_paid"] = self.stats.get("receivable_paid", 0.0) + got
+                if p["amt"] > 1e-9:
+                    keep.append(p)
+            st["payables"] = keep
+
+    def receivables(self) -> float:
+        return float(sum(p["amt"] for st in self.sim.settle.list for p in st.get("payables", [])))
 
     def _sales_tax(self, st, acc, rev):
         n = self.e.nation(st)
         if n and n.get("cur") == st["cur"] and rev > 0:
-            self.e.stats["tax"] += self.e.pay(acc, ("t", n), st["cur"], rev * n["tax"] * 0.5)
+            t = self.e.pay(acc, ("t", n), st["cur"], rev * n["tax"] * 0.5)
+            self.e.stats["tax"] += t
+            self.e.fin(n, "tax", t)
+            return t
+        return 0.0
 
     # ---------- 商会（企業） ----------
     def _companies(self):
@@ -502,6 +544,6 @@ class Firms:
     def summary(self) -> dict:
         alive = [c for c in self.companies if c["alive"]]
         banks = [b for b in self.banks if b["alive"]]
-        return {"商会": len(alive), "倒産": self.stats["bankruptcies"], "廃業": self.stats["closures"], "銀行": len(banks),
+        return {"未収金": round(self.receivables(), 1), "商会": len(alive), "倒産": self.stats["bankruptcies"], "廃業": self.stats["closures"], "銀行": len(banks),
                 "預金": round(sum(sum(b["deposits"].values()) for b in banks), 1),
                 "貸出": round(sum(l["principal"] for b in banks for l in b["loans"]), 1)}

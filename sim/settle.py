@@ -310,7 +310,7 @@ class Settlements:
         rate = log.spoil_rate(st)                   # 倉の食料は少しずつ傷む（保存技術・倉庫で減る）
         self.stats["spoiled"] = self.stats.get("spoiled", 0.0) + st["store"] * rate
         st["store"] *= 1 - rate
-        cap = log.store_cap(st, mem.size)           # 倉の上限は最近の消費量で決まる（需要に応じた備蓄）
+        cap = log.store_cap(st, mem)                # 倉の上限は必要な備蓄量（消費・入荷までの時間・危機への備え）
         gatherers = workers[np.isin(s.job[workers], (G.J_FARMER, G.J_GATHER))]
         if gatherers.size and len(st["farm"]) and st["store"] < cap:
             f = st["farm"]
@@ -324,7 +324,9 @@ class Settlements:
             st["store"] += float(take.sum())
             st["harvest_now"] = st.get("harvest_now", 0.0) + float(take.sum())
             self.stats["stored"] += float(take.sum())
-        hungry = mem[s.hunger[mem] > 55]
+        st["out_ema"] = st.get("out_ema", 0.0) * 0.8
+        rotate = st["store"] > 0.6 * st.get("target", 1e9)   # 倉に十分ある時は、少しお腹がすいた人も古い物から食べる（傷む前に使う）
+        hungry = mem[s.hunger[mem] > (35 if rotate else 55)]
         used = 0.0
         if hungry.size and st["store"] > 0:
             order = hungry[np.lexsort((-s.hunger[hungry], s.adults(hungry)))]  # 子ども→空腹の強い順
