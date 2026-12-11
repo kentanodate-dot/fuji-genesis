@@ -181,6 +181,7 @@ class Combat:
             if not s.alive[i]:
                 return
             s.alive[i] = False                       # 死亡は 1 回だけ（ここでだけ数える）
+            s.mark_dead(np.array([i]), 4 if cause == "war" else 5)
             if cause == "war" and killer["ref"][0] == "p":   # 戦死: 装備は勝った側の集落の戦利品
                 h = int(s.settle.home[killer["ref"][1]])
                 s.equipment.on_death(i, s.settle.list[h] if h >= 0 else None)
