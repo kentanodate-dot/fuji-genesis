@@ -180,8 +180,8 @@ class TestSeason(unittest.TestCase):
         lg = copy.deepcopy(self.lg)
         with Short():
             s2 = Sim(1, legacy=lg)
-            while s2.t < 2 * 3600:
-                s2.step()
+            while s2.t < 2 * 3600 or (sum(x["alive"] for x in s2.settle.list) < 2 and s2.t < 8 * 3600):
+                s2.step()                                                  # 集落が 2 つ以上になるまで（最大 8h）
             st = next(x for x in s2.settle.list if x["alive"])
             r = {"id": "S1-Rx", "season": 1, "name": "古い村", "x": st["x"], "y": st["y"], "kind": "村", "books": int(BIT[0] | BIT[2]),
                  "houses": 4, "state": 0.5, "decoded": 0.0, "found_by": None, "fate": None}

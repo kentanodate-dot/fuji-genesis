@@ -142,7 +142,7 @@ class TestMonstersAndCombat(unittest.TestCase):
         self.assertGreaterEqual(len(ns), 2)
         a, b = ns[0], ns[1]
         ca, cb = N.capital(a), N.capital(b)
-        cb["x"], cb["y"] = ca["x"] + 5, ca["y"]
+        cb["x"], cb["y"] = ca["x"], ca["y"]                                # 同じ場所（隣が海でも陸続きになるように）
         r = N.key(a["id"], b["id"]); N._start_war(r, a["id"])
         b0, w0 = s.combat.stats["battles"], N.stats["deaths_war"]
         N._war(a, b, r)
@@ -268,7 +268,8 @@ class TestMonsterCombatFixes(unittest.TestCase):
     def test_monster_cannot_raid_across_sea(self):
         s, M = self.s, self.s.monsters
         m = M.new("オーク", self.st["x"], self.st["y"]); M.stats["spawned"] += 1
-        m["comp"] = -999                                                   # 別の陸地にいる魔物
+        for x in M.list:
+            x["comp"] = -999                                               # どの魔物も別の陸地にいる（fixture の他の魔物の襲撃を数えない）
         r0 = M.stats["raids"]
         for _ in range(50):
             M._raids()

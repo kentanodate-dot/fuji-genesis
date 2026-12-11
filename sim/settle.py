@@ -388,7 +388,7 @@ class Settlements:
         s = self.sim
         res = workers[s.job[workers] == G.J_RESEARCH]
         pol = st.get("policy")  # 国の方針: 研究・軍備
-        gain = float((1 + s.ability[res, G.F_RESEARCH] / 100).sum()) * (1.5 if pol == "研究" else 1.0)
+        gain = float((1 + s.ability[res, G.F_RESEARCH] / 100).sum()) * (1.5 if pol == "研究" else 1.0) * s.tech.research_mult(st)   # 電気・計算機
         st["research"] += gain
         st["research_now"] = st.get("research_now", 0.0) + gain   # 今回の研究（発明に使う）
         s.gain(res, G.F_RESEARCH, 3.0 if pol == "研究" else 2.0)

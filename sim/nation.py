@@ -385,7 +385,10 @@ class Nations:
         lv = G.level_of(s.exp[ad, G.F_COMBAT])
         w = np.where(s.job[ad] == G.J_HUNTER, 1.0, 0.3)
         val = float(((1 + s.ability[ad, G.F_COMBAT] / 50 + lv * 0.2) * w).sum())
-        return val * (1 - n["unrest"] * 0.5) * (1.3 if n["policy"] == "軍備" else 1.0), ad
+        from .tech import has
+        cap = self.capital(n)
+        gun = 1.4 if cap is not None and has(cap, 33) else 1.0     # 火薬
+        return val * (1 - n["unrest"] * 0.5) * (1.3 if n["policy"] == "軍備" else 1.0) * gun, ad
 
     def _diplomacy(self, a, b):
         s = self.sim

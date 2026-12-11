@@ -6,7 +6,8 @@
 - 伝播: 人の移住（知識は本人と一緒に動く）・商人の往来・条約のある国同士。秘匿の方針の国からは伝わりにくい
 - 天才（研究の才能 SS 以上）は前提が 1 つ欠けていても 3 倍の手間で挑める（資源の条件は省けない）
 - 医療: 病気による死亡（乳幼児・高齢者で高い）を、薬草学・医術・衛生・治癒魔法が減らす。種族別・年齢別に記録する
-- 文明の上限は現代相当。この表はその手前（近世相当）まで。後続の段階で表を足す
+- 文明の上限は現代相当（計算機・電気・抗生物質の段階まで。それより先は作らない）
+- 研究の方向: 集落の状況（飢え・病気・戦争・海・鉱脈・交易・国の方針）で、どの分野を先に研究するかが変わる（direction）
 """
 from __future__ import annotations
 
@@ -48,6 +49,17 @@ TECHS = {
     29: ("内燃機関", "交通", (28, 18), 6000, "ore"),
     30: ("飛行機", "交通", (29, 16), 9000, "ore"),
     31: ("転移魔法", "魔法", (18, 21), 7000, "mana"),
+    # ---- 近代〜現代相当（上限） ----
+    32: ("印刷", "知識", (9, 10), 2500, None),             # 文献から覚えやすい・写しが広まりやすい
+    33: ("火薬", "軍事", (13,), 3000, "ore"),              # 国の強さ 1.4 倍
+    34: ("蒸気機関", "動力", (13, 7), 3500, "ore"),        # 採掘 1.3 倍・鉄道の燃料半分
+    35: ("電気", "動力", (34, 16), 8000, "ore"),           # 研究 1.2 倍
+    36: ("化学肥料", "農業", (35, 1), 6000, None),          # 収穫 +0.3
+    37: ("予防接種", "医療", (6, 32), 6000, None),          # 病気の死亡 0.6 倍
+    38: ("抗生物質", "医療", (37, 35), 9000, None),         # さらに 0.6 倍
+    39: ("電信", "通信", (35, 9), 7000, "ore"),            # 国の中の教師の往来 2 倍
+    40: ("計算機", "知識", (35, 39), 15000, "ore"),        # 研究 1.3 倍（現代相当の上限）
+    41: ("魔導通信", "融合", (39, 21), 9000, "mana+ore"),  # 言葉の通じやすさが最低 0.8
 }
 NAME = {k: v[0] for k, v in TECHS.items()}
 BIT = {k: np.int64(1) << np.int64(k) for k in TECHS}
@@ -134,11 +146,11 @@ class Tech:
             if len(sts) < 2:
                 continue
             for a in sts:
-                if self.usable(a, 10) and s.rng.random() < 0.15:          # 教師の往来
+                if self.usable(a, 10) and s.rng.random() < 0.15 * (2.0 if has(a, 39) else 1.0):   # 教師の往来（電信で 2 倍）
                     b = sts[int(s.rng.integers(len(sts)))]
                     if b is not a:
                         self._teacher(a, b)
-                if has(a, 9) and int(a.get("books", 0)) and s.rng.random() < 0.05:   # 文献の写し
+                if has(a, 9) and int(a.get("books", 0)) and s.rng.random() < (0.15 if has(a, 32) else 0.05):   # 文献の写し（印刷で 3 倍）
                     b = sts[int(s.rng.integers(len(sts)))]
                     if b is not a and has(b, 9):
                         new = int(a["books"]) & ~int(b.get("books", 0))
@@ -177,7 +189,7 @@ class Tech:
             hold = (s.know[adults] & BIT[k]) != 0
             frac = float(hold.mean())
             # 師弟・親子: 持ち主が多いほど・学校があるほど覚えやすい。持ち主がいなくても文献から覚えられる（遅い）
-            p = (0.02 + 0.08 * frac) * school if held >> k & 1 else (0.01 * school if books >> k & 1 else 0.0)
+            p = (0.02 + 0.08 * frac) * school if held >> k & 1 else (0.01 * school * (2.0 if has(st, 32) else 1.0) if books >> k & 1 else 0.0)   # 印刷
             if p <= 0:
                 continue
             talent = 1.0 + s.ranks[adults, G.F_EDU] * 0.1
@@ -239,12 +251,7 @@ class Tech:
         if not cands:
             return
         if not st.get("target_tech") in [c[0] for c in cands]:
-            vals = st.setdefault("tech_v", {})
-            mag = float(s.ranks[res, G.F_MAGIC].mean())
-            def score(c):  # 安い・魔法の才能があれば魔法・学んだ価値（使って役に立ったか）・少しの好み
-                k = c[0]
-                return -c[1] / 1000 + (0.5 * (mag - 2) if k in MAGIC else 0) + vals.get(k, 0) + s.rng.random() * 0.3
-            st["target_tech"] = max(cands, key=score)[0]
+            st["target_tech"] = self.choose(st, cands, res, mem)
         k = st["target_tech"]
         cost = next(c[1] for c in cands if c[0] == k)
         leap = next(c[2] for c in cands if c[0] == k)
@@ -275,6 +282,18 @@ class Tech:
             s.event(f"世界で初めて「{NAME[k]}」が発明された（{st['name']}・{who}{'・天才の飛躍' if leap else ''}）",
                     settlement=st["id"], person=who)
         s.gain(np.array([who]), G.F_RESEARCH, 20.0)
+
+    def choose(self, st, cands, res, mem) -> int:
+        """次に研究する技術: 安い・魔法の才能があれば魔法・学んだ価値・研究の方向（状況）・少しの好み。"""
+        s = self.sim
+        vals = st.setdefault("tech_v", {})
+        mag = float(s.ranks[res, G.F_MAGIC].mean()) if len(res) else 2.0
+        dirw = self.direction(st, mem)
+        def score(c):
+            k = c[0]
+            return (-c[1] / 1000 + (0.5 * (mag - 2) if k in MAGIC else 0) + vals.get(k, 0) + 0.6 * dirw.get(TECHS[k][1], 0.0)
+                    + s.rng.random() * 0.3)
+        return max(cands, key=score)[0]
 
     def _accident(self, st, res):
         """魔法の研究の事故: まれに研究者がけがをし、ごくまれに亡くなる。"""
@@ -338,8 +357,42 @@ class Tech:
 
     # ---------- 効果 ----------
     def harvest_mult(self, st) -> float:
-        m = 1.0 + 0.10 * has(st, 0) + 0.15 * has(st, 1) + 0.05 * has(st, 19) + 0.10 * has(st, 18)
+        m = 1.0 + 0.10 * has(st, 0) + 0.15 * has(st, 1) + 0.05 * has(st, 19) + 0.10 * has(st, 18) + 0.30 * has(st, 36)
         return m
+
+    def research_mult(self, st) -> float:
+        """研究の速さ（電気・計算機）。"""
+        return (1.2 if has(st, 35) else 1.0) * (1.3 if has(st, 40) else 1.0)
+
+    def direction(self, st, mem) -> dict:
+        """研究の方向（分野ごとの重み）。集落の状況で決まり、記録する。"""
+        s = self.sim
+        w: dict[str, float] = {}
+        def add(f, v):
+            w[f] = w.get(f, 0.0) + v
+        if st.get("hungry_checks", 0) > 0:
+            add("農業", 1.0); add("保存", 0.5)
+        if len(mem) and float((s.sick[mem] > 0).mean()) > 0.05:
+            add("医療", 1.0)
+        nid = st.get("nation", -1)
+        if nid >= 0 and any(s.nations.rel[k]["war"] for k in s.nations.active if nid in k):
+            add("軍事", 1.0)
+        if s.ocean.coastal(st) is not None:
+            add("海洋", 0.3)
+        if s.magic.deposits_in(st) or s.underground.can_dig(st):
+            add("資源", 0.3)
+        if st.get("econ", 0) >= 2:
+            add("交通", 0.4); add("通信", 0.3)
+        pol = st.get("policy")
+        if pol == "研究":
+            add("知識", 0.5); add("動力", 0.3)
+        elif pol == "軍備":
+            add("軍事", 0.5)
+        if w:
+            top = max(w, key=w.get)
+            st["direction"] = top
+            self.stats[f"dir_{top}"] = self.stats.get(f"dir_{top}", 0) + 1
+        return w
 
     def medicine(self, st) -> float:
         """病気の死亡率に掛ける倍率（医療・治癒魔法で下がる）。"""
@@ -350,6 +403,7 @@ class Tech:
             m = 0.4
         elif has(st, 4):
             m = 0.7
+        m *= (0.6 if has(st, 37) else 1.0) * (0.6 if has(st, 38) else 1.0)   # 予防接種・抗生物質
         m *= st.get("bless_heal", 1.0)            # 癒しの神の加護
         if has(st, 17) and st.get("healing"):
             m *= 1 - 0.4 * float(st["healing"])   # 術者の数と適性による効き

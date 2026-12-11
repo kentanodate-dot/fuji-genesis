@@ -146,6 +146,9 @@ class Language:
         speak = np.isin(s.lang[mem], list(la)) | np.isin(s.lang2[mem], list(la))
         ratio = min(1.0, float(speak.sum()) / max(5.0, 0.1 * mem.size))
         f = 0.3 + 0.7 * ratio
+        from .tech import has
+        if f < 0.8 and has(st_b, 41):
+            f = 0.8                                          # 魔導通信
         if f < 0.8 and la & set(st_b.get("dicts", [])):
             f = 0.8                                          # 辞書が対応している言葉
         if f < 1.0 and self.translator(st_b, spend):

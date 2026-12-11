@@ -143,7 +143,7 @@ class Transport:
                 return self._use("航空", qty, 1.0, 0.1, True)
         r = self.rails.get(key)
         if road and r and r["done"] and self._cap(("rail", key), qty, RAIL_CAP):
-            fuel = qty * RAIL_FUEL_WOOD
+            fuel = qty * RAIL_FUEL_WOOD * (0.5 if has(src, 34) else 1.0)   # 蒸気機関で燃料半分
             if src["wood"] >= fuel:
                 src["wood"] -= fuel
                 self.stats["rail_fuel_wood"] += fuel
