@@ -23,7 +23,7 @@ def run_fast(seed, hours):
         while s.t < hours * 3600:
             s.step()
             if s.ticks % 600 == 0:
-                audits.append(s.economy.audit())
+                audits.append(s.economy.audit_ok())
         return s, audits
     finally:
         for k, v in saved[0].items():
@@ -61,8 +61,7 @@ class TestEconomy(unittest.TestCase):
 
     def test_audit_balances_all_along(self):
         for a in self.audits:                                            # 途中のどの時点でも、お金・預金・物資の収支が合う
-            for k, v in a.items():
-                self.assertLess(abs(v), 1e-3, k)
+            self.assertEqual(a, {})                                      # （総量の 100 万分の 1 を超えるずれがない）
 
     def test_money_only_from_mint(self):
         e = self.s.economy

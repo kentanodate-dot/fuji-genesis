@@ -486,6 +486,22 @@ class Economy:
         out["negative_cash"] = float(min(0.0, s.cash[: s.n].min() if s.n else 0.0))
         return out
 
+    def audit_scale(self) -> dict:
+        """各検算の「総量」（ずれを総量に対する割合で見るため。小数の丸め誤差と本当のずれを区別する）。"""
+        s, L = self.sim, self.log.stats
+        sc = {f"money_{c['id']}": max(1.0, c["minted"]) for c in self.cur}
+        sc.update(food=max(1.0, s.settle.stats["stored"] + L["arrived_food"]),
+                  wood=max(1.0, s.settle.stats["wood_cut"] + L["arrived_wood"]),
+                  tools=max(1.0, self.stats["tools_made"] + L["arrived_tools"]))
+        for g in ("food", "wood", "tools"):
+            sc[f"ship_{g}"] = max(1.0, L[f"shipped_{g}"])
+        return sc
+
+    def audit_ok(self, rel: float = 1e-6) -> dict:
+        """総量の 100 万分の 1 を超えるずれだけを返す（空なら正しい）。"""
+        a, sc = self.audit(), self.audit_scale()
+        return {k: v for k, v in a.items() if abs(v) > rel * sc.get(k, 1.0) + 1e-9}
+
     # ---------- 記録 ----------
     def gini(self, ids) -> float:
         s = self.sim

@@ -28,7 +28,8 @@ def run(seed: int, hours: float, every_h: float = 2, live: str | None = None) ->
         s.step()
         if s.t / 3600 >= nxt:
             row = s.snapshot()
-            row["audit"] = {k: round(float(v), 6) for k, v in s.economy.audit().items() if abs(v) > 1e-6}  # 収支のずれ（空なら正しい）
+            row["audit"] = {k: round(float(v), 6) for k, v in s.economy.audit().items() if abs(v) > 1e-6}  # 収支のずれ（絶対値）
+            row["audit_bad"] = {k: round(float(v), 6) for k, v in s.economy.audit_ok().items()}  # 総量の 100 万分の 1 超（空なら正しい）
             row["wall_s"] = round(time.time() - t0, 1); row["cpu_s"] = round(time.process_time() - c0, 1)
             row["rss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
             rows.append(row); nxt += every_h
