@@ -532,22 +532,36 @@ class Nations:
             if r["weary"] > 0.6:
                 self._peace(a, b, r, False)
             return
-        for side, ad, own, other in ((a, ada, sa, sb), (b, adb, sb, sa)):
-            k = int(round(ad.size * 0.03 * other / (own + other)))
-            if k:
-                w = np.where(s.job[ad] == G.J_HUNTER, 3.0, 1.0)
-                dead = s.rng.choice(ad, min(k, ad.size), replace=False, p=w / w.sum())
-                s.alive[dead] = False
-                self.stats["deaths_war"] += int(dead.size)
-            s.gain(ad[s.job[ad] == G.J_HUNTER], G.F_COMBAT, 3.0)
-        r["weary"] += 0.1
-        win, lose, ratio = (a, b, sa / sb) if sa >= sb else (b, a, sb / sa)
-        if ratio > 1.5 and s.rng.random() < 0.5:
+        # 個体戦闘: 互いに相手に近い集落から兵（実在の住民。狩人が先）を出して戦う。攻める側は a（宣戦した側）
+        atk, dfn = (a, b) if r.get("attacker", a["id"]) == a["id"] else (b, a)
+        front_d = min(self.sts(dfn), key=lambda x: min(abs(x["x"] - y["x"]) + abs(x["y"] - y["y"]) for y in self.sts(atk)))
+        res = s.combat.battle(self._troops(atk, front_d), self._troops(dfn, front_d), (front_d["x"], front_d["y"]), "war",
+                              names=(atk["name"], dfn["name"]))
+        r["weary"] += 0.1 + 0.02 * sum(res["dead"])
+        if res["winner"] is None:
+            return
+        win, lose = (atk, dfn) if res["winner"] == 0 else (dfn, atk)
+        lost_w, lost_l = (res["dead"][0], res["dead"][1]) if res["winner"] == 0 else (res["dead"][1], res["dead"][0])
+        ratio = (lost_l + 1) / (lost_w + 1)
+        if win is atk and ratio > 1.5 and s.rng.random() < 0.5:   # 攻めた側が大きく勝てば、前線の集落を奪う
             self._capture(win, lose)
         if not lose["alive"] or self.capital(lose) is None:
             return self._peace(win, lose, r, True, conquered=True)
         if r["weary"] > 0.6 and s.rng.random() < r["weary"] - 0.4:
             self._peace(win, lose, r, ratio > 2.0)
+
+    def _troops(self, n, near, k=40):
+        """兵: 前線（near）に近い集落の大人から、狩人・戦闘の能力が高い順に最大 k 人。"""
+        s = self.sim
+        sts = sorted(self.sts(n), key=lambda x: abs(x["x"] - near["x"]) + abs(x["y"] - near["y"]))[:3]
+        ids = np.nonzero(np.isin(s.settle.home[: s.n], [x["id"] for x in sts]) & s.alive[: s.n])[0]
+        ids = ids[s.adults(ids)]
+        if ids.size == 0:
+            return []
+        score = (s.job[ids] == G.J_HUNTER) * 100 + s.ability[ids, G.F_COMBAT] + s.rng.random(ids.size)
+        pick = ids[np.argsort(-score)[:k]]
+        home = {x["id"]: x for x in sts}
+        return [s.combat.person(int(i), home.get(int(s.settle.home[i]))) for i in pick]
 
     def _capture(self, win, lose):
         s = self.sim

@@ -218,7 +218,7 @@ class TestNations(unittest.TestCase):
         s = self.s
         born = s.stats["fuji_births"] + s.settle.stats["natural_births"]
         dead = (s.stats["deaths_starve"] + s.stats["deaths_age"] + s.nations.stats["deaths_war"]
-                + s.tech.stats["deaths_disease"] + s.tech.stats["deaths_magic"])  # 病死・魔法の事故も
+                + s.tech.stats["deaths_disease"] + s.tech.stats["deaths_magic"] + s.monsters.stats["deaths_monster"])  # 病死・魔法の事故・魔物も
         self.assertEqual(born - dead, int(s.alive[: s.n].sum()))  # 生まれた − 死んだ = 生きている
 
     def test_succession_picks_living_member(self):

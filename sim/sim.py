@@ -64,7 +64,7 @@ class Sim:
               "sex": np.int8, "last_birth": np.int64, "fail_x": np.int16, "fail_y": np.int16, "pref": np.float32, "job": np.int8,
               "cash": np.float64, "cur": np.int16, "deposit": np.float64,  # 所持金・持っている通貨（-1 なし）・預金
               "know": np.int64, "mana": np.float32, "mana_max": np.float32, "affinity": np.int8,  # 知っている技術（ビット）・魔力・属性
-              "hp": np.float32, "sick": np.int8}  # 体力（けが・戦闘）・病気（0 健康 1 病気）
+              "hp": np.float32, "sick": np.int8, "kills": np.int32}  # 体力（けが・戦闘）・病気（0 健康 1 病気 2 うつる病気）・倒した数
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32)}
 
@@ -102,6 +102,12 @@ class Sim:
         from .magic import Magic
         self.tech = Tech(self)
         self.magic = Magic(self)
+        from .ecology import Ecology
+        from .monsters import Monsters
+        from .combat import Combat
+        self.ecology = Ecology(self)
+        self.monsters = Monsters(self)
+        self.combat = Combat(self)
 
     # ---- 配列 ----
     def _grow(self, new_cap: int):
@@ -145,7 +151,7 @@ class Sim:
         self.job[i] = G.J_NONE
         self.cash[i], self.cur[i], self.deposit[i] = 0.0, -1, 0.0
         self.know[i] = 0
-        self.hp[i], self.sick[i] = 100.0, 0
+        self.hp[i], self.sick[i], self.kills[i] = 100.0, 0, 0
         if hasattr(self, "magic"):
             self.magic.born(i)
         self.ranks[i] = ranks if ranks is not None else G.draw_ranks(self.rng, 1)[0]
@@ -197,6 +203,8 @@ class Sim:
             self.magic.step()
             self.tech.disease()
             self.tech.nation_spread()
+            self.ecology.step()
+            self.monsters.step()
         self.nations.step(self.ticks)
         self.ticks += 1
         self.t += dt
@@ -345,5 +353,6 @@ class Sim:
                 "nations": self.nations.summary(), **self.nations.stats,
                 "economy": self.economy.summary(), **self.economy.stats, **self.economy.firms.stats, **self.economy.log.stats,
                 "tech": self.tech.summary(), "magic": self.magic.summary(), **self.tech.stats, **self.magic.stats,
+                "ecology": self.ecology.summary(), "monsters": self.monsters.summary(), **self.monsters.stats, **self.combat.stats,
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

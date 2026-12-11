@@ -534,6 +534,8 @@ class Economy:
         out["tools"] = tools - (self.stats["tools_made"] - self.stats["tools_worn"] - L["shipped_tools"] + L["arrived_tools"])
         out["negative_cash"] = float(min(0.0, s.cash[: s.n].min() if s.n else 0.0))
         out.update(s.magic.audit())   # 魔力・鉱物の収支
+        out.update(s.ecology.audit())  # 動物（野生＋家畜）
+        out.update(s.monsters.audit())  # 魔物の数
         fs = F.stats  # 未収金: 発生 = 払った + 貸倒れ + 残り
         out["receivables"] = fs.get("receivable_new", 0.0) - fs.get("receivable_paid", 0.0) - fs.get("receivable_lost", 0.0) - F.receivables()
         return out
@@ -544,6 +546,8 @@ class Economy:
         sc = {f"money_{c['id']}": max(1.0, c["minted"]) for c in self.cur}
         sc["receivables"] = max(1.0, self.firms.stats.get("receivable_new", 0.0))
         sc.update(s.magic.audit_scale())
+        sc.update(s.ecology.audit_scale())
+        sc["monsters"] = 1.0
         sc.update(food=max(1.0, s.settle.stats["stored"] + L["arrived_food"]),
                   wood=max(1.0, s.settle.stats["wood_cut"] + L["arrived_wood"]),
                   tools=max(1.0, self.stats["tools_made"] + L["arrived_tools"]))

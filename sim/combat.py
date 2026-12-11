@@ -1,0 +1,165 @@
+"""個体戦闘（Issue #2 B〜E、SPEC: 戦闘）。暫定の集団計算から、個体ごとの因果的な処理に移す。
+
+1 回の戦いは最大 12 ラウンド。戦場は 1 本の線（位置 x）で、両軍が向かい合う。
+- 隊列: 近接（剣・槍・魔物）は前、射手・魔法使いは後ろ。射程の外なら近づく（速さ 1）。射手・魔法使いは射程内なら動かない
+- 攻撃: 物理 = 攻撃力（能力・レベル・装備）× ゆらぎ − 防御。魔法 = 魔力 5 を使い、攻撃力の 2 倍（属性の相性で ±30%）
+- 地形: 守る側が森・山にいると受けるダメージ −20%
+- 補給: 空腹（70 以上）だと攻撃 −30%
+- 士気: 味方が倒れるたびに下がり、体力が 3 割を切った軍はさらに下がる。英雄（倒した数 5 以上）がいると下がりにくい。
+  0.3 を切った軍は撤退（生き残りは戦場を離れる）
+- けが: HP が減ったまま残り、0 以下で死亡。死亡は 1 回だけ数える（すでに死んでいる人は戦えない）
+- 記録: 戦いごとに ID。誰が誰を倒したか、死者、撤退、勝敗をイベントに残す（英雄・装備の履歴の材料）
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from . import growth as G
+from .world import T
+
+ROUNDS = 12
+# 属性の相性（攻撃側 → 守る側）。火>風>土>水>火、光は魔に強い（魔物の属性 5 = 魔）
+ADV = {(0, 2): 1.3, (2, 3): 1.3, (3, 1): 1.3, (1, 0): 1.3, (4, 5): 1.3}
+
+
+class Combat:
+    def __init__(self, sim):
+        self.sim = sim
+        self.battles = 0
+        self.log: list[dict] = []
+        self.stats = {"battles": 0, "combat_deaths_people": 0, "combat_deaths_monsters": 0, "retreats": 0, "spells": 0}
+
+    # ---------- 戦う人の能力 ----------
+    def person(self, i, st=None):
+        from .tech import has
+        s = self.sim
+        lv = float(G.level_of(s.exp[i, G.F_COMBAT]))
+        weapon = 0.5 if (st is not None and has(st, 13) and st.get("tools", 0) > 0) else 0.0    # 金属の武器（冶金）
+        mage = s.mana[i] >= 5 and (int(s.know[i]) >> 16 & 1)                                     # 魔法理論を知り魔力がある
+        archer = (s.job[i] == G.J_HUNTER) and s.bravery[i] < 0.6
+        return {"ref": ("p", int(i)), "atk": (5 + s.ability[i, G.F_COMBAT] / 10 + lv) * (1 + weapon),
+                "def": 1 + lv * 0.3 + weapon * 2, "range": 5 if mage else (4 if archer else 1), "mage": bool(mage),
+                "elem": int(s.affinity[i]), "hungry": bool(s.hunger[i] >= 70), "hero": int(s.kills[i]) >= 5}
+
+    def monster(self, m):
+        return {"ref": ("m", m["id"]), "atk": m["atk"], "def": m["def"], "range": m.get("range", 1), "mage": False,
+                "elem": m.get("element", 5), "hungry": m.get("hungry", False), "hero": False}
+
+    def hp(self, c):
+        k, i = c["ref"]
+        return float(self.sim.hp[i]) if k == "p" else self.sim.monsters.get(i)["hp"]
+
+    def set_hp(self, c, v):
+        k, i = c["ref"]
+        if k == "p":
+            self.sim.hp[i] = max(0.0, v)
+        else:
+            self.sim.monsters.get(i)["hp"] = max(0.0, v)
+
+    def alive(self, c):
+        k, i = c["ref"]
+        return bool(self.sim.alive[i]) if k == "p" else self.sim.monsters.get(i)["alive"]
+
+    # ---------- 戦い ----------
+    def battle(self, a: list[dict], b: list[dict], where: tuple[int, int], cause: str, names=("A", "B")) -> dict:
+        """a・b は person()/monster() の一覧。守る側は b。cause は死者の数え先（'war'・'monster'・'hunt'）。"""
+        s = self.sim
+        self.battles += 1
+        bid = self.battles
+        a = [c for c in a if self.alive(c)]
+        b = [c for c in b if self.alive(c)]
+        if not a or not b:
+            return {"id": bid, "winner": None, "dead": (0, 0)}
+        for side, xs in ((a, 0.0), (b, 10.0)):        # 隊列: 近接が前、射程の長い者は後ろ
+            d = 1 if xs == 0.0 else -1
+            for c in side:
+                c["x"] = xs - d * (c["range"] - 1) * 0.6
+                c["side"] = 0 if xs == 0.0 else 1
+                c["start_hp"] = self.hp(c)
+        terr = s.world.terrain[where[1], where[0]]
+        cover = 0.8 if terr in (T["森林"], T["山岳"]) else 1.0
+        morale = [1.0, 1.0]
+        size = [len(a), len(b)]
+        dead = [0, 0]
+        kills: list[tuple] = []
+        out = None
+        for rnd in range(ROUNDS):
+            every = [c for c in a + b if self.alive(c) and not c.get("fled")]
+            s.rng.shuffle(every)
+            for c in every:
+                if not self.alive(c) or c.get("fled"):
+                    continue
+                foes = [e for e in (b if c["side"] == 0 else a) if self.alive(e) and not e.get("fled")]
+                if not foes:
+                    break
+                t = min(foes, key=lambda e: abs(e["x"] - c["x"]))
+                dist = abs(t["x"] - c["x"])
+                if dist > c["range"]:
+                    c["x"] += np.sign(t["x"] - c["x"]) * min(1.0, dist - c["range"])
+                    continue
+                dmg = self._hit(c, t, cover if t["side"] == 1 else 1.0)
+                hp = self.hp(t) - dmg
+                self.set_hp(t, hp)
+                if hp <= 0:
+                    self._die(t, c, cause, bid)
+                    dead[t["side"]] += 1
+                    kills.append((c["ref"], t["ref"]))
+                    morale[t["side"]] -= 1.5 / max(1, size[t["side"]]) * (0.5 if any(x["hero"] for x in (a, b)[t["side"]] if self.alive(x)) else 1.0)
+            for k, side in enumerate((a, b)):
+                live = [c for c in side if self.alive(c) and not c.get("fled")]
+                if not live:
+                    morale[k] = 0
+                    continue
+                if sum(self.hp(c) for c in live) < 0.3 * sum(c["start_hp"] for c in side):
+                    morale[k] -= 0.1
+            if min(morale) < 0.3:
+                k = int(np.argmin(morale))
+                for c in (a, b)[k]:
+                    c["fled"] = True
+                self.stats["retreats"] += 1
+                out = 1 - k
+                break
+        if out is None:
+            la = sum(1 for c in a if self.alive(c)); lb = sum(1 for c in b if self.alive(c))
+            out = 0 if lb == 0 else (1 if la == 0 else (0 if morale[0] > morale[1] else 1))
+        self.stats["battles"] += 1
+        rec = {"id": bid, "t": s.t, "where": where, "cause": cause, "sides": names, "size": size, "dead": tuple(dead),
+               "winner": names[out], "kills": [(str(k), str(v)) for k, v in kills[:50]], "rounds": rnd + 1}
+        self.log = (self.log + [rec])[-300:]
+        s.event(f"戦い#{bid}（{names[0]} {size[0]} 対 {names[1]} {size[1]}）: {names[out]}の勝ち、倒れた者 {dead[0]}・{dead[1]}",
+                battle=bid)
+        return {"id": bid, "winner": out, "dead": tuple(dead), "rec": rec}
+
+    def _hit(self, c, t, cover):
+        s = self.sim
+        sup = 0.7 if c["hungry"] else 1.0
+        if c["mage"] and c["ref"][0] == "p" and s.mana[c["ref"][1]] >= 5:
+            s.magic.spend(np.array([c["ref"][1]]), 5.0)
+            self.stats["spells"] += 1
+            adv = ADV.get((c["elem"], t["elem"]), 1.0)
+            return max(1.0, c["atk"] * 2 * adv * sup * float(s.rng.uniform(0.8, 1.2))) * cover
+        return max(1.0, c["atk"] * sup * float(s.rng.uniform(0.8, 1.2)) - t["def"]) * cover
+
+    def _die(self, t, killer, cause, bid):
+        s = self.sim
+        k, i = t["ref"]
+        if k == "p":
+            if not s.alive[i]:
+                return
+            s.alive[i] = False                       # 死亡は 1 回だけ（ここでだけ数える）
+            self.stats["combat_deaths_people"] += 1
+            if cause == "war":
+                s.nations.stats["deaths_war"] += 1
+            else:
+                s.monsters.stats["deaths_monster"] += 1
+        else:
+            s.monsters.die(i, f"戦い#{bid}で倒された", killer=killer["ref"])
+            self.stats["combat_deaths_monsters"] += 1
+        kk, ki = killer["ref"]
+        if kk == "p":
+            s.kills[ki] += 1
+            s.gain(np.array([ki]), G.F_COMBAT, 10.0)
+            if s.kills[ki] in (5, 20, 100):
+                s.event(f"{ki} が戦いで {int(s.kills[ki])} 体を倒した（功績）", person=int(ki), battle=bid)
+        else:
+            s.monsters.get(ki)["kills"] += 1
