@@ -316,7 +316,7 @@ class Tech:
         if ca is None or cb is None:
             return
         for x, cx, cy in ((a, ca, cb), (b, cb, ca)):
-            if s.rng.random() > (0.02 if x.get("secret") else 0.1) * (1.0 if s.language.common(cx, cy) else 0.3):
+            if s.rng.random() > (0.02 if x.get("secret") else 0.1) * s.language.between(cx, cy):
                 continue
             new = int(cx.get("known", 0)) & ~int(cy.get("known", 0))
             ks = [k for k in TECHS if new >> k & 1 and all(has(cy, q) for q in TECHS[k][2])]

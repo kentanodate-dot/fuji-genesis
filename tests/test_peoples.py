@@ -135,8 +135,11 @@ class TestLanguage(Base):
         stranger = self.person(4); s.lang[stranger] = 4; s.lang2[stranger] = -1
         st["known"] = 0
         self.assertEqual(L.factor([stranger], st), 0.3)                # 言葉が通じなければ 3 割
-        st["known"] = int(BIT[9] | BIT[10] | BIT[22])                  # 辞書があれば
-        self.assertEqual(L.factor([stranger], st), 1.0)
+        st["known"] = int(BIT[9] | BIT[10] | BIT[22])                  # 辞書の技術だけでは足りず、
+        st["dicts"] = []
+        self.assertEqual(L.factor([stranger], st), 0.3)
+        st["dicts"] = [4]                                              # その言葉の辞書があれば 0.8
+        self.assertEqual(L.factor([stranger], st), 0.8)
 
     def test_ancient_script_and_past_life(self):
         s, L = self.s, self.s.language
@@ -145,14 +148,74 @@ class TestLanguage(Base):
         r = {"lang": 5}
         readers = self.mem[:2]
         s.lang[readers] = 0; s.lang2[readers] = -1
+        st["dicts"] = []
         self.assertEqual(L.read_speed(r, st, readers), 0.2)            # 知らない言葉はゆっくり
         i = int(readers[0])
         s.soul_of[i] = "soul-S1-P9"; s.awakened.add("soul-S1-P9")
         s.legends.souls_perm = {"soul-S1-P9": {"lang": 5}}
         self.assertEqual(L.read_speed(r, st, readers), 1.0)            # 前世の言葉なら読める
         s.legends.souls_perm["soul-S1-P9"]["lang"] = 3
-        self.assertEqual(L.read_speed(r, st, readers), 0.2)            # 前世で知らなかった言葉は読めない
+        self.assertLess(L.read_speed(r, st, readers), 0.3)             # 前世で知らなかった言葉は（研究の分しか）読めない
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWeightsAndLanguageFixes(Base):
+    """GPT_TASK:008-1・2。"""
+    def test_weights_twelve_seasons_constraints(self):
+        from sim.peoples import FLOOR, MAX_STEP
+        P = self.s.peoples
+        n = len(SPECIES)
+        bias = np.zeros(n); bias[UNDEAD] = 1.0                       # 不死族だけが栄える極端な期が続いても
+        new_sp = PAIR_ID[(1, 4)]
+        for season in range(12):
+            if season == 5:
+                P.recognized[new_sp] = {"name": "試験の民"}           # 途中で新種族が認められる
+            prev = P.fuji_w.copy()
+            w = P.next_weights(score=bias)
+            self.assertAlmostEqual(float(w.sum()), 1.0, places=9)
+            self.assertLessEqual(float(np.abs(w - prev).max()), MAX_STEP + FLOOR + 1e-9)   # 1 期の変化は ±3 ポイント（新種族は最低枠ぶん）
+            ever = [k for k in range(n) if k < N_BASE or k in P.recognized]
+            self.assertTrue(all(w[k] >= min(FLOOR, 0.2 / len(ever)) - 1e-12 for k in ever))   # 最低の確率
+            P.fuji_w = w
+        self.assertLess(float(P.fuji_w[UNDEAD]), 0.01 + 12 * MAX_STEP + 1e-9)
+        self.assertGreater(float(P.fuji_w[new_sp]), 0.0)              # 認められた新種族が加わる
+
+    def test_interpreters_not_one_for_all(self):
+        s, L, st = self.s, self.s.language, self.st
+        mem = self.mem
+        s.lang[mem] = 0; s.lang2[mem] = -1
+        st["known"] = 0; st["dicts"] = []
+        stranger = self.person(4); s.lang[stranger] = 4; s.lang2[stranger] = -1
+        s.lang2[int(mem[0])] = 4                                        # 通訳が 1 人だけ
+        f = L.factor([stranger], st, spend=False)
+        self.assertLess(f, 1.0)                                        # 1 人いれば全員が分かる、にはしない
+        self.assertGreater(f, 0.3)
+
+    def test_dictionary_only_for_its_language_and_magic_costs(self):
+        s, L, st = self.s, self.s.language, self.st
+        mem = self.mem
+        s.lang[mem] = 0; s.lang2[mem] = -1
+        st["known"] = 0; st["dicts"] = [4]
+        a = self.person(4); s.lang[a] = 4; s.lang2[a] = -1
+        b = self.person(5); s.lang[b] = 5; s.lang2[b] = -1
+        self.assertEqual(L.factor([a], st, spend=False), 0.8)          # 辞書がある言葉
+        self.assertEqual(L.factor([b], st, spend=False), 0.3)          # 辞書がない言葉
+        st["known"] = int(BIT[21]); c = int(mem[1]); s.know[c] |= BIT[21]; s.mana_max[c] = s.mana[c] = 10.0
+        used = s.magic.stats["p_used"]
+        self.assertEqual(L.factor([b], st), 1.0)                       # 翻訳魔法は
+        self.assertAlmostEqual(s.magic.stats["p_used"] - used, 3.0)    # 魔力 3 を使う
+        self.assertEqual(s.economy.audit_ok(), {})
+
+    def test_ancient_script_research_speeds_up(self):
+        s, L, st = self.s, self.s.language, self.st
+        st["known"] = 0; st["dicts"] = []
+        readers = self.mem[:2]; s.lang[readers] = 0; s.lang2[readers] = -1
+        r = {"lang": 5}
+        first = L.read_speed(r, st, readers)
+        for _ in range(150):
+            last = L.read_speed(r, st, readers)
+        self.assertEqual(first, 0.2)
+        self.assertGreater(last, 0.9)                                  # 比べて研究を重ねると読めるようになる

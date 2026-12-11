@@ -233,6 +233,38 @@ class TestSeasonRunner(unittest.TestCase):
                 SS.run_seasons(2, 2, out, limit_h=0.05)                 # 再起動しても移行しない
             self.assertFalse((out / "legacy_S1.pkl.gz").exists())
 
+    def test_resume_from_unfinished_and_checks(self):
+        """途中の状態から続ける・使えない引き継ぎでは止まる（008-3）。"""
+        from sim import seasons as SS
+        from sim.season import NotExtinct
+        with Short(), tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            with self.assertRaises(NotExtinct):
+                SS.run_seasons(6, 1, out, limit_h=0.05)
+            r = SS.run_seasons(6, 1, out)                              # 上限なしで、途中の状態から続ける
+            self.assertTrue(r[0].get("resumed_from_unfinished"))
+            self.assertTrue((out / "legacy_S1.pkl.gz").exists())
+            self.assertIsNotNone(SS.load_legacy(out, 1, 6))
+            with self.assertRaises(SS.LegacyError):
+                SS.load_legacy(out, 1, 7)                              # 別の seed の引き継ぎは使わない
+            h = out / "history_S1.jsonl"
+            h.write_text(h.read_text()[:-200])                         # 歴史が欠けたら
+            with self.assertRaises(SS.LegacyError):
+                SS.load_legacy(out, 1, 6)                              # 完成扱いにしない
+            with self.assertRaises(SS.LegacyError):
+                SS.run_seasons(6, 2, out)                              # 回し直さずに止まる
+
+    def test_both_broken_stops(self):
+        from sim import seasons as SS
+        with Short(), tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            SS.run_seasons(8, 1, out)
+            (out / "legacy_S1.pkl.gz").write_bytes(b"x")
+            (out / "legacy_S1.pkl.gz.bak").write_bytes(b"y")
+            with self.assertRaises(SS.LegacyError):
+                SS.run_seasons(8, 2, out)                              # 両方壊れたら止める（作り直さない）
+            self.assertFalse((out / "legacy_S2.pkl.gz").exists())
+
     def test_history_ids_and_people(self):
         import json
         from sim import seasons as SS
@@ -299,7 +331,7 @@ class TestSeasonRunner(unittest.TestCase):
             self.assertFalse(r1[0].get("skipped"))
             self.assertTrue((out / "legacy_S1.pkl.gz").exists() and (out / "history_S1.jsonl").exists())
             (out / "legacy_S1.pkl.gz").write_bytes(b"broken")              # 本番のファイルが壊れても
-            lg = SS.load_legacy(out, 1)
+            lg = SS.load_legacy(out, 1, 2)
             self.assertIsNotNone(lg)                                       # 予備から戻せる
             r2 = SS.run_seasons(2, 2, out)                                 # 再起動
             self.assertTrue(r2[0].get("skipped"))                          # 終わったシーズンは回し直さない

@@ -252,6 +252,7 @@ def make_legacy(sim) -> dict:
         v["exp"] = s.exp[i].copy()
         v["job"] = int(s.job[i])                               # 前世の職業（目覚めの条件に使う）
         v["lang"] = int(s.lang[i])                             # 前世の言葉（古代文字を読める）
+        v["lang2"] = int(s.lang2[i])
     for g in s.religion.gods:                                  # 神格化は魂 ID に結びつける
         h = g.get("hero")
         if h is not None and not isinstance(h, str):

@@ -4,8 +4,14 @@
 - 世代: 混血の子は 親の世代 + 1。3 世代以上・50 人以上の混血は新種族として認める（名前・認めた時を記録し、次の期の富士出生に加わる）
 - 不死族: 毎回 1 の魔力で生きる（土地の魔力、なければ自分の蓄え。不死族の蓄えは回復しない）。どちらもなければ弱り、体力が尽きれば死ぬ（死因「魔力の枯渇」）。病気にならない
 - 絶滅: その期の中で、いた種族がいなくなれば記録する。次の期にまた富士山から生まれることはあり得る（保証しない）
-- 富士出生の重み: 期の終わりに「前の重み × 0.7 + その期の人口の最大の割合 × 0.3」。出たことのある種族には最低の確率（0.5%）を残す
-  （最低の確率の合計は 20% まで）。合計は 1。総出生 7200/期・固定の種族比率なし・才能の累積強化なし
+- 富士出生の重み（調整案。SPEC の確定変更ではない）: 期の終わりに種族ごとの評価を作る
+    評価 = 期を通した人口の割合（平時の時間平均）× 0.6 ＋ 活動の実績 × 0.4
+    活動の実績 = 生まれた数あたりの生きた時間（相対）・集落で暮らした割合・飢えと魔力切れの死の少なさ・発明と英雄（文明への貢献）
+    環境: 次の期の魔力の濃さで不死族の評価を補正（魔力が薄ければ下がる）
+    数の少ない種族（生まれた数が少ない）は前の重みに寄せて平滑化（低サンプル）
+    次の重み = 前の重み × 0.7 ＋ 評価 × 0.3、ただし 1 期の変化は ±3 ポイントまで。出たことのある種族には最低 0.5%（合計 20% まで）。
+    正規化の後でも 変化幅・最低の確率・合計 1 が守られるよう、繰り返して調整する。総出生 7200/期・固定の種族比率なし
+- 不死族の暫定値: 繁殖なし・老衰なし・需要は 10 分ごとに魔力 1（土地 → 蓄え）。魔力切れの死は、場所（富士山からの距離）と周りの魔力の容量を記録して原因を測る
 """
 from __future__ import annotations
 
@@ -14,6 +20,8 @@ import numpy as np
 from .species import BASE, N_BASE, PAIR_ID, SPECIES, UNDEAD
 
 GEN_NEW = 3
+MAX_STEP = 0.03          # 1 期の重みの変化の上限（調整案）
+SMOOTH_K = 50.0          # 低サンプルの平滑化（生まれた数がこれくらいで半分ずつ）
 POP_NEW = 50
 FLOOR = 0.005
 FLOOR_CAP = 0.2
@@ -38,15 +46,35 @@ class Peoples:
         self.seen: set[int] = set()                  # この期に一度でもいた種族
         self.peak: dict[int, int] = {}
         self.extinct: dict[int, float] = {}
+        n = len(SPECIES)
+        self.acc = np.zeros(n)            # 平時の人口の時間合計（10 分ごとの人数の合計）
+        self.acc_settled = np.zeros(n)    # 集落で暮らした人数の時間合計
+        self.births = np.zeros(n)         # 生まれた数（富士＋自然）
+        self.deaths = np.zeros(n)
+        self.bad_deaths = np.zeros(n)     # 飢え・魔力切れで死んだ数（資源の不足）
+        self.checks = 0
+        self.mana_deaths_where: list[tuple] = []
         self.stats = {"hybrid_births": 0, "throwbacks": 0, "new_species": 0, "undead_mana": 0.0, "undead_land_mana": 0.0,
-                      "deaths_mana": 0, "species_extinct": 0}
+                      "deaths_mana": 0, "species_extinct": 0, "undead_deficit": 0}
 
     # ---------- 出生 ----------
     def fuji_species(self) -> int:
         s = self.sim
         return int(s.rng.choice(len(SPECIES), p=self.fuji_w))
 
+    def on_death(self, ids, cause):
+        s = self.sim
+        sp = s.species[np.atleast_1d(np.asarray(ids, int))]
+        np.add.at(self.deaths, sp, 1)
+        if cause in (2, 8):
+            np.add.at(self.bad_deaths, sp, 1)
+
     def set_blood(self, i, sp, mother=-1, father=-1):
+        r = self._set_blood(i, sp, mother, father)
+        self.births[r] += 1
+        return r
+
+    def _set_blood(self, i, sp, mother=-1, father=-1):
         s = self.sim
         if mother >= 0 and father >= 0:
             b = (s.blood[mother] + s.blood[father]) / 2
@@ -93,6 +121,12 @@ class Peoples:
                 self.stats["undead_mana"] += 1.0
             else:
                 s.hp[i] -= 25.0
+                self.stats["undead_deficit"] += 1
+                if s.hp[i] <= 0:                          # 魔力切れの死の場所と周りの魔力の容量（原因の測定）
+                    fx, fy = s.world.fuji
+                    y0, x0 = max(0, int(s.y[i]) - 2), max(0, int(s.x[i]) - 2)
+                    self.mana_deaths_where.append((int(abs(int(s.x[i]) - fx) + abs(int(s.y[i]) - fy)),
+                                                   round(float(s.magic.cap[y0:y0 + 5, x0:x0 + 5].sum()), 1), s.endtimes.phase))
                 if s.hp[i] <= 0:
                     s.alive[i] = False
                     s.mark_dead(np.array([i]), 8)
@@ -104,6 +138,12 @@ class Peoples:
         ids = np.nonzero(s.alive[: s.n])[0]
         cnt = np.bincount(s.species[ids], minlength=len(SPECIES)) if ids.size else np.zeros(len(SPECIES), int)
         tot = max(1, ids.size)
+        if s.endtimes.phase == "平時":                     # 評価は平時の暮らしで（終焉の時期は含めない）
+            self.acc += cnt
+            st_ids = ids[s.settle.home[ids] >= 0]
+            if st_ids.size:
+                self.acc_settled += np.bincount(s.species[st_ids], minlength=len(SPECIES))
+            self.checks += 1
         for sp in np.nonzero(cnt)[0]:
             sp = int(sp)
             self.seen.add(sp)
@@ -126,18 +166,63 @@ class Peoples:
                 s.event(f"新しい種族「{name}」が生まれた（{SPECIES[sp]['name']}が {GEN_NEW} 世代以上続き {m.size} 人）")
 
     # ---------- 期の終わり ----------
-    def next_weights(self):
-        """次の期の富士出生の重み: 前の重み × 0.7 ＋ この期の最大の割合 × 0.3。出たことのある種族に最低の確率。合計 1。"""
-        share = np.zeros(len(SPECIES))
-        for sp, v in getattr(self, "share", {}).items():
-            if sp < N_BASE or sp in self.recognized:
-                share[sp] = v
-        w = 0.7 * self.fuji_w + 0.3 * (share / share.sum() if share.sum() > 0 else self.fuji_w)
-        ever = [sp for sp in range(len(SPECIES)) if sp < N_BASE or sp in self.recognized]
-        floor = min(FLOOR, FLOOR_CAP / max(1, len(ever)))
-        for sp in range(len(SPECIES)):
-            w[sp] = max(w[sp], floor) if sp in ever else 0.0
-        return w / w.sum()
+    def evaluate(self):
+        """種族ごとの評価（合計 1）。期を通した人口の割合と活動の実績、次の期の環境、低サンプルの平滑化。"""
+        s = self.sim
+        n = len(SPECIES)
+        ever = np.array([sp < N_BASE or sp in self.recognized for sp in range(n)])
+        share = self.acc / self.acc.sum() if self.acc.sum() > 0 else self.fuji_w.copy()
+        b = np.maximum(self.births, 1.0)
+        life = self.acc / b                                  # 生まれた数あたりの生きた時間（相対）
+        life = life / life[ever].max() if life[ever].max() > 0 else life
+        settled = np.where(self.acc > 0, self.acc_settled / np.maximum(self.acc, 1e-9), 0.0)
+        bad = 1 - np.minimum(1.0, self.bad_deaths / b)       # 飢え・魔力切れの少なさ
+        contrib = np.zeros(n)
+        for f in s.tech.first.values():                      # 文明への貢献: 世界初の発明・英雄
+            if 0 <= f["person"] < s.n:
+                contrib[int(s.species[f["person"]])] += 1
+        for h in s.legends.heroes:
+            contrib[int(s.species[h])] += 2
+        contrib = contrib / contrib.max() if contrib.max() > 0 else contrib
+        act = (life * 0.3 + settled * 0.3 + bad * 0.2 + contrib * 0.2) * (self.births > 0)
+        act = act / act[ever].sum() if act[ever].sum() > 0 else act
+        score = 0.6 * share + 0.4 * act
+        dens = float(s.magic.cap.mean()) / max(1e-9, float(getattr(s.magic, "cap0_mean", 0) or s.magic.cap.mean()))
+        score[UNDEAD] *= min(1.0, max(0.3, dens))            # 次の期の魔力の濃さ（不死族の糧）
+        k = SMOOTH_K                                          # 数の少ない種族は前の重みに寄せる
+        score = (self.births * score + k * self.fuji_w) / (self.births + k)
+        score = np.where(ever, score, 0.0)
+        return score / score.sum() if score.sum() > 0 else self.fuji_w.copy()
+
+    def next_weights(self, score=None):
+        """次の期の富士出生の重み（1 期 ±3 ポイント・最低 0.5%・合計 1 を、正規化の後でも守る）。"""
+        n = len(SPECIES)
+        prev = self.fuji_w
+        ever = np.array([sp < N_BASE or sp in self.recognized for sp in range(n)])
+        floor = min(FLOOR, FLOOR_CAP / max(1, int(ever.sum())))
+        w = 0.7 * prev + 0.3 * (self.evaluate() if score is None else score)
+        lo = np.where(ever, np.maximum(floor, prev - MAX_STEP), 0.0)
+        hi = np.where(ever, np.where(prev > 0, prev + MAX_STEP, MAX_STEP + floor), 0.0)   # 新しく加わった種族は 0 から
+        lo = np.minimum(lo, hi)
+        for _ in range(200):
+            w = np.clip(w, lo, hi)
+            gap = 1.0 - w.sum()
+            if abs(gap) < 1e-12:
+                break
+            room = (hi - w) if gap > 0 else (w - lo)          # 合計 1 に、範囲を守ったまま配る
+            if room.sum() <= 1e-15:
+                break
+            w = w + gap * room / room.sum()
+        return w
+
+    def report(self):
+        """種族ごとの記録（評価の材料）: 平均の人口・生まれた数・死んだ数・資源不足の死・集落の割合。"""
+        n = len(SPECIES)
+        avg = self.acc / max(1, self.checks)
+        return {SPECIES[k]["name"]: {"平均人口": round(float(avg[k]), 1), "生まれた": int(self.births[k]), "死んだ": int(self.deaths[k]),
+                                     "飢え・魔力切れ": int(self.bad_deaths[k]),
+                                     "集落の割合": round(float(self.acc_settled[k] / self.acc[k]), 3) if self.acc[k] else None}
+                for k in range(n) if self.births[k] or self.acc[k]}
 
     def summary(self):
         s = self.sim

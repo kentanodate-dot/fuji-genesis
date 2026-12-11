@@ -3,10 +3,13 @@
 - 言語の種類: 基本の 7 種族にそれぞれの言葉（種族語）。混血の子は母の言葉。国ができてしばらくすると国の言葉が分かれる（派生元を記録）
 - 文字: 文字を知る国・集落の言葉は書ける（script）。遺跡の文献はその集落の言葉で書かれる
 - 共通語: 言葉の違う集落の間で交易（商人・物々交換）が重なると、その 2 つの言葉の共通語が生まれ、商人が覚える
-- 翻訳: 技術「翻訳魔法」（魔法理論・魔力）と「辞書」（文字・学校）。知っている集落は、どの言葉でも理解できる
-- 言葉の壁: 知識の伝わり方（商人・教師・条約）は、共通の言葉か翻訳がなければ 3 割に。条約の信用の上がり方は半分に
-- 古代文字: 遺跡の言葉を知る（または翻訳できる）なら普通の速さ、知らなければ 5 分の 1 の速さで解読。
-  前世の記憶に目覚めた転生者は、前世の言葉を読める（前世で知らなかった言葉は読めない）
+- 通じやすさ（0.3〜1）: 相手の言葉を話す人（通訳）が集落にどれだけいるか（10% か 5 人で満額）。1 人いれば全員が分かる、にはしない
+- 辞書: 技術「辞書」を知る集落は、交易・教師で接した言葉ごとに、文字の読める研究者が少しずつ辞書を作る（対応した言葉だけ 0.8）
+- 翻訳魔法: 技術「翻訳魔法」を知り魔力のある術者が、魔力 3 を使って通じさせる（その時だけ 1）
+- 言葉の壁: 知識の伝わり方（商人・教師・条約）と信用の育ち方に、通じやすさを掛ける
+- 古代文字: 遺跡の言葉を知る人がいれば普通の速さ。知らなくても、文字の読める研究者が比べて研究を重ねると
+  少しずつ速くなる（0.2 → 1）。辞書が対応していれば 0.8、翻訳魔法なら 1（魔力を使う）。
+  前世の記憶に目覚めた転生者は、前世の主な言葉・2 つ目の言葉を読める（前世で知らなかった言葉は読めない）
 - 死語: 話す人がいなくなった言葉は死語として記録（遺跡の文献には残る）
 """
 from __future__ import annotations
@@ -48,6 +51,7 @@ class Language:
     def step(self):
         self._settlements()
         self._nations()
+        self.build_dicts()
         self._dead()
 
     def _settlements(self):
@@ -107,30 +111,83 @@ class Language:
     # ---------- 言葉が通じるか ----------
     def langs_of(self, ids):
         s = self.sim
-        ids = np.asarray(ids)
+        ids = np.asarray(ids, int)
         if ids.size == 0:
             return set()
         return set(np.unique(s.lang[ids]).tolist()) | set(np.unique(s.lang2[ids][s.lang2[ids] >= 0]).tolist())
 
-    def translates(self, st) -> bool:
-        from .tech import has
-        return bool(st) and (has(st, T_DICTIONARY) or has(st, T_TRANSLATE_MAGIC))
-
-    def factor(self, a_ids, st_b) -> float:
-        """a の人々（の言葉）と、集落 b の言葉が通じるか。通じなければ 0.3（翻訳があれば 1）。"""
+    def members(self, st):
         s = self.sim
+        return np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
+
+    def translator(self, st, spend=True) -> bool:
+        """翻訳魔法の術者がいれば、魔力 3 を使って通じさせる。"""
+        from .tech import has
+        s = self.sim
+        if not has(st, T_TRANSLATE_MAGIC):
+            return False
+        who = s.magic.casters(st, T_TRANSLATE_MAGIC, 3.0)
+        if who.size == 0:
+            return False
+        if spend:
+            s.magic.spend(who[:1], 3.0)
+            self.stats["translations"] = self.stats.get("translations", 0) + 1
+        return True
+
+    def factor(self, a_ids, st_b, spend=True) -> float:
+        """a の人々の言葉が、集落 b でどれだけ通じるか（0.3〜1）。"""
         if st_b is None:
             return 1.0
-        mem = np.nonzero((s.settle.home[: s.n] == st_b["id"]) & s.alive[: s.n])[0]
-        if self.langs_of(a_ids) & self.langs_of(mem) or self.translates(st_b):
+        s = self.sim
+        la = self.langs_of(a_ids)
+        mem = self.members(st_b)
+        if mem.size == 0 or not la:
             return 1.0
-        self.stats["barrier_blocks"] += 1
-        return 0.3
+        speak = np.isin(s.lang[mem], list(la)) | np.isin(s.lang2[mem], list(la))
+        ratio = min(1.0, float(speak.sum()) / max(5.0, 0.1 * mem.size))
+        f = 0.3 + 0.7 * ratio
+        if f < 0.8 and la & set(st_b.get("dicts", [])):
+            f = 0.8                                          # 辞書が対応している言葉
+        if f < 1.0 and self.translator(st_b, spend):
+            f = 1.0
+        if f < 1.0:
+            self.stats["barrier_blocks"] += 1
+        self._contact(st_b, la)
+        return f
+
+    def between(self, st_a, st_b) -> float:
+        return self.factor(self.members(st_a), st_b, spend=False)
 
     def common(self, st_a, st_b) -> bool:
+        return self.between(st_a, st_b) >= 0.8
+
+    def _contact(self, st, langs):
+        c = st.setdefault("contacts", [])
+        for l in langs:
+            if l != st.get("lang") and l not in c:
+                c.append(l)
+
+    def build_dicts(self):
+        """辞書を知る集落: 接した言葉ごとに、文字の読める研究者が少しずつ辞書を作る。"""
+        from .tech import BIT, has
         s = self.sim
-        ma = np.nonzero((s.settle.home[: s.n] == st_a["id"]) & s.alive[: s.n])[0]
-        return self.factor(ma, st_b) >= 1.0
+        for st in s.settle.list:
+            if not st["alive"] or not has(st, T_DICTIONARY):
+                continue
+            mem = self.members(st)
+            res = mem[(s.job[mem] == 5) & ((s.know[mem] & BIT[9]) != 0)]
+            if res.size == 0:
+                continue
+            prog = st.setdefault("dict_prog", {})
+            d = st.setdefault("dicts", [])
+            for l in st.get("contacts", []):
+                if l in d:
+                    continue
+                prog[l] = prog.get(l, 0.0) + 0.02 * min(3, res.size)
+                if prog[l] >= 1.0:
+                    d.append(l)
+                    self.stats["dicts"] = self.stats.get("dicts", 0) + 1
+                    s.event(f"{st['name']}が{self.langs[l]['name']}の辞書を作った", settlement=st["id"])
 
     # ---------- 共通語 ----------
     def on_trade(self, st_a, st_b, merchants=()):
@@ -153,16 +210,24 @@ class Language:
 
     # ---------- 古代文字 ----------
     def read_speed(self, ruin, st, readers) -> float:
-        """遺跡の言葉を知る（または翻訳・前世の記憶）なら 1、知らなければ 0.2。"""
+        """遺跡の言葉を知る人がいれば 1。知らなくても研究を重ねると 0.2 → 1。辞書が対応 0.8、翻訳魔法 1、前世の言葉 1。"""
         s = self.sim
         rl = ruin.get("lang")
-        if rl is None or self.translates(st) or rl in self.langs_of(readers):
+        if rl is None or rl in self.langs_of(readers):
             return 1.0
         for i in readers:
             k = s.soul_of.get(int(i))
-            if k and k in s.awakened and s.legends.souls_perm.get(k, {}).get("lang") == rl:
-                return 1.0                               # 前世で使っていた言葉
-        return 0.2
+            v = s.legends.souls_perm.get(k, {}) if k else {}
+            if k in s.awakened and rl in (v.get("lang"), v.get("lang2")):
+                return 1.0                               # 前世で使っていた言葉（主・2 つ目）
+        study = ruin.get("study", 0.0)
+        ruin["study"] = min(1.0, study + 0.01)           # 比べて研究を重ねる（知らない言葉でも少しずつ）
+        sp = 0.2 + 0.8 * study
+        if rl in st.get("dicts", []):
+            sp = max(sp, 0.8)
+        if sp < 1.0 and self.translator(st):
+            sp = 1.0
+        return sp
 
     def summary(self):
         s = self.sim

@@ -225,6 +225,7 @@ class Sim:
         """亡くなった時刻と死因を記録する（死因の番号は DEATH）。人物の生涯の記録（博物館）に使う。"""
         self.died_t[ids] = self.t
         self.cause[ids] = cause
+        self.peoples.on_death(ids, cause)                 # 種族ごとの死の記録（富士出生の重みの評価）
 
     def event(self, text: str, **kw):
         self.events.append({"t": self.t, "text": text, **kw})

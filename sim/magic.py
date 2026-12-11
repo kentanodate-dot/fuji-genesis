@@ -33,6 +33,7 @@ class Magic:
         d = np.hypot(xs - fx, ys - fy)
         base = 2.0 + 18.0 * np.exp(-d / 40) + 6.0 * (w.terrain == T["山岳"]) + rng.random((w.h, w.w)) * 2
         self.cap = np.where(w.walkable, base, 0.0).astype(np.float64)
+        self.cap0_mean = float(self.cap.mean())          # 最初の魔力の濃さ（種族の評価の環境の基準）
         self.mana = self.cap * 0.5
         self.initial = float(self.mana.sum())
         self.stats = {"mana_regen": 0.0, "mana_used": 0.0, "cooled_food": 0.0, "heal_checks": 0, "ore_mined": 0.0, "ore_used": 0.0,

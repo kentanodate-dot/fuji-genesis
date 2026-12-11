@@ -8,12 +8,16 @@
   3. 引き継ぎ legacy_S{N}.pkl.gz を一時ファイルに書いて置き換え、同じ内容を .bak にも書く
   4. 次のシーズンは legacy_S{N} から作る
 再起動した時: legacy_S{N} があればシーズン N は終わっているので、回し直さない（同じシーズンを二重に進めない）。
-legacy が壊れていれば .bak から読む。pickle なので、このフォルダ（信頼できるローカル）以外からは読まない。
+  途中で止めた状態（state_S{N}_unfinished）があれば、そこから続ける（新しく作り直さない）。
+引き継ぎの確認: 形式・seed・期の番号・全滅・永続の歴史ファイルの有無と指紋（sha256）。合わなければ使わない。
+  本番も予備も使えなければ LegacyError で止める（終わった期を勝手に回し直さない・上書きしない）。
+pickle なので、このフォルダ（信頼できるローカル）以外からは読まない。
 """
 from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import os
 import pickle
@@ -33,22 +37,88 @@ def _write(path: Path, obj):
     os.replace(tmp, path)
 
 
-def load_legacy(out: Path, n: int):
-    """legacy_S{n} を読む。壊れていれば予備（.bak）から。どちらもなければ None。"""
-    for p in (out / f"legacy_S{n}.pkl.gz", out / f"legacy_S{n}.pkl.gz.bak"):
-        if not p.exists():
-            continue
-        try:
-            with gzip.open(p, "rb") as f:
-                return pickle.load(f)
-        except Exception:
-            continue
+class LegacyError(Exception):
+    """引き継ぎファイルが使えない（壊れている・別の seed・全滅していない・歴史が欠けている）。止める。"""
+
+
+def sha(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def check_legacy(lg, out: Path, n: int, seed) -> str | None:
+    """使えない理由（なければ None）。"""
+    if not isinstance(lg, dict) or lg.get("version") != 1:
+        return "形式が違う"
+    if lg.get("season") != n:
+        return f"期の番号が違う（{lg.get('season')}）"
+    if seed is not None and lg.get("seed") != seed:
+        return f"seed が違う（{lg.get('seed')}）"
+    c = lg.get("checks", {})
+    if not c.get("extinct"):
+        return "全滅していない引き継ぎ"
+    hp = out / f"history_S{n}.jsonl"
+    if not hp.exists():
+        return "永続の歴史ファイルがない"
+    if c.get("history_sha") != sha(hp):
+        return "永続の歴史ファイルが引き継ぎと合わない（欠損・書き換え）"
     return None
 
 
+def load_legacy(out: Path, n: int, seed=None):
+    """legacy_S{n} を読んで確かめる。だめなら予備（.bak）。両方なければ None、あるのに使えなければ LegacyError。"""
+    why = []
+    paths = [out / f"legacy_S{n}.pkl.gz", out / f"legacy_S{n}.pkl.gz.bak"]
+    if not any(p.exists() for p in paths):
+        return None
+    for p in paths:
+        if not p.exists():
+            why.append(f"{p.name}: ない")
+            continue
+        try:
+            with gzip.open(p, "rb") as f:
+                lg = pickle.load(f)
+        except Exception as e:
+            why.append(f"{p.name}: 読めない（{type(e).__name__}）")
+            continue
+        bad = check_legacy(lg, out, n, seed)
+        if bad is None:
+            return lg
+        why.append(f"{p.name}: {bad}")
+    raise LegacyError(f"第{n}期の引き継ぎが使えない: " + " / ".join(why))
+
+
 def save_legacy(out: Path, n: int, lg: dict):
+    lg["checks"] = {"extinct": True, "seed": lg["seed"], "season": n, "history_sha": sha(out / f"history_S{n}.jsonl")}
     _write(out / f"legacy_S{n}.pkl.gz", lg)
     _write(out / f"legacy_S{n}.pkl.gz.bak", lg)
+
+
+def trim_histories(sim, keep=3):
+    """装備と魔物の長い履歴は永続の歴史ファイルに書いた後、引き継ぎには最近の分だけ残す（参照を残す）。"""
+    ref = f"history_S{sim.season}.jsonl"
+    for x in sim.equipment.items + sim.monsters.list:
+        h = x.get("history", [])
+        if len(h) > keep:
+            x["history_refs"] = x.get("history_refs", []) + [ref]
+            x["history"] = h[-keep:]
+
+
+def memory_report(sim) -> dict:
+    """メモリの内訳（バイト。pickle の大きさで近似）: 人の配列・事件・戦い・魔物・装備・遺跡・神・言語・集落・国。"""
+    def size(o):
+        try:
+            return len(pickle.dumps(o, protocol=pickle.HIGHEST_PROTOCOL))
+        except Exception:
+            return -1
+    arrays = sum(getattr(sim, f).nbytes for f in list(sim.FIELDS) + list(sim.MATRIX))
+    return {"人の配列（死者を含む）": arrays, "生きている人": int(sim.alive[: sim.n].sum()), "記録した人数": int(sim.n),
+            "事件": size(sim.events), "戦い": size(sim.combat.history), "功績": size(sim.combat.achievements),
+            "魔物": size(sim.monsters.list), "装備": size(sim.equipment.items), "遺跡": size(sim.ruins), "神": size(sim.religion.gods),
+            "言語": size(sim.language.langs), "集落": size(sim.settle.list), "国": size(sim.nations.list)}
 
 
 PERSON_KEYS = ("person",)
@@ -105,6 +175,12 @@ def write_history(out: Path, sim):
                  "settlement": f"S{N}-ST{h}" if st else None, "nation": f"S{N}-N{st['nation']}" if st and st.get("nation", -1) >= 0 else None,
                  "weapon": f"I{int(s.weapon[i])}" if s.weapon[i] >= 0 else None, "kills": int(s.kills[i]),
                  "hero": i in s.legends.heroes, "job": int(s.job[i])})
+        for it in s.equipment.items:                            # 装備と魔物の全履歴（引き継ぎでは最近の分だけになる）
+            put({"kind": "item", "id": f"I{it['id']}", "name": it.get("name"), "kind_of": it["kind"], "mat": it["mat"], "q": it["q"],
+                 "alive": it["alive"], "where": list(it["where"]), "history": it["history"]})
+        for m in s.monsters.list:
+            put({"kind": "monster", "id": f"M{m['id']}", "kind_of": m["kind"], "lv": m["lv"], "alive": m["alive"],
+                 "died": m.get("died"), "history": m["history"]})
         for st in s.settle.list:
             put({"kind": "settlement", "id": f"S{N}-ST{st['id']}", "name": st["name"], "x": st["x"], "y": st["y"], "peak": st["peak"],
                  "nation": f"S{N}-N{st['nation']}" if st.get("nation", -1) >= 0 else None})
@@ -159,12 +235,20 @@ def run_seasons(seed: int, n: int, out: str | Path, live_dir=None, limit_h=None)
     results = []
     lg = None
     for k in range(1, n + 1):
-        done = load_legacy(out, k)
+        done = load_legacy(out, k, seed)                       # 使えなければ LegacyError で止まる（回し直さない）
         if done is not None:                                   # すでに終わったシーズン（再起動）: 回し直さない
             lg = done
             results.append({"season": k, "skipped": True})
             continue
-        sim = Sim(seed, legacy=lg)
+        unf = out / f"state_S{k}_unfinished.pkl.gz"
+        if unf.exists():                                       # 途中で止めた状態から続ける（作り直さない）
+            with gzip.open(unf, "rb") as f:
+                sim = pickle.load(f)
+            if sim.season != k or sim.seed != seed:
+                raise LegacyError(f"途中の状態が第{k}期・seed {seed} のものではない")
+            results.append({"season": k, "resumed_from_unfinished": True})
+        else:
+            sim = Sim(seed, legacy=lg)
         assert sim.season == k
         try:
             r = run_season(sim, live=(Path(live_dir) / f"seed{seed}_S{k}_live.jsonl") if live_dir else None, limit_h=limit_h)
@@ -173,8 +257,12 @@ def run_seasons(seed: int, n: int, out: str | Path, live_dir=None, limit_h=None)
             raise
         finalize(sim)
         r["history_bytes"] = write_history(out, sim)
+        r["memory"] = memory_report(sim)
+        trim_histories(sim)
         lg = make_legacy(sim)
         save_legacy(out, k, lg)
+        if unf.exists():
+            os.replace(unf, unf.with_suffix(".gz.done"))       # 続きから終えた途中の状態は印を付けて残す
         r["legacy_bytes"] = (out / f"legacy_S{k}.pkl.gz").stat().st_size
         results.append(r)
     return results
