@@ -16,9 +16,10 @@ RANK_MULT = np.array([0.5, 0.8, 1.0, 1.2, 1.5, 2.0, 3.0, 5.0, 10.0], np.float32)
 RANK_P = np.array([0.10, 0.20, 0.35, 0.20, 0.10, 0.04, 0.009, 0.0009, 0.0001])
 RANK_P = RANK_P / RANK_P.sum()
 
-JOBS = ["なし", "狩人", "採集者", "農民", "大工", "研究者", "長"]
-J_NONE, J_HUNTER, J_GATHER, J_FARMER, J_BUILDER, J_RESEARCH, J_LEADER = range(7)
-JOB_FIELD = {J_HUNTER: F_COMBAT, J_GATHER: F_PROD, J_FARMER: F_PROD, J_BUILDER: F_PROD, J_RESEARCH: F_RESEARCH, J_LEADER: F_LEAD}
+JOBS = ["なし", "狩人", "採集者", "農民", "大工", "研究者", "長", "商人"]
+J_NONE, J_HUNTER, J_GATHER, J_FARMER, J_BUILDER, J_RESEARCH, J_LEADER, J_MERCHANT = range(8)
+JOB_FIELD = {J_HUNTER: F_COMBAT, J_GATHER: F_PROD, J_FARMER: F_PROD, J_BUILDER: F_PROD, J_RESEARCH: F_RESEARCH, J_LEADER: F_LEAD,
+             J_MERCHANT: F_TRADE}
 
 
 def draw_ranks(rng: np.random.Generator, n: int) -> np.ndarray:

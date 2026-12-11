@@ -23,6 +23,7 @@ def run(seed: int, hours: float, every_h: float = 2, live: str | None = None) ->
         s.step()
         if s.t / 3600 >= nxt:
             row = s.snapshot()
+            row["audit"] = {k: round(float(v), 6) for k, v in s.economy.audit().items() if abs(v) > 1e-6}  # 収支のずれ（空なら正しい）
             row["wall_s"] = round(time.time() - t0, 1); row["cpu_s"] = round(time.process_time() - c0, 1)
             row["rss_mb"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
             rows.append(row); nxt += every_h
@@ -78,7 +79,7 @@ def main():
               f"集落 {last['settlements']}（残 {last['living_settlements']}） 家 {last['houses']} 農業 {last['farms_discovered']} 畑 {last['farm_tiles']} 木材 {round(last['wood_cut'])} "
               f"自然出生 {last['natural_births']} 子ども {last['children']} 種族 {last['species']} 同時採食で食べられず {last['eat_blocked']} "
               f"移住 {last['migrations']} 倉に入れた {round(last['stored'])} 配った {round(last['shared'])} 学習 {last['learning']} "
-              f"国家 {last['nations']} 建国 {last['nations_founded']} 戦争 {last['wars']} 戦死 {last['deaths_war']}")
+              f"国家 {last['nations']} 建国 {last['nations_founded']} 戦争 {last['wars']} 戦死 {last['deaths_war']} 経済 {last['economy']}")
     if a.out:
         json.dump(res, open(a.out, "w"), ensure_ascii=False, indent=1)
 
