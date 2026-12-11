@@ -332,7 +332,7 @@ class Ocean:
 
     def _crew(self, st, mem):
         s = self.sim
-        ad = mem[s.adults(mem) & (s.hp[mem] >= 50)]
+        ad = mem[s.adults(mem) & (s.hp[mem] >= 50) & (s.ug[mem] == 0)]   # 地下にいる人は船員にしない
         if ad.size < CREW_MIN + 2:                               # 集落に人を残す
             return None
         score = (s.job[ad] == G.J_FISHER) * 100 + s.ability[ad, G.F_PROD] + s.rng.random(ad.size)

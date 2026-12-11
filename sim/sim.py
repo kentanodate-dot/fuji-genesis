@@ -74,7 +74,8 @@ class Sim:
               "died_t": np.int64, "cause": np.int8,  # 亡くなった時刻（-1 生きている）・死因（DEATH の番号）
               "gen": np.int16,  # 混血の世代（純血 0）
               "lang": np.int16, "lang2": np.int16,  # 主な言葉・2 つ目の言葉（-1 なし）
-              "aboard": bool}  # 船の上（航海中）
+              "aboard": bool,  # 船の上（航海中）
+              "ug": np.int32, "ug_lv": np.int8}  # 地下にいる所（坑道の地域の番号 + 1、0 は地上）・階層
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32), "blood": (7, np.float32)}  # 血の割合（基本の 7 種族）
 
@@ -184,6 +185,7 @@ class Sim:
         species = self.peoples.set_blood(i, species, mother, father)   # 混血の子は血の割合で種族が決まる
         self.language.born(i, mother)
         self.aboard[i] = False
+        self.ug[i] = 0
         self.age[i] = age_years * YEAR
         self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
         self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
@@ -277,6 +279,7 @@ class Sim:
             if self.season > 1:
                 self.inheritance.step()
         self.nations.step(self.ticks)
+        self.underground.sync()                           # 地下の人の所属の整合（二重生活なし）
         self.ticks += 1
         self.t += dt
 
@@ -323,7 +326,7 @@ class Sim:
         self.hunger[idx[self.species[idx] == 6]] = 0.0   # 不死族は食べ物で生きない（魔力で生きる: peoples.py）
         self.age[idx] += dt
         everyone = idx
-        idx = idx[~self.aboard[idx]]                       # 船の上の人は陸の行動（採食・移動）をしない（食事は船の備え: ocean）
+        idx = idx[~self.aboard[idx] & (self.ug[idx] == 0)]   # 船の上・地下の人は地上の行動（採食・移動）をしない（食事は船の備え・集落の倉）
         x, y = self.x[idx].astype(np.int32), self.y[idx].astype(np.int32)
         self.explored[y, x] = True
         hungry = self.hunger[idx] > 40

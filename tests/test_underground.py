@@ -156,5 +156,90 @@ class TestUnderground(unittest.TestCase):
         self.ok()
 
 
+    # ---------- 人の居場所（GPT_TASK:009） ----------
+    def city(self):
+        s, ug, st = self.s, self.s.underground, self.st
+        r = ug.region(st)
+        self.know(12, 11, 9, U.T_TUNNEL, U.T_UG_CITY)
+        self.miners(min(3, self.mem.size))
+        self.wood(st, 1e5)
+        before = float(ug.dug.sum())
+        ug.dug[r][:] = np.minimum(ug.cap[r], 80.0)
+        ug.dug_initial += float(ug.dug.sum()) - before
+        ug.step()
+        return r
+
+    def test_people_are_placed_one_by_one(self):
+        s, ug, st = self.s, self.s.underground, self.st
+        r = self.city()
+        here = ug.people(r)
+        self.assertGreater(here.size, 0)
+        self.assertTrue((s.settle.home[here] == st["id"]).all())     # 持ち主の集落の人だけ
+        self.assertTrue((s.x[here] == st["x"]).all())                 # 入口の位置
+        miners = self.mem[s.job[self.mem] == G.J_MINER]
+        self.assertTrue((s.ug[miners] == ug.code(r)).all())           # 鉱夫は坑道に
+        self.assertLessEqual(int((s.job[here] != G.J_MINER).sum()), ug.rooms(st))   # 住民は住まいの数まで
+        x0 = s.x[here].copy()
+        s._act(np.nonzero(s.alive[: s.n])[0], 10)
+        self.assertTrue((s.x[here] == x0).all())                      # 地下では地上を歩かない
+        self.ok()
+
+    def test_double_life_is_prevented(self):
+        s, ug, st = self.s, self.s.underground, self.st
+        r = self.city()
+        i = int(ug.people(r)[0])
+        other = next(x for x in s.settle.list if x["alive"] and x is not st)
+        s.settle.home[i] = other["id"]                                # 別の集落へ移った
+        s.underground.sync()
+        self.assertEqual(int(s.ug[i]), 0)                             # 地下には残らない
+        self.ok()
+
+    def test_decay_stops_digging_warns_and_evacuates(self):
+        s, ug, st = self.s, self.s.underground, self.st
+        r = self.city()
+        self.assertGreater(ug.people(r).size, 0)
+        sv = ug.site(st)
+        self.wood(st, 0.0)
+        dug0 = float(ug.dug.sum())
+        ev0 = len(s.events)
+        for _ in range(8):
+            ug.step()
+            self.wood(st, 0.0)
+        self.assertLessEqual(float(ug.dug.sum()), dug0)               # 傷みがあれば掘らない
+        self.assertTrue(any("傷み始めた" in e["text"] for e in s.events[ev0:]))   # 危険を知らせる
+        self.assertGreater(sv["decay"], U.EVACUATE)
+        self.assertEqual(ug.people(r).size, 0)                        # 住民も鉱夫も避難した
+        self.wood(st, 1e5)
+        for _ in range(20):
+            ug.step()
+        self.assertLess(sv["decay"], U.EVACUATE)                      # 木材があれば修繕が進む
+        self.ok()
+
+    def test_cave_in_kills_only_people_below(self):
+        s, ug, st = self.s, self.s.underground, self.st
+        r = self.city()
+        below = ug.people(r)
+        above = self.mem[(s.ug[self.mem] == 0) & s.alive[self.mem]]
+        ug.cave_in(st, ug.site(st), 1.0, "テスト")
+        self.assertTrue(s.alive[above].all())                         # 地上の人は落盤で死なない
+        self.assertEqual(int((~s.alive[below]).sum()), ug.stats["deaths_cave"])
+        self.ok()
+
+    def test_underground_ruin_needs_entrance_and_mining(self):
+        from sim.season import Inheritance  # noqa: F401
+        s, ug, st = self.s, self.s.underground, self.st
+        far = (st["x"] + 200) % s.world.w
+        r = {"id": "S0-Ux", "season": 0, "name": "古い地下都市", "x": far, "y": st["y"], "kind": "地下都市", "books": 0, "houses": 0,
+             "state": 0.5, "materials": 5.0, "lang": None, "decoded": 0.0, "found_by": None, "fate": None, "underground": True,
+             "entrance": [st["x"], st["y"]]}
+        s.ruins = [r]
+        st["known"] = int(st.get("known", 0)) & ~int(BIT[12])
+        s.inheritance._ruins()
+        self.assertIsNone(r["found_by"])                              # 採掘を知らなければ入れない
+        self.know(12, 11)
+        s.inheritance._ruins()
+        self.assertIsNotNone(r["found_by"])                           # 入口（地域の中心ではない）で見つける
+
+
 if __name__ == "__main__":
     unittest.main()

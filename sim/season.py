@@ -474,9 +474,13 @@ class Inheritance:
         s = self.sim
         from .tech import BIT, TECHS, has
         for r in s.ruins:
+            ex, ey = r.get("entrance") or (r["x"], r["y"])       # 地下の遺跡は入口で見つける
             for st in s.settle.list:
-                if not st["alive"] or abs(st["x"] - r["x"]) + abs(st["y"] - r["y"]) > st.get("radius", 6):
+                if not st["alive"] or abs(st["x"] - ex) + abs(st["y"] - ey) > st.get("radius", 6):
                     continue
+                if r.get("underground") and not has(st, 12):
+                    self.stats["ug_ruins_locked"] = self.stats.get("ug_ruins_locked", 0) + 1
+                    continue                                    # 採掘を知らなければ地下には入れない
                 if r["found_by"] is None:
                     r["found_by"] = f"S{s.season}-{st['name']}"
                     self.stats["ruins_found"] += 1
