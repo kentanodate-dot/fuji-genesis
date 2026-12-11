@@ -6,8 +6,8 @@ cd "$(dirname "$0")/.."
 mkdir -p docs/runs/logs
 h=$1; shift
 stamp=$(date +%Y%m%d-%H%M%S)
-log=docs/runs/logs/run-$stamp
-nice -n 10 .venv/bin/python -m sim.run --hours "$h" --seeds "$@" --out "docs/runs/sim-$stamp.json" > "$log.out" 2> "$log.err"
+log=docs/runs/logs/run-$stamp-s$(echo "$@" | tr " " "_")
+nice -n 10 .venv/bin/python -m sim.run --hours "$h" --seeds "$@" --out "docs/runs/sim-$stamp-s$(echo "$@" | tr " " "_").json" > "$log.out" 2> "$log.err"
 code=$?
 echo "$code" > "$log.code"
 echo "終了コード $code（$log.out / $log.err）"
