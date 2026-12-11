@@ -37,6 +37,7 @@ class Ocean:
         coast = self._coastline()
         near = coast.reshape(R, CELL, R, CELL).mean(axis=(1, 3))
         self.K = sea * FISH_K * (0.5 + 2.0 * np.minimum(1.0, near * 8))      # 浅い海（海岸の近く）ほど魚が多い
+        self.deep = (sea > 0.9) & (near == 0)                                    # 海岸から遠い深い海
         self.fish = self.K * 0.7
         self.fish_initial = float(self.fish.sum())
         self.voyages: list[dict] = []
