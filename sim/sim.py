@@ -420,7 +420,7 @@ class Sim:
         self.hunger[idx[self.species[idx] == 6]] = 0.0   # 不死族は食べ物で生きない（魔力で生きる: peoples.py）
         self.age[idx] += dt
         everyone = idx
-        idx = idx[~self.aboard[idx] & (self.ug[idx] == 0)]   # 船の上・地下の人は地上の行動（採食・移動）をしない（食事は船の備え・集落の倉）
+        idx = idx[~self.aboard[idx] & (self.ug[idx] == 0) & (self.jailed[idx] <= self.t)]   # 船の上・地下・牢屋の人は地上の行動（採食・移動）をしない（食事は船の備え・集落の倉）
         x, y = self.x[idx].astype(np.int32), self.y[idx].astype(np.int32)
         self.explored[y, x] = True
         hungry = self.hunger[idx] > 40
