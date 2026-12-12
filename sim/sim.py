@@ -144,6 +144,8 @@ class Sim:
         self.underground = Underground(self)
         from .transport import Transport
         self.transport = Transport(self)
+        from .info import Info
+        self.info = Info(self)
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -312,6 +314,7 @@ class Sim:
             self.ocean.step()
             self.underground.step()
             self.transport.step()
+            self.info.step()
             self.language.step()
             self.ecology.step()
             self.monsters.step()
@@ -488,6 +491,6 @@ class Sim:
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
                 "underground": self.underground.summary(), "deaths_cave": self.underground.stats["deaths_cave"],
-                "transport": self.transport.summary(),
+                "transport": self.transport.summary(), "info": self.info.summary(),
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}
