@@ -140,3 +140,9 @@ GPT_TASK:008 の「次の段階に向けたデータ契約の整理」。シミ�
 - ライブ: `stats.json` の `end_roster`（その期の生存者）と `reborn`（確定転生して生きている人）
 - 命名の受付: `Survivors.set_name(魂 ID, 名前, 受付元)`。空・16 文字超・使えない文字やリンク・他の生存者と同じ名前・同じ受付元から同じ魂へ 3 回超は受け付けない。すべて監査に記録。視聴者のコメントとのつなぎは後続の視聴者参加
 
+## 13. GPT_TASK:012 で足したデータ
+- 人物の名前: `sim/names.py`（種族の音から seed・期・ID で決まる。保存しない）。歴史ファイルの人物と state の人物に `name`
+- ライブ: `layers.json`（60 秒ごと: 魔力・植物の 32×32、鉱脈、集落ごとの信仰）、`series.json`（20 秒ごと: 人口・国・神・発明・お金の時系列、最大 720 点）、`commentary.json`（ひまりの直近の 1 文・見積もりの費用・画面の切り替えの位置）
+- 歴史ファイル: `kind: god`（神の名鑑）
+- 博物館のキャッシュ（`museum/build.py`）: 期ごとの `meta`・`people_p*`・`person/c*`（500 人ずつ）・`nations`・`timeline_p*`・`events_p*`・`wars`・`species`・`items`・`titles`・`info`（事実と噂）・`rankings`・`roster`・`gods`・`search`・`map_start/end`（json と png）、全体の `index`・`souls`（前世・来世）。歴史ファイルの sha256 が同じ期は作り直さない
+
