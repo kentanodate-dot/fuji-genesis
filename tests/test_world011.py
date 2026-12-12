@@ -187,9 +187,13 @@ class TestWorld011(unittest.TestCase):
         buyer["econ"] = max(2, buyer.get("econ", 0))
         s.economy.mint(n["cur"], ("m", buyer), 100.0)
         gang = s.orgs._new("盗賊団", "試験の盗賊団", int(self.mem[0]), buyer, self.mem[:3].tolist(), -1)
-        st0 = buyer["store"]
-        lw._black_market(gang, 10.0)
-        self.assertGreater(buyer["store"], st0)                           # 盗んだ食料が倉へ（記録つき）
+        st0 = {x["id"]: x["store"] for x in s.settle.list}
+        stored0 = s.settle.stats["stored"]
+        lw._black_market(gang, 10.0)                                      # 買い手は近くのお金のある市場から選ばれる
+        got = [x for x in s.settle.list if x["store"] > st0[x["id"]] + 1e-9]
+        self.assertEqual(len(got), 1)                                     # 盗んだ食料がどこか 1 つの倉へ
+        self.assertAlmostEqual(got[0]["store"] - st0[got[0]["id"]], 10.0, places=6)
+        self.assertAlmostEqual(s.settle.stats["stored"] - stored0, 10.0, places=6)   # 記録つき
         self.assertGreater(sum(gang["wallet"].values()), 0.0)             # 代金は盗賊団の財布へ
         a, v, k = (int(x) for x in self.mem[s.adults(self.mem)][:3])
         s.spouse[v] = k; s.bravery[k] = 1.0
