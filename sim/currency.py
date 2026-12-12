@@ -236,8 +236,9 @@ class CurrencyMixin:
             o = acc[1]
             if o.get("note_cur") is None or not o["alive"]:
                 continue
-            e.cur[o["note_cur"]]["index"] = e.cur[o["cur"]]["index"]   # 出した側の通貨と同じ価値（交換できる限り）
-            self._note_buyers(acc, o["note_cur"])
+            self.reserve_step(acc)                               # 準備率: 発行の停止・信用・価値・救済・取り付け・破綻（reserve.py）
+            if o["alive"] and not o.get("note_halt"):
+                self._note_buyers(acc, o["note_cur"])
 
     def _note_buyers(self, issuer, nc):
         """物価が上がっている国の国庫・商会は、価値の保てる独自通貨を買う（自分の通貨で払い、出した側の準備金になる）。"""
@@ -272,18 +273,8 @@ class CurrencyMixin:
             return
         e = self.sim.economy
         for acc in self.note_holders():
-            h = e.bal(acc, nc)
-            if h <= 1e-9 or acc[1] is o:
-                continue
-            e.burn(nc, acc, h)
-            o["backing"] -= h
-            got = 0.0
-            for cur in list(o["wallet"]):
-                if got >= h - 1e-9 or cur == nc:
-                    continue
-                got += e.pay(issuer, acc, cur, min(e.bal(issuer, cur), (h - got) * e.fx(nc, cur))) * e.fx(cur, nc)
-            self.stats["note_redeemed"] += got
-            self.stats["note_lost"] += max(0.0, h - got)
+            if acc[1] is not o and e.bal(acc, nc) > 1e-9:
+                self.redeem_part(issuer, acc, e.bal(acc, nc))      # 足りない分は持ち主の損（銀行なら貸倒れ）
         o["redeemed"] = True
 
     def _key_currency(self):

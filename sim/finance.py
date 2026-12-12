@@ -19,6 +19,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import growth as G
+from .reserve import MIN_RESERVE, ReserveMixin  # noqa: F401
 from .currency import CurrencyMixin, KEY_HOLDERS, KEY_SHARE, NOTE_CREDIT, NOTE_RESERVE, REDENOM_CUT, UNION_P, UNION_TRUST, UNION_YEARS  # noqa: F401
 
 # ---- 暫定値（検証で調整する） ----
@@ -44,7 +45,7 @@ BRANCH_QTY = 20.0         # 支部の 1 回の仕入れの上限
 BRANCH_SPREAD = 1.2       # 支部は値の差が 2 割以上ある時だけ仕入れる
 
 
-class Finance(CurrencyMixin):
+class Finance(CurrencyMixin, ReserveMixin):
     def __init__(self, sim):
         self.sim = sim
         self.debts: list[dict] = []
@@ -575,7 +576,9 @@ class Finance(CurrencyMixin):
             if o.get("note_cur") is not None and o.get("backing", 0) > 1e-9:
                 cov[o["name"]] = round(e.bal(acc, o["cur"]) * e.fx(o["cur"], o["note_cur"]) / o["backing"], 3)
         return {"by_currency": {k: {kk: round(v, 3) for kk, v in c.items()} for k, c in self.__dict__.get("cstat", {}).items()},
-                "note_coverage": cov, "unions": [{"name": u["name"], "members": u["members"], "alive": u["alive"],
+                "note_coverage": cov, "reserve_ratio": {acc[1]["name"]: acc[1].get("reserve_ratio") for acc in self.issuers()
+                                                        if acc[1].get("note_cur") is not None},
+                "regulated": [n["name"] for n in self.sim.nations.list if n.get("fin_reg")], "unions": [{"name": u["name"], "members": u["members"], "alive": u["alive"],
                                                    "minted_by": {k: round(v, 3) for k, v in u.get("minted_by", {}).items()}} for u in self.unions]}
 
     def summary(self) -> dict:
