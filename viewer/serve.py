@@ -29,6 +29,7 @@ class EventIndex:
 
     def reset(self):
         self.size = 0
+        self.broken: str | None = None
         self.eseqs: list[int] = []
         self.offsets: list[int] = []
 
@@ -45,12 +46,13 @@ class EventIndex:
             chunk = f.read(size - self.size)
         pos = self.size
         for raw in chunk.split(b"\n")[:-1]:               # 最後（改行のない書きかけ）は次回
-            try:
-                e = json.loads(raw)
-                self.eseqs.append(int(e["eseq"]))
-                self.offsets.append(pos)
-            except (ValueError, KeyError):
-                pass
+            if self.broken is None:
+                try:
+                    e = json.loads(raw)
+                    self.eseqs.append(int(e["eseq"]))
+                    self.offsets.append(pos)
+                except (ValueError, KeyError):
+                    self.broken = f"{pos} バイト目の行が壊れている"     # ここから先は返さない（止めて知らせる）
             pos += len(raw) + 1
         self.size = pos
 
@@ -61,11 +63,18 @@ class EventIndex:
             if k >= len(self.offsets):
                 return []
             start = self.offsets[k]
-            end = self.offsets[k + limit] if k + limit < len(self.offsets) else self.size
+            last = min(len(self.offsets), k + limit)
+            end = self.offsets[last] if last < len(self.offsets) else None
         with open(self.path, "rb") as f:
             f.seek(start)
-            raw = f.read(end - start)
-        return [json.loads(x) for x in raw.split(b"\n") if x.strip()]
+            raw = f.read(end - start) if end is not None else f.read()
+        out = []
+        for x in raw.split(b"\n")[: last - k]:            # 確かめた行だけ（壊れた行・書きかけは含めない）
+            try:
+                out.append(json.loads(x))
+            except ValueError:
+                break
+        return out
 
 
 def make_handler(data: Path):
@@ -101,7 +110,8 @@ def make_handler(data: Path):
                 except ValueError:
                     return self._send(400, b'{"error":"after"}')
                 out = index.after(after)
-                body = json.dumps({"next": out[-1]["eseq"] if out else after, "events": out}, ensure_ascii=False).encode("utf-8")
+                body = json.dumps({"next": out[-1]["eseq"] if out else after, "events": out, "broken": index.broken},
+                                  ensure_ascii=False).encode("utf-8")
                 return self._send(200, body)
             return self._send(404, b'{"error":"not found"}')
 
