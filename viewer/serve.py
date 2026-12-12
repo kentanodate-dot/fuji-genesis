@@ -2,12 +2,15 @@
   .venv/bin/python viewer/serve.py --data data/live/seed1 --port 8830
 - /            … 観戦画面（viewer/index.html）
 - /data/<名前> … runner の出力（state.json・stats.json・terrain.png・territory.png・map_*.json）。書き込みはしない
-- /api/events?after=N … events.jsonl の N 行目より後（画面は事件の ID で重複を除く。書きかけの最後の行は返さない）
+- /api/events?after=E … 通し番号 eseq が E より大きい事件（期をまたいでも続きから。最大 500 件。書きかけの最後の行は返さない）
+  ファイル全体を毎回読み直さない: 読んだ所までの位置と、eseq ごとの行の位置を覚えておき、増えた分だけ読む
 """
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -17,7 +20,57 @@ ALLOWED = {"state.json", "stats.json", "terrain.png", "territory.png"}
 TYPES = {".json": "application/json; charset=utf-8", ".png": "image/png", ".html": "text/html; charset=utf-8"}
 
 
+class EventIndex:
+    """events.jsonl の eseq → 行の始まりの位置。増えた分だけ読み足す（期をまたいでもファイルは空にならない）。"""
+    def __init__(self, path: Path):
+        self.path = path
+        self.lock = threading.Lock()
+        self.reset()
+
+    def reset(self):
+        self.size = 0
+        self.eseqs: list[int] = []
+        self.offsets: list[int] = []
+
+    def refresh(self):
+        if not self.path.exists():
+            return self.reset()
+        size = self.path.stat().st_size
+        if size < self.size:                               # 置き換えられた（別の世界など）: 読み直す
+            self.reset()
+        if size == self.size:
+            return
+        with open(self.path, "rb") as f:
+            f.seek(self.size)
+            chunk = f.read(size - self.size)
+        pos = self.size
+        for raw in chunk.split(b"\n")[:-1]:               # 最後（改行のない書きかけ）は次回
+            try:
+                e = json.loads(raw)
+                self.eseqs.append(int(e["eseq"]))
+                self.offsets.append(pos)
+            except (ValueError, KeyError):
+                pass
+            pos += len(raw) + 1
+        self.size = pos
+
+    def after(self, e: int, limit: int = 500) -> list[dict]:
+        with self.lock:
+            self.refresh()
+            k = bisect.bisect_right(self.eseqs, e)
+            if k >= len(self.offsets):
+                return []
+            start = self.offsets[k]
+            end = self.offsets[k + limit] if k + limit < len(self.offsets) else self.size
+        with open(self.path, "rb") as f:
+            f.seek(start)
+            raw = f.read(end - start)
+        return [json.loads(x) for x in raw.split(b"\n") if x.strip()]
+
+
 def make_handler(data: Path):
+    index = EventIndex(data / "events.jsonl")
+
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             return
@@ -47,16 +100,8 @@ def make_handler(data: Path):
                     after = max(0, int(parse_qs(u.query).get("after", ["0"])[0]))
                 except ValueError:
                     return self._send(400, b'{"error":"after"}')
-                p = data / "events.jsonl"
-                lines = p.read_text(encoding="utf-8").split("\n") if p.exists() else []
-                done = lines[:-1]                                  # 最後の行は書きかけかもしれないので返さない
-                out = []
-                for ln in done[after:]:
-                    try:
-                        out.append(json.loads(ln))
-                    except json.JSONDecodeError:
-                        break
-                body = json.dumps({"next": after + len(out), "events": out}, ensure_ascii=False).encode("utf-8")
+                out = index.after(after)
+                body = json.dumps({"next": out[-1]["eseq"] if out else after, "events": out}, ensure_ascii=False).encode("utf-8")
                 return self._send(200, body)
             return self._send(404, b'{"error":"not found"}')
 
