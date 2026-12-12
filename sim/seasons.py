@@ -210,6 +210,10 @@ def write_history(out: Path, sim):
             if st.get("airport_id"):
                 put({"kind": "facility", "type": "空港", "id": st["airport_id"], "x": st["x"], "y": st["y"], "t": st.get("airport_t"),
                      "by": f"S{N}-ST{st['id']}"})
+        for g in s.religion.gods:                               # 神（名鑑用）
+            put({"kind": "god", "id": f"G{g['id']}", "name": g["name"], "domain": g.get("domain"), "origin": g.get("origin"),
+                 "faith": round(float(g.get("faith", 0.0)), 2), "state": g.get("state"),
+                 "hero": f"S{N}-P{g['hero']}" if isinstance(g.get("hero"), (int,)) else g.get("hero"), "history": g.get("history", [])[-20:]})
         for r in s.survivors.records():                         # 終焉の生存者の名簿（前世・来世のリンクは魂 ID）
             put(r)
         for r in s.fantasy.records():                           # 称号・魔物の里
