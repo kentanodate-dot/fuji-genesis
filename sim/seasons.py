@@ -184,6 +184,27 @@ def write_history(out: Path, sim):
         for st in s.settle.list:
             put({"kind": "settlement", "id": f"S{N}-ST{st['id']}", "name": st["name"], "x": st["x"], "y": st["y"], "peak": st["peak"],
                  "nation": f"S{N}-N{st['nation']}" if st.get("nation", -1) >= 0 else None})
+        for sh in s.ocean.ships:                                # 海・地下・交通の構造化記録（GPT_TASK:009-2b）
+            put({"kind": "ship", "id": sh["id"], "home": f"S{N}-ST{sh['home']}", "alive": sh["alive"], "lost": sh.get("lost"),
+                 "built_t": sh["built_t"], "history": sh["history"]})
+        for v in s.ocean.voyage_log:
+            put({"kind": "voyage", **v})
+        for st in s.settle.list:
+            if st.get("port_id"):
+                put({"kind": "port", "id": st["port_id"], "settlement": f"S{N}-ST{st['id']}", "alive": bool(st.get("port"))})
+        U = s.underground
+        for r, sv in U.sites.items():
+            put({"kind": "tunnel", "id": f"S{N}-U{r[0]}_{r[1]}", "settlement": f"S{N}-ST{sv['st']}", "city": sv["city"],
+                 "dug": [round(float(v), 2) for v in U.dug[r]], "entrances": sv["entrances"], "since": sv.get("since")})
+        TR = s.transport
+        for b in TR.bridge_info.values():
+            put({"kind": "facility", "type": "橋", **b, "by": f"S{N}-ST{b['by']}"})
+        for r in TR.rails.values():
+            put({"kind": "facility", "type": "鉄道", "id": r["id"], "a": r["a"], "b": r["b"], "done": r["done"], "t": r["t0"], "by": f"S{N}-ST{r['by']}"})
+        for st in s.settle.list:
+            if st.get("airport_id"):
+                put({"kind": "facility", "type": "空港", "id": st["airport_id"], "x": st["x"], "y": st["y"], "t": st.get("airport_t"),
+                     "by": f"S{N}-ST{st['id']}"})
         for n in s.nations.list:
             put({"kind": "nation", "id": f"S{N}-N{n['id']}", "name": n["name"], "gov_history": n["gov_history"],
                  "leaders": [[t, f"S{N}-P{x}"] for t, x in n["leaders"]], "founded_t": n["founded_t"], "alive": n["alive"]})
@@ -249,6 +270,8 @@ def run_seasons(seed: int, n: int, out: str | Path, live_dir=None, limit_h=None)
             results.append({"season": k, "resumed_from_unfinished": True})
         else:
             sim = Sim(seed, legacy=lg)
+            from . import maps
+            maps.write(out, sim, "start")                      # 期の始まりの地図（博物館・観戦画面）
         assert sim.season == k
         try:
             r = run_season(sim, live=(Path(live_dir) / f"seed{seed}_S{k}_live.jsonl") if live_dir else None, limit_h=limit_h)
@@ -257,6 +280,8 @@ def run_seasons(seed: int, n: int, out: str | Path, live_dir=None, limit_h=None)
             raise
         finalize(sim)
         r["history_bytes"] = write_history(out, sim)
+        from . import maps
+        r["map_bytes"] = maps.write(out, sim, "end")            # 期の終わりの地図
         r["memory"] = memory_report(sim)
         trim_histories(sim)
         lg = make_legacy(sim)

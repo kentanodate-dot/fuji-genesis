@@ -279,7 +279,7 @@ class Tech:
         else:
             self.first[k] = {"t": s.t, "settlement": st["id"], "person": who}
             self.stats["inventions"] += 1
-            s.event(f"世界で初めて「{NAME[k]}」が発明された（{st['name']}・{who}{'・天才の飛躍' if leap else ''}）",
+            s.event(level=3, text=f"世界で初めて「{NAME[k]}」が発明された（{st['name']}・{who}{'・天才の飛躍' if leap else ''}）",
                     settlement=st["id"], person=who)
         s.gain(np.array([who]), G.F_RESEARCH, 20.0)
 

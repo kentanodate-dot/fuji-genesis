@@ -56,6 +56,12 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
     return lab
 
 
+# 事件の種類（記録したモジュール）と、種類ごとの重要度の初期値（1 普通・2 大事・3 歴史的）。明示した level が優先
+EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家", "sim.economy": "経済", "sim.firms": "経済", "sim.logistics": "物流",
+              "sim.tech": "技術", "sim.magic": "魔法", "sim.ecology": "生態", "sim.monsters": "魔物", "sim.combat": "戦闘",
+              "sim.equipment": "装備", "sim.dungeon": "ダンジョン", "sim.legend": "伝説", "sim.religion": "宗教", "sim.season": "終焉",
+              "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通"}
+EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, "種族": 2}
 DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤"}
 
 
@@ -229,7 +235,7 @@ class Sim:
         if self.season > 1:
             self.inheritance.on_fuji_birth(i)          # 転生（富士出生の枠の中だけ）
         if self.stats["fuji_births"] == 1:
-            self.event(f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
+            self.event(level=3, text=f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
 
     def mark_dead(self, ids, cause: int):
         """亡くなった時刻と死因を記録する（死因の番号は DEATH）。人物の生涯の記録（博物館）に使う。"""
@@ -237,8 +243,43 @@ class Sim:
         self.cause[ids] = cause
         self.peoples.on_death(ids, cause)                 # 種族ごとの死の記録（富士出生の重みの評価）
 
-    def event(self, text: str, **kw):
-        self.events.append({"t": self.t, "text": text, **kw})
+    def event(self, text: str, level: int | None = None, **kw):
+        """事件の記録（データ契約）: 永続 ID・種類（記録したモジュール）・重要度・時刻・関係 ID・座標（その時の実際の位置）。
+        同じ時刻・同じ文の事件は 1 つにする（重複防止）。文は観測した事実だけ（後から作り足さない）。"""
+        import sys
+        mod = sys._getframe(1).f_globals.get("__name__", "")
+        etype = EVENT_TYPE.get(mod, "その他")
+        if self.events and self.events[-1]["t"] == self.t and self.events[-1]["text"] == text:
+            return self.events[-1]
+        e = {"id": f"S{self.season}-E{len(self.events)}", "t": self.t, "type": etype,
+             "level": int(level if level is not None else EVENT_LEVEL.get(etype, 1)), "text": text, **kw}
+        xy = self._where(kw)
+        if xy is not None:
+            e["x"], e["y"] = xy
+        self.events.append(e)
+        return e
+
+    def _where(self, kw):
+        """事件の座標: 関係する物のその時の位置（なければ付けない）。"""
+        try:
+            if kw.get("settlement") is not None:
+                st = self.settle.list[int(kw["settlement"])]
+                return int(st["x"]), int(st["y"])
+            if kw.get("person") is not None:
+                i = int(kw["person"])
+                return int(self.x[i]), int(self.y[i])
+            if kw.get("monster") is not None:
+                m = self.monsters.list[int(kw["monster"])]
+                return int(m["x"]), int(m["y"])
+            if kw.get("ship") is not None:
+                sh = next(x for x in self.ocean.ships if x["id"] == kw["ship"])
+                return int(sh["x"]), int(sh["y"])
+            if kw.get("nation") is not None:
+                c = self.nations.capital(self.nations.list[int(kw["nation"])])
+                return (int(c["x"]), int(c["y"])) if c else None
+        except (IndexError, KeyError, ValueError, TypeError, StopIteration, AttributeError):
+            return None
+        return None
 
     def adults(self, idx: np.ndarray) -> np.ndarray:
         return self.age[idx] >= ADULT[self.species[idx]] * YEAR

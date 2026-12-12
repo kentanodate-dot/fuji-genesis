@@ -51,6 +51,7 @@ class Ocean:
         self.R = w.h // CELL
         self.ships: list[dict] = []
         self.voyages: list[dict] = []
+        self.voyage_log: list[dict] = []                           # 終わった航海の記録（歴史ファイルへ）
         self.ships_built = 0
         self.stats = {"fish_born": 0.0, "fish_caught": 0.0, "fish_eaten": 0.0, "fish_lost": 0.0, "ships_lost": 0, "storms": 0,
                       "sea_attacks": 0, "voyages": 0, "arrived": 0, "colonies": 0, "colonists": 0, "drowned": 0, "ports": 0,
@@ -248,7 +249,7 @@ class Ocean:
             self.ships_built += 1
             self.stats["ship_wood"] += SHIP_WOOD
             if self.ships_built == 1:
-                s.event(f"世界で初めて海を渡れる船が{st['name']}で作られた", settlement=st["id"], ship=sh["id"])
+                s.event(level=3, text=f"世界で初めて海を渡れる船が{st['name']}で作られた", settlement=st["id"], ship=sh["id"])
 
     def _ports(self):
         return [st for st in self.sim.settle.list if st["alive"] and st.get("port")]
@@ -398,7 +399,8 @@ class Ocean:
         ship["history"].append((s.t, f"{st['name']}から{kind}に出た（{crew.size} 人）"))
         v = {"id": f"S{s.season}-V{self.stats['voyages']}", "ship": ship["id"], "src": st["id"], "dst": dst["id"] if dst else None,
              "goal": list(goal), "kind": kind, "crew": crew.tolist(), "homes": homes.tolist(), "supplies": need, "per": per,
-             "cargo": sh_cargo, "path": path, "pos": 0, "t": s.t, "wait": 0, "leg": "往路"}
+             "cargo": sh_cargo, "path": path, "pos": 0, "t": s.t, "wait": 0, "leg": "往路", "crew0": int(crew.size),
+             "good": cargo[0] if cargo else None, "qty": float(cargo[1]) if cargo else 0.0}
         self.voyages.append(v)
         self.stats["voyages"] += 1
         return True
@@ -444,7 +446,18 @@ class Ocean:
                 continue
             if self._arrive(v, crew):
                 keep.append(v)                                   # 帰りの航海・沖で待つ・次の行き先へ
+        for v in self.voyages:
+            if not any(v is k for k in keep):
+                self._log(v)
         self.voyages = keep
+
+    def _log(self, v):
+        sl = self.sim.settle.list
+        self.voyage_log.append({"id": v["id"], "ship": v["ship"], "kind": v["kind"], "from": f"S{self.sim.season}-ST{v['src']}",
+                                "to": f"S{self.sim.season}-ST{v['dst']}" if v.get("dst") is not None else None, "goal": v["goal"],
+                                "t0": v["t"], "t1": self.sim.t, "result": v.get("result", "終了"), "crew": v.get("crew0", 0),
+                                "good": v.get("good"), "qty": v.get("qty", 0.0),
+                                "to_name": sl[v["dst"]]["name"] if v.get("dst") is not None else None})
 
     def _eat(self, v, crew):
         """備えの食料を実際に食べる。足りなければ食べられた人だけ（飢えは sim の空腹で進む）。"""
@@ -512,6 +525,7 @@ class Ocean:
         self.stats["supplies_eaten"] += v["supplies"]            # 失った備え（食料の収支では食べた扱い）
         v["supplies"] = 0.0
         self._ship_lost(self._ship(v["ship"]), f"{why}で沈んだ")
+        v["result"] = f"沈没（{why}）"
         if crew.size:
             s.alive[crew] = False
             s.aboard[crew] = False
@@ -562,6 +576,7 @@ class Ocean:
             if not self._dock(v, st, crew):
                 return v["wait"] <= WAIT_MAX or self._drift(v, crew)
             ship["home"] = st["id"]                              # 戻った（または引き取られた）港の船になる
+            v["result"] = "帰港" if v["leg"] == "帰路" and v["kind"] != "漂流" else "別の港に入った"
             self.stats["returned"] += 1
             ship["history"].append((s.t, f"{st['name']}に入港した"))
             return False
@@ -581,6 +596,7 @@ class Ocean:
             self.stats["supplies_returned"] += v["supplies"]
             v["supplies"] = 0.0
             self.stats["colonies"] += 1
+            v["result"] = "移住成功"
             self.stats["colonists"] += int(crew.size)
             ship["history"].append((s.t, f"移住者を運び{st['name']}を開いた"))
             s.event(f"{sl[v['src']]['name']}の人々が海を渡り、{st['name']}を開いた（{crew.size} 人）", settlement=st["id"], ship=v["ship"])
