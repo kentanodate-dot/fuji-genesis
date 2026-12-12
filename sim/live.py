@@ -299,6 +299,7 @@ def _load(path: Path) -> dict:
         d = pickle.load(f)
     if d.get("version") != 2:
         raise RecoveryError(f"保存の形式が違う: {d.get('version')}")
+    d["sim"].upgrade()                                     # コードが新しくなった時、足りない欄・モジュールを補う
     return d
 
 

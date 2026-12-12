@@ -33,7 +33,8 @@ class TestOcean(unittest.TestCase):
         def open_sea(st):
             g = oc._nav_start(*oc.pt(st))
             return g is not None and lab[g] == main
-        self.st = next(st for st in self.coastal if open_sea(st))
+        opens = [st for st in self.coastal if open_sea(st)]
+        self.st = max(opens, key=lambda st: st.get("members", 0))   # 外海に面した、人の多い集落（fixture の変化に強く）
         self.mem = np.nonzero((self.s.settle.home[: self.s.n] == self.st["id"]) & self.s.alive[: self.s.n])[0]
 
     def ok(self):
@@ -80,6 +81,17 @@ class TestOcean(unittest.TestCase):
     def food(self, st, v):
         self.s.settle.stats["stored"] += v
         st["store"] += v
+
+    def free_coast(self):
+        """別の陸地の、まだ誰のものでもない、海で行ける海岸のマス (x, y)。"""
+        s, oc, st = self.s, self.s.ocean, self.st
+        here = s.comp[st["y"], st["x"]]
+        cy, cx = oc.coastal(st)
+        pts = np.argwhere(oc._coast & (s.comp != here) & (s.world.owner < 0))
+        for y, x in pts[np.argsort(np.abs(pts[:, 0] - cy) + np.abs(pts[:, 1] - cx))]:
+            if oc.route(oc.pt(st), (int(x), int(y))) is not None:
+                return int(x), int(y)
+        self.fail("海で行ける別の陸地がない")
 
     def island_port(self):
         """別の陸地の海岸に、本物の住民で集落を作り、港にする（海を渡った交易の相手）。"""
@@ -262,8 +274,7 @@ class TestOcean(unittest.TestCase):
         self.port(st); self.port(b)
         self.food(st, 1000.0)
         mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
-        oc._launch(st, oc.owned(st)[0], oc.pt(b), b, oc._crew(st, mem), "交易", cargo=("food", 20.0))
-        oc._sail()
+        oc._launch(st, oc.owned(st)[0], oc.pt(b), b, oc._crew(st, mem), "交易", cargo=("food", 20.0))   # 出航した直後（航海中）に保存
         import tempfile, os
         d = tempfile.mkdtemp(dir="/tmp")
         path = os.path.join(d, "v.pkl.gz")
@@ -279,10 +290,7 @@ class TestOcean(unittest.TestCase):
         here = s.comp[st["y"], st["x"]]
         self.port(st)
         self.food(st, 500.0)
-        b = self.island_port()
-        x, y = b["x"] + 0, b["y"]
-        pts = np.argwhere(oc._coast & (s.comp == s.comp[b["y"], b["x"]]) & (s.world.owner < 0))
-        y, x = (int(v) for v in pts[0])
+        x, y = self.free_coast()
         adults = self.mem[s.adults(self.mem)][:6]
         adults = adults[s.settle.home[adults] == st["id"]]
         s.hunger[adults] = 0

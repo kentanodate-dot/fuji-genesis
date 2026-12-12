@@ -301,7 +301,8 @@ def make_legacy(sim) -> dict:
                "deaths": {"寿命": s.stats["deaths_age"], "餓死": s.stats["deaths_starve"], "病死": s.tech.stats["deaths_disease"],
                           "戦死": s.nations.stats["deaths_war"], "魔物": s.monsters.stats["deaths_monster"],
                           "災害": s.endtimes.stats["deaths_disaster"], "終焉の飢え": s.endtimes.stats["deaths_end_starve"],
-                          "魔力の枯渇": s.peoples.stats["deaths_mana"], "海難": s.ocean.stats["drowned"], "落盤": s.underground.stats["deaths_cave"]}}
+                          "魔力の枯渇": s.peoples.stats["deaths_mana"], "海難": s.ocean.stats["drowned"], "落盤": s.underground.stats["deaths_cave"],
+                          "殺人": s.law.stats["deaths_murder"], "刑死": s.law.stats["deaths_executed"]}}
     return {"version": 1, "season": season, "seed": s.seed,
             "world": {"terrain": w.terrain.copy(), "elev": w.elev.copy(), "fuji": w.fuji, "food_cap_end": w.food_cap.copy(),
                       "wood": w.wood.copy(), "wood_cap": w.wood_cap.copy(),
