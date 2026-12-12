@@ -39,6 +39,7 @@ class TestLife(unittest.TestCase):
         i = int(next(x for x in self.a if s.spouse[x] >= 0 and s.alive[s.spouse[x]]))
         j = int(s.spouse[i])
         s.alive[j] = False; s.mark_dead(np.array([j]), 1); s.stats["deaths_age"] += 1
+        s.bravery[i] = 0.5                                                # （上限に当たらないように）
         b0 = float(s.bravery[i])
         life._losses(self.a)
         self.assertEqual(int(s.spouse[i]), -1)
