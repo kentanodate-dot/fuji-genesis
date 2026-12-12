@@ -70,10 +70,17 @@ class TestSurvivors(unittest.TestCase):
         self.assertEqual(sv.set_name(a, "http://spam", "x")[0], False)
         self.assertTrue(sv.set_name(a, "ハナ", "y")[0])
         self.assertEqual(sv.set_name(b, "ハナ", "z")[0], False)          # ほかの生存者と同じ名前
+        c = sv.roster[2]["soul"]
         for _ in range(3):
-            sv.set_name(b, "タロウ", "w")
-        self.assertEqual(sv.set_name(b, "ジロウ", "w"), (False, "同じ人からの連投"))
-        self.assertGreaterEqual(len(sv.audit), 8)                       # すべて記録
+            sv.set_name(c, "あ" * 40, "w")                              # 受け付けられない名前を連投
+        self.assertEqual(sv.set_name(c, "ジロウ", "w"), (False, "同じ人からの連投"))
+        self.assertEqual(sv.set_name(a, "ハナコ", "別の人")[0], False)    # 上書きの競合: 先に付いた名前が残る
+        self.assertTrue(sv.set_name(a, "ハナコ", "運営")[0])             # 運営だけ上書きできる（記録あり）
+        self.assertEqual(sv.set_name(b, "ｈａｎａ\u200b", "z")[1], "見えない文字")
+        self.assertTrue(sv.set_name(b, "Ｈａｎａ", "z")[0])                # Unicode の正規化（全角 → 半角）
+        self.assertEqual(next(r for r in sv.roster if r["soul"] == b)["name"], "Hana")
+        self.assertEqual(sv.set_name(c, "しね", "v")[1], "不適切な名前")
+        self.assertGreaterEqual(len(sv.audit), 10)                      # すべて記録
 
     def legacy(self, names=None, deify=None, candidate=None):
         s = self.s
@@ -145,8 +152,28 @@ class TestSurvivors(unittest.TestCase):
         souls = {f"s{k}": {"lives": []} for k in range(10)}
         roster = [{"soul": f"s{k}"} for k in range(10)]
         plan = SV.reserve(souls, roster, births=5)
-        self.assertEqual(plan["short"], 10 - int(5 * SV.SLOT_SPAN))     # 入りきらない数を記録（削らない・先送りしない）
+        self.assertEqual(plan["span"], 1.0)                             # 8 割で入らなければ全出生の枠で確かめる
+        self.assertEqual(plan["short"], 10 - 5)                         # それでも入らない数を記録（削らない・先送りしない）
         self.assertEqual(plan["count"], 10)
+        plan = SV.reserve(souls, roster + [{"soul": "ない魂"}], births=100)
+        self.assertEqual(plan["missing"], ["ない魂"])                   # 魂が見つからなければ黙って飛ばさず報告
+
+    def test_naming_after_season_switch(self):
+        lg, sv = self.legacy()
+        s2 = Sim(1, legacy=copy.deepcopy(lg))
+        inh = s2.inheritance
+        k0, k1 = inh.roster_prev[0]["soul"], inh.roster_prev[1]["soul"] if len(inh.roster_prev) > 1 else None
+        self.assertTrue(inh.set_prev_name(k0, "アサヒ", "視聴者")[0])      # 期が変わった後も受け付ける
+        last = max(inh.plan["slots"])
+        for _ in range(last + 1):
+            s2.spawn_fuji()
+        self.assertIn("アサヒ", s2.display_names.values())                # 転生の前に付いた名前で生まれる
+        if k1:
+            ok, why = inh.set_prev_name(k1, "ユウヒ", "視聴者")
+            self.assertTrue(ok)
+            self.assertIn("後に付いた", why)                              # 転生の後なら「後から付いた名」（歴史は書き換えない）
+            self.assertNotIn("ユウヒ", s2.display_names.values())
+        self.assertTrue(inh.name_audit)
 
 
 if __name__ == "__main__":

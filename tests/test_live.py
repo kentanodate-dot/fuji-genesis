@@ -302,3 +302,42 @@ class TestRecoveryP0(unittest.TestCase):
             es = [e["eseq"] for e in rows]
             self.assertEqual(es, list(range(1, len(es) + 1)), stage)     # 事件は重複も欠けもない
             self.assertEqual(st["eseq"], es[-1], stage)
+
+
+class TestRecoveryLongLines(unittest.TestCase):
+    def test_repair_tail_keeps_history_behind_long_line(self):
+        from sim.live import repair_tail
+        d = Path(tempfile.mkdtemp(dir="/tmp"))
+        p = d / "events.jsonl"
+        big = json.dumps({"eseq": 1, "id": "S1-E0", "text": "あ" * (1 << 20)}, ensure_ascii=False)   # 1MiB を超える 1 行
+        p.write_text(big + "\n" + '{"eseq": 2, "id": "書きか', encoding="utf-8")
+        cut = repair_tail(p)
+        self.assertGreater(cut, 0)
+        rows = p.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(rows), 1)                                   # 長い行の前の履歴は消さない
+        self.assertEqual(json.loads(rows[0])["eseq"], 1)
+
+    def test_replay_checks_every_field(self):
+        s = Sim(1)
+        while s.t < 6 * 3600:
+            s.step()
+        d = Path(tempfile.mkdtemp(dir="/tmp"))
+        lv = Live(s, d, speed=1e6)
+        lv.run(2)
+        saved = (d / "state.pkl.gz").read_bytes()
+        e0 = lv.eseq
+        for _ in range(2000):
+            lv.tick()
+            if lv.eseq > e0:
+                break
+        n_ticks = lv.seq
+        rows = (d / "events.jsonl").read_text(encoding="utf-8").splitlines()
+        k = next(i for i, l in enumerate(rows) if json.loads(l)["eseq"] > e0)
+        r = json.loads(rows[k]); r["t"] = r["t"] + 1                     # 文は同じで時刻だけ違う
+        rows[k] = json.dumps(r, ensure_ascii=False)
+        (d / "events.jsonl").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        (d / "state.pkl.gz").write_bytes(saved)
+        lv2 = resume(d / "state.pkl.gz", d, 1e6)
+        with self.assertRaises(RecoveryError):                           # 全項目で照合する
+            for _ in range(n_ticks + 2):
+                lv2.tick()

@@ -468,6 +468,23 @@ class Inheritance:
         else:
             s.event(f"{i} は前世の英雄の魂（{k}）を宿して生まれた", person=int(i))
 
+    def set_prev_name(self, soul, name, by="運営"):
+        """期が変わった後も、前の期の終焉の生存者に名前を付けられる（同じ規則・監査）。
+        まだ転生していなければ、その名前で生まれる。転生した後なら「後から付いた名」として記録する（歴史は書き換えない）。"""
+        from .survivors import check_name
+        roster = getattr(self, "roster_prev", [])
+        audit = self.__dict__.setdefault("name_audit", [])
+        ok, why, nm = check_name(roster, audit, soul, name, by)
+        audit.append({"t": int(self.sim.t), "soul": soul, "name": nm, "by": by, "ok": ok, "why": why})
+        if not ok:
+            return ok, why
+        r = next(x for x in roster if x["soul"] == soul)
+        if soul in self.assigned:
+            r["later_name"] = nm
+            return True, "転生の後に付いた名前として記録した"
+        r["name"] = nm
+        return True, why
+
     def _late_name(self, k):
         """名簿の命名（前の期の名簿の名前）。転生の時に名前がなければ None（既定の名前で生まれる）。"""
         for r in getattr(self, "roster_prev", []):
