@@ -104,6 +104,11 @@ class Logistics:
               "road": self.has_road(src, dst), "owner": owner, "t0": self.sim.t, "mode": plan["mode"], "loss_mult": plan["loss"]}
         self.ships.append(sh)
         self.stats[f"shipped_{good}"] += qty
+        if plan.get("accident"):                           # 事故: 荷の半分を失う（記録）
+            lost = sh["qty"] * 0.5
+            sh["qty"] -= lost
+            self.stats[f"lost_{good}"] += lost
+            self.sim.event(f"{src['name']}から{dst['name']}への{plan['mode']}で事故が起き、荷の半分を失った", settlement=src["id"])
         key = (min(src["id"], dst["id"]), max(src["id"], dst["id"]))
         self.traffic[key] = self.traffic.get(key, 0.0) + qty
         return sh

@@ -235,6 +235,7 @@ def make_legacy(sim) -> dict:
     ruins.extend(ug_ruins)
     sea_end, port_ruins = s.ocean.legacy(season)                # 残った船・港（港跡は遺跡に）
     ruins.extend(port_ruins)
+    ruins.extend(s.transport.legacy(season))                    # 橋・鉄道・空港の遺構（知識は渡さない）
     roads = [{"a": [k[0], k[1]], "season": season} for k in s.economy.log.roads]
     items = s.equipment.items
     kept, decayed = 0, 0
