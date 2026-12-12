@@ -94,6 +94,9 @@ class Economy:
         orgs = getattr(s, "orgs", None)
         if orgs is not None:
             t += orgs.holdings(c)                          # 組織の財布（ギルド・傭兵団・研究機関・宗教団体）
+        fin = getattr(s, "finance", None)
+        if fin is not None:
+            t += fin.holdings(c)                           # 国外支部の財布
         return t
 
     # ---------- 毎回の処理 ----------
@@ -381,9 +384,14 @@ class Economy:
         if a == b or amt <= 1e-9:
             return 0.0
         iss = self.cur[b]["issuer"]
-        if iss[0] != "n":
+        if iss[0] == "u":                                   # 共通通貨: 加盟国の国庫が応じる
+            n = self.sim.finance.union_treasury(iss[1], b, amt)
+            if n is None:
+                return 0.0
+        elif iss[0] != "n":
             return 0.0
-        n = self.sim.nations.list[iss[1]]
+        else:
+            n = self.sim.nations.list[iss[1]]
         if not n["alive"]:
             return 0.0
         rate = self.fx(a, b)
@@ -441,6 +449,8 @@ class Economy:
             self.mint(c, ("t", n), add)
             self.fin(n, "minted", add)
             have += add
+        if have < need and getattr(s, "finance", None) is not None:   # 足りなければ借りる（銀行・他国・組織から。借りを記録）
+            have += s.finance.borrow_state(n, need - have)
         self.fin(n, "need", need)
         if have < need * 0.5:
             n["unpaid"] = n.get("unpaid", 0) + 1
@@ -549,6 +559,8 @@ class Economy:
         out.update(s.underground.audit())   # 地下の体積
         fs = F.stats  # 未収金: 発生 = 払った + 貸倒れ + 残り
         out["receivables"] = fs.get("receivable_new", 0.0) - fs.get("receivable_paid", 0.0) - fs.get("receivable_lost", 0.0) - F.receivables()
+        if getattr(s, "finance", None) is not None:
+            out.update(s.finance.audit())  # 借り: 発生 = 返した + 貸倒れ + 減額 + 残り
         return out
 
     def audit_scale(self) -> dict:
@@ -556,6 +568,8 @@ class Economy:
         s, L = self.sim, self.log.stats
         sc = {f"money_{c['id']}": max(1.0, c["minted"]) for c in self.cur}
         sc["receivables"] = max(1.0, self.firms.stats.get("receivable_new", 0.0))
+        if getattr(s, "finance", None) is not None:
+            sc.update(s.finance.audit_scale())
         sc.update(s.magic.audit_scale())
         sc.update(s.ecology.audit_scale())
         sc["monsters"] = 1.0

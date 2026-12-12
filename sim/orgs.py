@@ -318,6 +318,22 @@ class Orgs:
                 e.pay(("c", b), ("c", a), c, amt)
         for sid, v in b["routes"].items():
             a["routes"].setdefault(sid, v)
+        for bank in s.economy.firms.banks:                         # 借金も引き継ぐ（潰れた商会への貸出を残さない）
+            for l in bank["loans"]:
+                if l["company"] == b["id"]:
+                    l["company"] = a["id"]
+        for nid, br in b.get("branch_acc", {}).items():            # 国外支部も引き継ぐ（同じ国の支部があれば資金をまとめる）
+            if not br["alive"]:
+                continue
+            mine = a.setdefault("branch_acc", {}).get(nid)
+            if mine is None or not mine["alive"]:
+                a["branch_acc"][nid] = {**br, "company": a["id"]}
+                br["alive"] = False
+                br["wallet"] = {}
+            else:
+                for c, amt in list(br["wallet"].items()):
+                    e.pay(("x", br), ("x", mine), c, amt)
+                br["alive"] = False
         b["alive"] = False
         b["closed_t"] = s.t
         b["merged_into"] = a["id"]

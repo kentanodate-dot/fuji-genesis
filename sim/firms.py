@@ -163,6 +163,8 @@ class Firms:
                 dst.setdefault("payables", []).append({"acc": acc[0], "id": o["id"], "cur": dst["cur"], "amt": due - rev})
                 self.stats["receivable_new"] = self.stats.get("receivable_new", 0.0) + due - rev
             net = rev - self._sales_tax(dst, acc, rev)
+            if acc[0] == "c":
+                s.finance.book_branch(acc[1], dst, net)          # 本店以外の国の売上は、その国の支部の会計へ
         net_home = net * self.e.fx(dst["cur"], o["cur"]) if dst.get("cur", -1) >= 0 else 0.0
         profit = (net_home - o["cost"]) / max(1e-9, o["cost"])
         if o["kind"] == "merchant":
@@ -219,8 +221,9 @@ class Firms:
             return
         due = sh["qty"] * dst["price"][sh["good"]] * 0.95
         rev = self.e.pay(("m", dst), ("m", src), o["cur"], due)
-        if due - rev > 1e-9:                                       # 着いた港の市場のお金が足りず払えなかった分（記録）
-            self.stats["port_unpaid"] = self.stats.get("port_unpaid", 0.0) + due - rev
+        if due - rev > 1e-9:                                       # 払いきれなかった分は積んだ港への借り（後日返す・延滞で信用が下がる）
+            self.stats["port_debt"] = self.stats.get("port_debt", 0.0) + due - rev
+            s.finance.port_unpaid(dst, src, o["cur"], due - rev)
         tax = self._sales_tax(dst, ("m", src), rev)
         s.ocean.stats["trade_paid"] += rev - tax
         self.stats["port_trade"] = self.stats.get("port_trade", 0.0) + rev
@@ -483,6 +486,7 @@ class Firms:
 
     def _fail(self, b, why):
         s = self.sim
+        s.finance.redeem_all(b)                                  # 銀行券は準備金から先に払い戻す
         b["alive"] = False
         lost = sum(b["deposits"].values())
         for i, d in b["deposits"].items():

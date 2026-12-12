@@ -156,6 +156,8 @@ class Sim:
         self.info = Info(self)
         from .orgs import Orgs
         self.orgs = Orgs(self)
+        from .finance import Finance
+        self.finance = Finance(self)                       # 金融（借り・ギルドの会計・支部・破産・共通通貨・銀行券）
         from .life import Life
         self.lifeai = Life(self)                           # 生活 AI（self.life は寿命の配列）
         from .law import Law
@@ -202,11 +204,12 @@ class Sim:
         from .lineage import Lineage
         from .fantasy import Fantasy
         from .survivors import Survivors
+        from .finance import Finance
         if not hasattr(self, "display_names"):
             self.display_names = {}
         for name, cls in (("underground", Underground), ("transport", Transport), ("info", Info), ("orgs", Orgs),
                           ("lifeai", Life), ("law", Law), ("climate", Climate), ("lineage", Lineage), ("fantasy", Fantasy),
-                          ("survivors", Survivors)):
+                          ("survivors", Survivors), ("finance", Finance)):
             if not hasattr(self, name):
                 setattr(self, name, cls(self))
                 if name == "lifeai":
@@ -383,6 +386,7 @@ class Sim:
             self.transport.step()
             self.info.step()
             self.orgs.step()
+            self.finance.step()
             self.lifeai.step()
             self.law.step()
             self.lineage.step()
@@ -553,7 +557,8 @@ class Sim:
                 "food_eaten": round(self.stats["food_eaten"]),
                 "living_settlements": sum(1 for s in self.settle.list if s["alive"]),
                 "nations": self.nations.summary(), **self.nations.stats,
-                "economy": self.economy.summary(), **self.economy.stats, **self.economy.firms.stats, **self.economy.log.stats,
+                "economy": self.economy.summary(), "finance": self.finance.summary(), **{f"fin_{k}": v for k, v in self.finance.stats.items()},
+                **self.economy.stats, **self.economy.firms.stats, **self.economy.log.stats,
                 "tech": self.tech.summary(), "magic": self.magic.summary(), **self.tech.stats, **self.magic.stats,
                 "ecology": self.ecology.summary(), "monsters": self.monsters.summary(), **self.monsters.stats, **self.combat.stats,
                 "equipment": self.equipment.summary(), **self.equipment.stats,

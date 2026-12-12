@@ -114,6 +114,8 @@ class Dungeons:
         for st in s.settle.list:
             if not st["alive"] or not st.get("guild") or s.rng.random() > 0.3:
                 continue
+            if not s.finance.guild_open(st):                     # ギルドも依頼主もお金がなければ依頼を出さない
+                continue
             ds = [d for d in self.list if d["alive"] and d["comp"] == s.comp[st["y"], st["x"]]
                   and abs(d["x"] - st["x"]) + abs(d["y"] - st["y"]) <= 60]
             if not ds:
@@ -206,14 +208,10 @@ class Dungeons:
             s.event(f"{d['name']}が{st['name']}の冒険者に完全に攻略された", dungeon=d["id"], settlement=st["id"])
 
     def _reward(self, st, surv, units):
-        """依頼の報酬: ギルドの集落の市場が実際のお金で払う（食料 units 単位分。足りなければ払えるだけ）。"""
-        e = self.sim.economy
+        """依頼の報酬: 依頼主（ギルドの集落の市場）が実際のお金で払う（食料 units 単位分）。ギルドの会計は finance.guild_reward。"""
         if st.get("econ", 0) < 2 or not surv:
             return
-        per = units * st["price"]["food"] / len(surv)
-        for i in surv:
-            if self.sim.cur[i] == st["cur"] or self.sim.cash[i] <= 1e-9:
-                self.stats["rewards"] += e.pay(("m", st), ("p", i), st["cur"], per)
+        self.stats["rewards"] += self.sim.finance.guild_reward(st, surv, units * st["price"]["food"])   # 依頼主 → ギルド（手数料）→ 冒険者
 
     def _rank(self, i, pts):
         s = self.sim
