@@ -227,7 +227,8 @@ def write_history(out: Path, sim):
                  "about_nation": f"S{N}-N{it['nation']}" if it.get("nation") is not None else None})
         for n in s.nations.list:
             put({"kind": "nation", "id": f"S{N}-N{n['id']}", "name": n["name"], "gov_history": n["gov_history"],
-                 "leaders": [[t, f"S{N}-P{x}"] for t, x in n["leaders"]], "founded_t": n["founded_t"], "alive": n["alive"]})
+                 "leaders": [[t, f"S{N}-P{x}"] for t, x in n["leaders"]], "founded_t": n["founded_t"], "alive": n["alive"],
+                 "fallen_t": n.get("fallen_t")})
     os.replace(tmp, p)
     return p.stat().st_size
 
