@@ -53,6 +53,9 @@ class EndTimes:
             self.extinct_t = s.t
             self.phase = "全滅"
             s.event(f"知的種族が死に絶えた（{self.cause}の後の食料の崩壊）")
+        sv = getattr(s, "survivors", None)
+        if sv is not None:
+            sv.step()                                         # 終焉の生存者の判定（3 時間の時点か、最後まで生きた者）
 
     def done(self):
         """シーズンの終わり = 知的種族の全滅の確認だけ（時間切れでは終わらない）。"""
@@ -211,6 +214,9 @@ def finalize(sim):
     sim.legends.step()
     sim.equipment._orphans()
     sim.religion._dormancy()
+    sv = getattr(sim, "survivors", None)
+    if sv is not None:
+        sv.finalize()                                         # 終焉の生存者の死亡の記録
 
 
 def soul_key(sim, i):
@@ -286,6 +292,16 @@ def make_legacy(sim) -> dict:
             perm_souls[key]["deified"] = True
             perm_souls[key]["candidate"] = False
             g["hero_soul"] = key
+    surv = getattr(s, "survivors", None)
+    for r in (surv.roster if surv is not None else []):        # 終焉の生存者: 次の期の確定転生（才能だけ前世から）
+        key = r["soul"]
+        i = r["local"]
+        v = perm_souls.setdefault(key, {"lives": [r["person"]], "hero_count": 0})
+        v.update(survivor=f"S{season}", ranks=s.ranks[i].copy(), exp=s.exp[i].copy(), job=int(s.job[i]), lang=int(s.lang[i]),
+                 lang2=int(s.lang2[i]), display_name=r["name"], default_name=r["default_name"])
+        if v.get("deified"):
+            r["conflict"] = "神格化と確定転生の競合（判断待ち）"
+    roster = surv.records() if surv is not None else []
     for g in s.religion.gods:                                  # 神は死なない（信者は全員亡くなったので休眠）
         if g["state"] == "活動":
             g["state"] = "休眠"
@@ -309,7 +325,7 @@ def make_legacy(sim) -> dict:
                       "land_ratio": float(w.walkable.mean())},
             "mana": s.magic.mana.copy(),
             # 魔力の容量は災害の前のもの（終焉で一時的に 0 になった容量を引き継ぐと、次の期に魔力が戻らない）。地形の変化（海）は 0
-            "mana_cap": np.where(w.walkable, getattr(s.endtimes, "mcap0", s.magic.cap), 0.0), "deposits": [dict(d) for d in s.magic.deposits], "underground": ug, "sea_end": sea_end,
+            "mana_cap": np.where(w.walkable, getattr(s.endtimes, "mcap0", s.magic.cap), 0.0), "deposits": [dict(d) for d in s.magic.deposits], "underground": ug, "sea_end": sea_end, "end_survivors": roster,
             "animals": s.ecology.pop.copy(), "extinct": dict(s.ecology.extinct),
             "monsters": s.monsters.list, "dungeons": s.dungeons.list, "items": items, "gods": s.religion.gods,
             "fish": s.ocean.fish.copy(),
@@ -384,6 +400,11 @@ def apply_legacy(sim, lg: dict):
     R.gods = lg["gods"]
     R.stats["prayer_total"] = sum(g["faith"] for g in R.gods)     # 引き継いだ信仰の量を始まりに
     s.legends.souls_perm = lg["souls"]
+    from .survivors import reserve
+    s.inheritance.plan = reserve(s.legends.souls_perm, lg.get("end_survivors", []), FIXED["fuji_births_per_season"])   # 確定転生の予約
+    s.inheritance.roster_prev = lg.get("end_survivors", [])
+    if s.inheritance.plan["short"]:
+        s.event(f"終焉の生存者の確定転生が出生の枠に入りきらない（{s.inheritance.plan['short']} 魂。判断待ち）", level=3)
     s.ruins = lg["ruins"]
     if "fish" in lg:                                          # 魚は残りの数から（地形の変わった海の収容力まで）
         from .ocean import Ocean
@@ -417,21 +438,42 @@ class Inheritance:
         self.on_fuji_birth_p = 0.02
 
     def on_fuji_birth(self, i):
-        """富士山の出生の時、転生を待つ魂がいれば、まれにその魂として生まれる（出生の数は増えない）。"""
+        """富士山の出生の時、転生を待つ魂がいれば、まれにその魂として生まれる（出生の数は増えない）。
+        終焉の生存者の魂は予約した順番の出生で必ず生まれる（GPT_DECISION:011-END-SURVIVOR）。"""
         s = self.sim
         souls = getattr(s.legends, "souls_perm", {})
-        cand = [k for k, v in souls.items() if v.get("candidate") and not v.get("deified") and k not in self.assigned]
+        plan = getattr(self, "plan", None)
+        k = plan["slots"].get(int(s.stats["fuji_births"])) if plan else None
+        if k is not None and k not in self.assigned:
+            return self._reborn(i, k, souls[k], guaranteed=True)
+        cand = [k for k, v in souls.items() if v.get("candidate") and not v.get("deified") and not v.get("guaranteed") and k not in self.assigned]
         if not cand or s.rng.random() > self.on_fuji_birth_p:   # 富士出生のうち、まれに転生（暫定 2%）
             return
         k = cand[int(s.rng.integers(len(cand)))]
-        v = souls[k]
+        self._reborn(i, k, souls[k], guaranteed=False)
+
+    def _reborn(self, i, k, v, guaranteed):
+        s = self.sim
         self.assigned.add(k)                                    # 同じシーズンで同じ魂が 2 回生まれることはない
         v["lives"].append(f"S{s.season}-P{i}")
         s.soul_of[i] = k
         if v.get("ranks") is not None:
             s.ranks[i] = v["ranks"]                             # 前世の才能（＝成長率）を引き継ぐ。能力・経験は 0 から
         self.stats["reincarnated"] += 1
-        s.event(f"{i} は前世の英雄の魂（{k}）を宿して生まれた", person=int(i))
+        if guaranteed:
+            name = v.get("display_name") or self._late_name(k) or v.get("default_name")
+            s.display_names[int(i)] = name
+            self.stats["guaranteed_born"] = self.stats.get("guaranteed_born", 0) + 1
+            s.event(f"【転生速報】終焉を生き延びた魂（{k}）が「{name}」として富士山に生まれた", person=int(i), level=3)
+        else:
+            s.event(f"{i} は前世の英雄の魂（{k}）を宿して生まれた", person=int(i))
+
+    def _late_name(self, k):
+        """名簿の命名（前の期の名簿の名前）。転生の時に名前がなければ None（既定の名前で生まれる）。"""
+        for r in getattr(self, "roster_prev", []):
+            if r["soul"] == k and r.get("name"):
+                return r["name"]
+        return None
 
     def step(self):
         s = self.sim

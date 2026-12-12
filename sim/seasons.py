@@ -176,6 +176,7 @@ def write_history(out: Path, sim):
                  "weapon": f"I{int(s.weapon[i])}" if s.weapon[i] >= 0 else None, "kills": int(s.kills[i]),
                  "hero": i in s.legends.heroes, "job": int(s.job[i]),
                  "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i]),                    # 人生の目標（生活 AI）
+                 "display_name": s.display_names.get(i),                                     # 終焉の生存者の魂の表示名
                  "spouse": f"S{N}-P{s.spouse[i]}" if s.spouse[i] >= 0 else None,
                  "friend": f"S{N}-P{s.friend[i]}" if s.friend[i] >= 0 else None})
         for it in s.equipment.items:                            # 装備と魔物の全履歴（引き継ぎでは最近の分だけになる）
@@ -208,6 +209,8 @@ def write_history(out: Path, sim):
             if st.get("airport_id"):
                 put({"kind": "facility", "type": "空港", "id": st["airport_id"], "x": st["x"], "y": st["y"], "t": st.get("airport_t"),
                      "by": f"S{N}-ST{st['id']}"})
+        for r in s.survivors.records():                         # 終焉の生存者の名簿（前世・来世のリンクは魂 ID）
+            put(r)
         for r in s.fantasy.records():                           # 称号・魔物の里
             put(r)
         for v in s.lineage.tree():                              # 種族の系譜（環境の系統・混血の新種族）
@@ -222,6 +225,15 @@ def write_history(out: Path, sim):
                  "leaders": [[t, f"S{N}-P{x}"] for t, x in n["leaders"]], "founded_t": n["founded_t"], "alive": n["alive"]})
     os.replace(tmp, p)
     return p.stat().st_size
+
+
+def write_roster(out: Path, sim):
+    """終焉の生存者の名簿（博物館・命名の受付・ひまりが読む）。一時ファイル → 置き換え。"""
+    p = out / f"end_roster_S{sim.season}.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"season": sim.season, "judge_t": sim.survivors.judge_t, "rule": sim.survivors.rule,
+                               "roster": sim.survivors.records(), "audit": sim.survivors.audit}, ensure_ascii=False, default=_plain), encoding="utf-8")
+    os.replace(tmp, p)
 
 
 def _ref(s, r):
@@ -292,6 +304,7 @@ def run_seasons(seed: int, n: int, out: str | Path, live_dir=None, limit_h=None)
             raise
         finalize(sim)
         r["history_bytes"] = write_history(out, sim)
+        write_roster(out, sim)
         from . import maps
         r["map_bytes"] = maps.write(out, sim, "end")            # 期の終わりの地図
         r["memory"] = memory_report(sim)

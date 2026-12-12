@@ -1,0 +1,133 @@
+"""終焉の生存者の名簿・命名・次の期の確定転生（GPT_DECISION:011-END-SURVIVOR、プロデューサー追加承認 2026-12-12）。
+
+ユーザー原文:「シーズン終焉時に生き残ったやつは、個体データを登録して視聴者に名前をつけれるようにする。次回必ずどこかで転生させる」
+既存のルールは変えない: 全滅まで進む・強制的に死なせない・次の期は人口 0 から・富士出生 1 分 1 体・個体を生きたまま持ち越さない。
+- 判定（暫定の実装詳細。設定 JUDGE_AFTER_END_H で変えられる）: 終焉期間に入って 3 時間の時点で生きている知的個体の全員。
+  それより前に全滅したら、全滅の直前まで生きていた個体（同じ時に最後まで生きた者は全員）。人数の上限で外さない。判定の後も自然な全滅まで続ける
+- 名簿: 永続の魂 ID・前世の個体 ID・種族・名前（表示名）・年齢・職業・才能・能力・功績・所属・判定の時の状態。亡くなった時の死因と最後の記録も残す
+- 命名: 任意。ゲームの中の個体の表示名だけ（視聴者の個人情報は扱わない）。受付は set_name（後続の視聴者参加でコメントからつなぐ）。
+  空・長すぎ・使えない文字・他の生存者と同じ名前・同じ人からの連投（同じ魂に 3 回まで）は受け付けない。すべて記録（監査）。
+  名前を待ってゲームを止めない。転生の時に名前がなければ既定の名前で生まれ、後で付いた名前は「後から付いた名」として記録する（歴史は書き換えない）
+- 確定転生: 次の期の富士出生の枠に予約し、決まった間隔（出生の 8 割までに均等に）で必ず 1 魂 1 回生まれさせる（くじ引きにしない）。
+  出生の数は変えない。種族と場所は富士出生のまま。才能（成長率）だけ前世から（既存の転生と同じ。功績の水増しや累積の強化はしない）。
+  英雄の転生の候補と重なれば確定転生だけにする（二重にしない）。神格化された魂は確定転生にせず「競合（判断待ち）」として記録する。
+  予約が出生の枠に入りきらなければ、入りきらない数を記録して報告する（出生を増やす・候補を削る・先送りはしない）
+"""
+from __future__ import annotations
+
+import re
+
+import numpy as np
+
+JUDGE_AFTER_END_H = 3.0          # 終焉期間に入ってからの判定の時（プロデューサーが別の時点を指定したら変える）
+NAME_MAX = 16
+NAME_TRIES = 3
+SLOT_SPAN = 0.8                  # 予約は出生の 8 割までに均等に置く
+BAD_NAME = re.compile(r"[<>{}\[\]\\/@#$%^&*=|`~\x00-\x1f]|https?:|www\.")
+
+
+class Survivors:
+    def __init__(self, sim):
+        self.sim = sim
+        self.judged = False
+        self.judge_t = None
+        self.rule = None
+        self.roster: list[dict] = []
+        self.audit: list[dict] = []
+
+    # ---------- 判定 ----------
+    def step(self):
+        s, E = self.sim, self.sim.endtimes
+        if self.judged:
+            return
+        end = E.season_s()
+        if E.phase == "終焉期間" and s.t >= end + JUDGE_AFTER_END_H * 3600:
+            ids = np.nonzero(s.alive[: s.n])[0]
+            self._judge(ids, f"終焉期間 {JUDGE_AFTER_END_H:g} 時間の時点で生きていた")
+        elif E.phase == "全滅":
+            dt = s.died_t[: s.n]
+            last = int(dt.max()) if s.n else -1
+            ids = np.nonzero(dt == last)[0] if last >= 0 else np.zeros(0, int)
+            self._judge(ids, "その前に全滅したので、最後まで生きていた")
+
+    def _judge(self, ids, rule):
+        from .season import soul_key
+        from .species import SPECIES
+        s = self.sim
+        self.judged = True
+        self.judge_t = s.t
+        self.rule = rule
+        for i in ids.tolist():
+            h = int(s.settle.home[i])
+            st = s.settle.list[h] if h >= 0 else None
+            titles = [t["title"] for t in getattr(s.fantasy, "titles", []) if t["person"] == i]
+            self.roster.append({
+                "soul": soul_key(s, i), "person": f"S{s.season}-P{i}", "local": int(i), "species": SPECIES[int(s.species[i])]["name"],
+                "name": None, "default_name": f"名もなき生存者（S{s.season}-P{i}）", "age": round(float(s.age[i]) / 360, 1),
+                "job": int(s.job[i]), "ranks": s.ranks[i].tolist(), "ability": [round(float(x), 1) for x in s.ability[i]],
+                "deeds": {"kills": int(s.kills[i]), "hero": i in s.legends.heroes, "titles": titles},
+                "settlement": f"S{s.season}-ST{h}" if st else None, "nation": f"S{s.season}-N{st['nation']}" if st and st.get("nation", -1) >= 0 else None,
+                "state": {"alive": bool(s.alive[i]), "hp": round(float(s.hp[i]), 1), "x": int(s.x[i]), "y": int(s.y[i]), "t": int(s.t)},
+                "death": None, "conflict": None})
+        s.event(f"終焉の生存者が決まった（{len(self.roster)} 人・{rule}）", level=3)
+
+    def finalize(self):
+        """全滅の後: 生存者の死亡の記録（死因・時刻）を名簿に入れる。"""
+        from .sim import DEATH
+        s = self.sim
+        if not self.judged:
+            self.step()
+        for r in self.roster:
+            i = r["local"]
+            r["death"] = {"t": int(s.died_t[i]), "cause": DEATH[int(s.cause[i])]} if not s.alive[i] else None
+
+    # ---------- 命名（受付と監査） ----------
+    def set_name(self, soul: str, name: str, by: str = "運営") -> tuple[bool, str]:
+        r = next((x for x in self.roster if x["soul"] == soul), None)
+        ok, why = self._check(r, soul, name, by)
+        self.audit.append({"t": int(self.sim.t), "soul": soul, "name": name, "by": by, "ok": ok, "why": why})
+        if ok:
+            r["name"] = name.strip()
+        return ok, why
+
+    def _check(self, r, soul, name, by):
+        if r is None:
+            return False, "名簿にない魂"
+        name = (name or "").strip()
+        if not name:
+            return False, "空の名前"
+        if len(name) > NAME_MAX:
+            return False, f"{NAME_MAX} 文字まで"
+        if BAD_NAME.search(name):
+            return False, "使えない文字・リンク"
+        if any(x["name"] == name and x["soul"] != soul for x in self.roster):
+            return False, "ほかの生存者と同じ名前"
+        tries = sum(1 for a in self.audit if a["soul"] == soul and a["by"] == by)
+        if tries >= NAME_TRIES:
+            return False, "同じ人からの連投"
+        return True, "受け付けた"
+
+    def records(self):
+        return [{"kind": "end_survivor", "judge_t": self.judge_t, "rule": self.rule, **{k: v for k, v in r.items() if k != "local"}}
+                for r in self.roster]
+
+
+def reserve(souls: dict, roster: list[dict], births: int) -> dict:
+    """次の期の確定転生の予約: 富士出生の何番目に生まれるかを決める（くじ引きにしない）。入りきらない数も返す。"""
+    keys = []
+    for r in roster:
+        v = souls.get(r["soul"])
+        if v is None:
+            continue
+        if v.get("deified"):
+            r["conflict"] = "神格化と確定転生の競合（判断待ち）"
+            v["guaranteed_conflict"] = True
+            continue
+        v["guaranteed"] = True
+        v["candidate"] = False                                   # 英雄の転生の候補と二重にしない
+        keys.append(r["soul"])
+    cap = int(births * SLOT_SPAN)
+    slots = {}
+    for k, key in enumerate(keys[:cap]):
+        slots[int((k + 1) * cap / (min(len(keys), cap) + 1))] = key
+    return {"slots": slots, "short": max(0, len(keys) - cap), "count": len(keys)}
