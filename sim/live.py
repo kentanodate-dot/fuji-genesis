@@ -224,14 +224,24 @@ class Live:
         dens = np.zeros((g, g), np.int32)
         if a.size:
             np.add.at(dens, (np.clip(s.y[a] // DENSITY, 0, g - 1).astype(int), np.clip(s.x[a] // DENSITY, 0, g - 1).astype(int)), 1)
-        notable = list(s.legends.heroes)[:MAX_PEOPLE]
-        notable += [int(nn["leader"]) for nn in s.nations.list if nn["alive"]][: MAX_PEOPLE - len(notable)]
+        from .names import name as pname
+        brave = s.legends.slots.get("勇者")
+        notable = ([brave] if brave is not None else []) + list(s.legends.heroes) + list(s.display_names)
+        notable += [t_["person"] for t_ in s.fantasy.titles]
+        notable += [int(nn["leader"]) for nn in s.nations.list if nn["alive"]]
         people = []
         from .species import SPECIES
-        for i in dict.fromkeys(notable):
+        titles = {}
+        for t_ in s.fantasy.titles:
+            titles.setdefault(t_["person"], []).append(t_["title"])
+        for i in list(dict.fromkeys(notable))[:MAX_PEOPLE]:
             if 0 <= i < n and s.alive[i]:
-                people.append({"id": f"S{N}-P{i}", "x": int(s.x[i]), "y": int(s.y[i]), "sp": SPECIES[int(s.species[i])]["name"],
-                               "hp": round(float(s.hp[i]), 1), "hero": i in s.legends.heroes, "ug": int(s.ug[i] > 0), "sea": bool(s.aboard[i])})
+                role = "勇者" if i == brave else ("英雄" if i in s.legends.heroes else ("転生者" if i in s.display_names else
+                       ("王" if any(int(nn["leader"]) == i for nn in s.nations.list if nn["alive"]) else "")))
+                people.append({"id": f"S{N}-P{i}", "name": pname(s, i), "x": int(s.x[i]), "y": int(s.y[i]), "sp": SPECIES[int(s.species[i])]["name"],
+                               "hp": round(float(s.hp[i]), 1), "hero": i in s.legends.heroes, "ug": int(s.ug[i] > 0), "sea": bool(s.aboard[i]),
+                               "age": round(float(s.age[i]) / 360, 1), "role": role, "titles": titles.get(i, []),
+                               "kills": int(s.kills[i])})
         sts = [{"id": f"S{N}-ST{st['id']}", "name": st["name"], "x": int(st["x"]), "y": int(st["y"]), "pop": int(st.get("members", 0)),
                 "nation": f"S{N}-N{st['nation']}" if st.get("nation", -1) >= 0 else None, "port": bool(st.get("port")),
                 "ug": bool(s.underground.site(st) and s.underground.site(st)["city"])} for st in s.settle.list if st["alive"]]
@@ -245,6 +255,46 @@ class Live:
                 "pop": int(a.size), "density_grid": DENSITY, "density": dens.ravel().tolist(), "people": people, "settlements": sts,
                 "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
                 "season_of_year": s.climate.season(), "daylight": round(s.climate.daylight(time.time()), 3)}   # 昼夜は演出
+
+    def layers(self) -> dict:
+        """切り替えて見る層（60 秒ごと）: 魔力・資源（植物・鉱脈）・宗教（集落ごとの信仰）。32×32 に集めた実データ。"""
+        s = self.sim
+        g = 16
+        def grid(a):
+            h, w = a.shape
+            return np.round(a.reshape(h // g, g, w // g, g).mean(axis=(1, 3)), 2).ravel().tolist()
+        rel = []
+        for st in s.settle.list:
+            if not st["alive"]:
+                continue
+            mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
+            f = s.faith[mem]
+            f = f[f >= 0]
+            if f.size:
+                k = int(np.bincount(f).argmax())
+                rel.append({"x": int(st["x"]), "y": int(st["y"]), "god": s.religion.gods[k]["name"], "share": round(float((f == k).mean()), 2)})
+        return {"schema_version": SCHEMA, "season": s.season, "seq": self.seq, "grid": g, "mana": grid(s.magic.mana.astype(np.float64)),
+                "food": grid(s.world.food.astype(np.float64)),
+                "ores": [{"x": int(d["x"]), "y": int(d["y"]), "kind": d["kind"], "left": round(float(d["amount"]), 1), "deep": bool(d.get("level", 0))}
+                         for d in s.magic.deposits if d["amount"] > 0][:200], "religion": rel}
+
+    def series_add(self, st: dict):
+        """グラフ用の時系列（人口・国の数・神・お金・技術）。最大 720 点（20 秒ごとで 4 時間ぶん）。"""
+        p = self.out / "series.json"
+        try:
+            ser = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {"points": []}
+        except json.JSONDecodeError:
+            ser = {"points": []}
+        if ser.get("season") != st["season"]:
+            ser = {"season": st["season"], "points": []}
+        money = 0.0
+        for c in self.sim.economy.cur:
+            money += c["minted"] - c["burned"]
+        ser["points"].append({"t": st["t"], "pop": st["pop"], "nations": len(st["nations"]), "gods": len(st["gods"]),
+                              "inventions": st["tech"]["inventions"], "money": round(money, 1)})
+        ser["points"] = ser["points"][-720:]
+        ser["schema_version"] = SCHEMA
+        self.bytes["stats"] += _json(p, ser)
 
     def stats(self) -> dict:
         s, N = self.sim, self.sim.season
@@ -354,10 +404,13 @@ class Live:
         self.pub_seq = self.seq
         now = time.time()
         if now - self.last_stats >= STATS_EVERY_S / self.speed:
-            self.bytes["stats"] += _json(self.out / "stats.json", self.stats())
+            sd = self.stats()
+            self.bytes["stats"] += _json(self.out / "stats.json", sd)
+            self.series_add(sd)
             self.last_stats = now
         if now - self.last_terr >= TERRITORY_EVERY_S / self.speed:
             self._terr()
+            self.bytes["png"] += _json(self.out / "layers.json", self.layers())
             self.last_terr = now
         if now - self.last_ckpt >= CKPT_EVERY_S:
             self.checkpoint()

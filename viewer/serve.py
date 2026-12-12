@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 HERE = Path(__file__).resolve().parent
-ALLOWED = {"state.json", "stats.json", "terrain.png", "territory.png"}
+ALLOWED = {"state.json", "stats.json", "terrain.png", "territory.png", "layers.json", "series.json"}
 TYPES = {".json": "application/json; charset=utf-8", ".png": "image/png", ".html": "text/html; charset=utf-8"}
 
 

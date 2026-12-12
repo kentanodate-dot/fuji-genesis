@@ -165,10 +165,11 @@ def write_history(out: Path, sim):
         for a in s.combat.achievements:
             put({"kind": "achievement", "battle": f"S{N}-B{a['battle']}", "t": a["t"], "by": _ref(s, a["by"]), "victim": _ref(s, a["victim"]),
                  "cause": a["cause"]})
+        from .names import name as pname
         for i in range(s.n):                                   # 人物の生涯（誕生・死因・親子・所属・装備・魂）
             h = int(s.settle.home[i])
             st = s.settle.list[h] if h >= 0 else None
-            put({"kind": "person", "id": f"S{N}-P{i}", "soul": s.soul_of.get(i) or f"soul-S{N}-P{i}",
+            put({"kind": "person", "id": f"S{N}-P{i}", "name": pname(s, i), "soul": s.soul_of.get(i) or f"soul-S{N}-P{i}",
                  "species": SPECIES[int(s.species[i])]["name"], "sex": int(s.sex[i]), "born_t": int(s.born_t[i]), "fuji": bool(s.fuji[i]),
                  "died_t": int(s.died_t[i]), "cause": DEATH[int(s.cause[i])],
                  "mother": f"S{N}-P{s.mother[i]}" if s.mother[i] >= 0 else None, "father": f"S{N}-P{s.father[i]}" if s.father[i] >= 0 else None,
