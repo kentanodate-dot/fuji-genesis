@@ -91,6 +91,9 @@ class Economy:
         t += sum(st["mcash"] for st in s.settle.list if st.get("cur", -1) == c)
         t += sum(n["wallet"].get(c, 0.0) for n in s.nations.list if "wallet" in n)
         t += self.firms.holdings(c)
+        orgs = getattr(s, "orgs", None)
+        if orgs is not None:
+            t += orgs.holdings(c)                          # 組織の財布（ギルド・傭兵団・研究機関・宗教団体）
         return t
 
     # ---------- 毎回の処理 ----------

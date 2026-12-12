@@ -391,7 +391,9 @@ class Nations:
         from .tech import has
         cap = self.capital(n)
         gun = 1.4 if cap is not None and has(cap, 33) else 1.0     # 火薬
-        return val * (1 - n["unrest"] * 0.5) * (1.3 if n["policy"] == "軍備" else 1.0) * gun, ad
+        orgs = getattr(s, "orgs", None)
+        merc = orgs.merc_strength(n) if orgs is not None else 0.0   # 雇った傭兵団
+        return (val + merc) * (1 - n["unrest"] * 0.5) * (1.3 if n["policy"] == "軍備" else 1.0) * gun, ad
 
     def _diplomacy(self, a, b):
         s = self.sim
