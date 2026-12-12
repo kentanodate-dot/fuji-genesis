@@ -48,7 +48,7 @@ class Life:
     def step(self):
         s = self.sim
         n = s.n
-        a = np.nonzero(s.alive[:n] & s.adults(np.arange(n)) & (s.settle.home[:n] >= 0))[0]
+        a = np.nonzero(s.alive[:n] & s.adults(np.arange(n)) & (s.settle.home[:n] >= 0) & ~s.aboard[:n])[0]   # 船の上では出会わない
         if a.size == 0:
             return
         self._losses(a)
@@ -62,12 +62,12 @@ class Life:
         who = a[self.rng.random(a.size) < MEET]
         if who.size == 0:
             return
-        home = s.settle.home
-        order = np.argsort(home[a], kind="stable")
+        place = s.settle.home.astype(np.int64) * 100000 + s.ug           # 同じ場所（集落の地上か、同じ坑道）の人とだけ出会う
+        order = np.argsort(place[a], kind="stable")
         sa = a[order]
-        h = home[sa]
-        starts = np.searchsorted(h, home[who], "left")
-        ends = np.searchsorted(h, home[who], "right")
+        h = place[sa]
+        starts = np.searchsorted(h, place[who], "left")
+        ends = np.searchsorted(h, place[who], "right")
         for i, lo, hi in zip(who, starts, ends):
             if hi - lo < 2:
                 continue
@@ -78,7 +78,10 @@ class Life:
                 s.spouse[i], s.spouse[j] = j, i
                 self.stats["marriages"] += 1
             elif s.friend[i] < 0 and s.social[i] > FRIEND_SOCIAL and s.social[j] > FRIEND_SOCIAL * 0.6:
-                s.friend[i], s.friend[j] = (j, i) if s.friend[j] < 0 else (j, s.friend[j])
+                s.friend[i] = j                                   # i から j への友情（片方向）
+                if s.friend[j] < 0:
+                    s.friend[j] = i                               # j も友がいなければ、互いの友情
+                    self.stats["mutual"] = self.stats.get("mutual", 0) + 1
                 self.stats["friends"] += 1
             elif s.rival[i] < 0 and s.job[i] == s.job[j] and abs(float(s.ability[i].max() - s.ability[j].max())) < 5:
                 s.rival[i] = j
@@ -163,5 +166,5 @@ class Life:
 
     def summary(self) -> dict:
         st = self.stats
-        return {"友": st["friends"], "結婚": st["marriages"], "競争相手": st["rivals"], "伴侶を亡くした": st["widowed"],
+        return {"友": st["friends"], "互いの友": st.get("mutual", 0), "結婚": st["marriages"], "競争相手": st["rivals"], "伴侶を亡くした": st["widowed"],
                 "トラウマ": st["trauma"], "乗り越えた": st["overcame"], "嫉妬の強い人": st["jealousy"], "目標をかなえた": st["goals_met"]}

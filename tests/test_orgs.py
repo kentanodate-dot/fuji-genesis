@@ -151,6 +151,9 @@ class TestOrgs(unittest.TestCase):
         self.assertGreaterEqual(mem.size, 10)
         o = s.orgs._new("傭兵団", "テスト傭兵団", int(mem[0]), st, mem[:15].tolist() if mem.size >= 15 else (list(mem) * 2)[:15], n["id"])
         n["unrest"] = 0.9
+        for x in s.orgs.alive():
+            if x is not o:
+                x["state"] = -1                                         # （この試験では他の組織は独立させない）
         nn = len(s.nations.list)
         for _ in range(500):
             s.orgs._independence()

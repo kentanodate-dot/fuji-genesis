@@ -104,8 +104,13 @@ class Nations:
         alive = [n for n in self.list if n["alive"]]
         info = getattr(self.sim, "info", None)
         for a, b in self._pairs(alive):
-            if info is not None and not info.nation_knows(a, b):
-                continue                                    # 知らない国とは外交も戦争もしない（情報伝達）
+            if info is not None:
+                ab, ba = info.nation_knows(a, b), info.nation_knows(b, a)
+                if not (ab or ba):
+                    continue                                # 知らない国とは外交も戦争もしない（情報伝達）
+                if not (ab and ba):
+                    info.envoy(a, b) if ab else info.envoy(b, a)   # 片方だけが知っている: まず使者が伝える（接触）
+                    continue
             if a["alive"] and b["alive"]:
                 self._diplomacy(a, b)
         self._unification(alive)
@@ -569,6 +574,13 @@ class Nations:
             return []
         score = (s.job[ids] == G.J_HUNTER) * 100 + s.ability[ids, G.F_COMBAT] + s.rng.random(ids.size)
         pick = ids[np.argsort(-score)[:k]]
+        orgs = getattr(s, "orgs", None)
+        if orgs is not None:                                   # 雇った傭兵も実際に出陣する（兵力の計算と同じ人）
+            m = orgs.mercs_of(n)
+            m = m[s.adults(m) & (s.hp[m] >= 50)] if m.size else m
+            if m.size:
+                pick = np.unique(np.concatenate([pick, m[:k]]))
+                sts = sts + [s.settle.list[int(h)] for h in np.unique(s.settle.home[m[:k]]) if s.settle.list[int(h)] not in sts]
         home = {x["id"]: x for x in sts}
         for x in sts:
             s.equipment.arm(pick[s.settle.home[pick] == x["id"]], x)   # 武器庫から装備を持たせる

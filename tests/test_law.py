@@ -37,6 +37,10 @@ class TestLaw(unittest.TestCase):
     def test_law_depends_on_government(self):
         lw, n = self.s.law, self.n
         n["gov"] = {**n["gov"], "power": 0.9, "voice": 0.1}
+        self.assertFalse(lw.law(n)["death_penalty"])                    # 死刑は承認待ちなので既定で無効
+        LW.DEATH_PENALTY_ENABLED = True
+        self.addCleanup(setattr, LW, "DEATH_PENALTY_ENABLED", False)
+        n["law_key"] = None
         hard = dict(lw.law(n))
         n["gov"] = {**n["gov"], "power": 0.2, "voice": 0.9}
         soft = dict(lw.law(n))
@@ -58,6 +62,7 @@ class TestLaw(unittest.TestCase):
         self.guards(len(self.ad) // 2)
         self.n["gov"] = {**self.n["gov"], "power": 0.9, "voice": 0.1}
         lw.rng = np.random.default_rng(0)
+        s.x[victim], s.y[victim] = s.x[thief], s.y[thief]
         lw._victim = lambda i: victim
         for _ in range(50):
             lw._crime(thief)
@@ -81,7 +86,11 @@ class TestLaw(unittest.TestCase):
         s.jealousy[a] = 1.0
         s.rival[a] = b
         self.guards(len(self.ad))
+        LW.DEATH_PENALTY_ENABLED = True                                 # （実装の確認のため有効にする。既定は無効）
+        self.addCleanup(setattr, LW, "DEATH_PENALTY_ENABLED", False)
+        self.n["law_key"] = None
         self.n["gov"] = {**self.n["gov"], "power": 0.9, "voice": 0.1}  # 死刑のある国
+        s.x[b], s.y[b] = s.x[a], s.y[a]                                  # 相手が近くにいる
         for _ in range(500):
             lw._crime(a)
             if not s.alive[b]:
@@ -96,6 +105,7 @@ class TestLaw(unittest.TestCase):
     def test_exiles_become_bandits_raid_and_bounty(self):
         s, lw = self.s, self.s.law
         crooks = self.ad[:4]
+        s.x[crooks], s.y[crooks] = s.x[crooks[0]], s.y[crooks[0]]        # 近くにいる追放者
         for i in crooks:
             lw._exile(int(i), self.st)
         lw._bandits()

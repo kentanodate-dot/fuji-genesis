@@ -23,6 +23,9 @@ JAIL_S = 6 * 3600
 BANDIT_MIN = 3
 BANDIT_STATE = 15
 BOUNTY = 20.0                   # 賞金（食料の値段 × この値）
+NEAR = 6                        # 被害者は犯人の近く（このマス数以内）にいる人だけ
+GANG_DIST = 30                  # 盗賊団になるのは、互いに近くにいる追放者だけ
+DEATH_PENALTY_ENABLED = False   # 死刑は明示の承認がまだないので既定で無効（ユーザーの判断待ち）。実装とテストは残す
 
 
 class Law:
@@ -40,7 +43,7 @@ class Law:
         if n.get("law_key") != key:                              # 体制が変われば法を改める
             p, v = float(g.get("power", 0.5)), float(g.get("voice", 0.5))
             n["law"] = {"theft": round(0.3 + 0.6 * p, 2), "violence": round(0.5 + 0.5 * p, 2), "corruption_tolerance": round(max(0.0, 0.6 - v), 2),
-                        "death_penalty": p >= 0.7}
+                        "death_penalty": bool(DEATH_PENALTY_ENABLED and p >= 0.7)}
             if n.get("law_key") is not None:
                 self.stats["law_changes"] += 1
                 self.sim.event(f"{n['name']}が法を改めた（死刑{'あり' if n['law']['death_penalty'] else 'なし'}）", nation=n["id"])
@@ -57,14 +60,17 @@ class Law:
             motive = (s.desire[a, 0] * 0.5 + s.jealousy[a] * 0.3 + (s.hunger[a] > 60) * 0.3 + (s.cash[a] < 0.5) * 0.2)
             doers = a[self.rng.random(a.size) < CRIME_P * motive ** 2]
             for i in doers:
-                self._crime(int(i))
+                if s.alive[i] and s.jailed[i] <= s.t:             # 同じ回に先に亡くなった・捕まった人は動かない
+                    self._crime(int(i))
         self._corruption()
         self._bandits()
 
     def _victim(self, i):
+        """被害者: 実際に近くにいる人だけ（同じ場所・地上か同じ坑道・船の上ではない）。"""
         s = self.sim
-        h = s.settle.home[i]
-        mem = np.nonzero((s.settle.home[: s.n] == h) & s.alive[: s.n] & (np.arange(s.n) != i))[0]
+        n = s.n
+        near = (np.abs(s.x[:n].astype(int) - int(s.x[i])) + np.abs(s.y[:n].astype(int) - int(s.y[i])) <= NEAR)
+        mem = np.nonzero(near & s.alive[:n] & (np.arange(n) != i) & ~s.aboard[:n] & (s.ug[:n] == s.ug[i]) & (s.jailed[:n] <= s.t))[0]
         return int(mem[self.rng.integers(mem.size)]) if mem.size else None
 
     def _crime(self, i):
@@ -78,6 +84,8 @@ class Law:
                 return
             kind = "強盗" if (s.bravery[i] > 0.6 and r < 0.2) else "盗み"
         stolen = 0.0
+        if kind == "殺人" and abs(int(s.x[v]) - int(s.x[i])) + abs(int(s.y[v]) - int(s.y[i])) > NEAR:
+            return                                                # 相手が近くにいなければ起きない
         if kind == "殺人":
             s.alive[v] = False
             s.mark_dead(np.array([v]), 11)
@@ -91,6 +99,7 @@ class Law:
             if kind == "強盗":
                 s.hp[v] = max(1.0, float(s.hp[v]) - 20.0)
                 self.stats["robbery"] += 1
+                s.event(f"{i} が {v} を襲って{stolen:.1f}を奪った（強盗）", person=i)
             else:
                 self.stats["theft"] += 1
         s.crimes[i] += 1
@@ -111,6 +120,8 @@ class Law:
             return self._exile(i, st)
         n = s.nations.list[nid]
         L = self.law(n)
+        if kind != "盗み":
+            s.event(f"{n['name']}で {i} が{kind}の罪で裁かれた", person=i, nation=nid)
         if kind == "殺人":
             if L["death_penalty"]:
                 s.alive[i] = False
@@ -182,6 +193,9 @@ class Law:
         free = ex[~np.isin(ex, [i for o in gangs for i in o["members"]])] if gangs else ex
         if free.size >= BANDIT_MIN:
             lead = int(free[np.argmax(s.bravery[free])])
+            d = np.abs(s.x[free].astype(int) - int(s.x[lead])) + np.abs(s.y[free].astype(int) - int(s.y[lead]))
+            free = free[(d <= GANG_DIST) & (s.comp[s.y[free].astype(int), s.x[free].astype(int)] == s.comp[int(s.y[lead]), int(s.x[lead])])]   # 近くの追放者だけ
+        if free.size >= BANDIT_MIN:
             near = min((st for st in s.settle.list if st["alive"]), key=lambda st: abs(st["x"] - s.x[lead]) + abs(st["y"] - s.y[lead]), default=None)
             if near is not None:
                 s.orgs._new("盗賊団", f"{near['name']}近くの盗賊団", lead, near, free.tolist(), -1)

@@ -116,6 +116,10 @@ class Orgs:
         o["members"] = [int(i) for i in m if i not in set(half.tolist())]
         base = s.settle.list[o["base"]]
         n = self._new(o["type"], f"{o['name']}の分派", rival if rival in half else int(half[0]), base, half.tolist(), o["nation"])
+        for c, amt in list(o["wallet"].items()):                   # 資産も人数の割合で分ける（台帳を通す）
+            share = amt * len(half) / max(1, len(m))
+            if share > 1e-12:
+                s.economy.pay(("o", o), ("o", n), c, share)
         if o["type"] == "宗教団体":
             n["god"] = o.get("god")
         self.stats["splits"] += 1
@@ -154,7 +158,8 @@ class Orgs:
                 continue
             mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
             ad = mem[s.adults(mem)]
-            strong = ad[G.level_of(s.exp[ad, G.F_COMBAT]) >= 2] if ad.size else ad
+            taken = {i for x in self.alive("傭兵団") for i in x["members"]}
+            strong = ad[(G.level_of(s.exp[ad, G.F_COMBAT]) >= 2) & ~np.isin(ad, list(taken))] if ad.size else ad   # 2 つの傭兵団に同時に入らない
             if strong.size >= MERC_MIN:
                 top = strong[np.argsort(-s.ability[strong, G.F_COMBAT])][:20]
                 self._new("傭兵団", f"{st['name']}の傭兵団", int(top[0]), st, top.tolist(), st.get("nation", -1))
@@ -179,15 +184,26 @@ class Orgs:
                 o.pop("employer", None)                           # 戦争が終わった・払われない: 契約は終わる
                 o["history"].append((s.t, f"{n['name']}との契約が終わった"))
 
-    def merc_strength(self, n) -> float:
-        """雇った傭兵団の兵力（国の兵力に加える）。"""
+    def mercs_of(self, n):
+        """国 n に雇われた傭兵（生きていて、陸にいて、その国の国民ではない人。国民は国の兵力に入っているので二重に数えない）。"""
         s = self.sim
-        v = 0.0
+        out = []
         for o in self.alive("傭兵団"):
-            if o.get("employer") == n["id"] and o["members"]:
-                m = np.array(o["members"], int)
-                v += float((1 + s.ability[m, G.F_COMBAT] / 50 + G.level_of(s.exp[m, G.F_COMBAT]) * 0.2).sum())
-        return v
+            if o.get("employer") != n["id"] or not o["members"]:
+                continue
+            m = np.array(o["members"], int)
+            m = m[s.alive[m] & ~s.aboard[m] & (s.settle.home[m] >= 0)]
+            nat = np.array([s.settle.list[int(h)].get("nation", -1) for h in s.settle.home[m]]) if m.size else np.zeros(0, int)
+            out.extend(m[nat != n["id"]].tolist())
+        return np.array(sorted(set(out)), int)
+
+    def merc_strength(self, n) -> float:
+        """雇った傭兵の兵力（国の兵力に加える。二重には数えない）。"""
+        s = self.sim
+        m = self.mercs_of(n)
+        if m.size == 0:
+            return 0.0
+        return float((1 + s.ability[m, G.F_COMBAT] / 50 + G.level_of(s.exp[m, G.F_COMBAT]) * 0.2).sum())
 
     # ---------- 研究機関・大学 ----------
     def _institutes(self):

@@ -25,6 +25,7 @@ ROAD_BONUS = 1.5
 WORD_ACC = 0.9
 LANG_ACC = 0.85
 RUMOR_ACC = 0.5
+WITNESS_DIST = 30                # 事件を目撃できるのは、この距離の中の集落だけ（遠い海の上などは誰も知らない）
 POST_P = 0.5
 KEEP = 300                       # 集落が覚えている情報の数（古いものから忘れる。歴史の記録は消さない）
 FAKE_P = 0.001
@@ -47,7 +48,7 @@ class Info:
         return other_id == st["id"] or other_id in st.setdefault("known_st", set())
 
     def nation_knows(self, a, b) -> bool:
-        """国 a が国 b を知っているか（a のどこかの集落が b の集落を知っている）。"""
+        """国 a が国 b を知っているか（a のどこかの集落が b の集落を知っている）。片方向（b が a を知っているとは限らない）。"""
         s = self.sim
         k = a.setdefault("known_nations", set())
         if b["id"] in k:
@@ -56,10 +57,20 @@ class Info:
         for sid in a["settlements"]:
             if sid < len(s.settle.list) and bs & s.settle.list[sid].setdefault("known_st", set()):
                 k.add(b["id"])
-                b.setdefault("known_nations", set()).add(a["id"])
                 self.stats["discovered_nations"] += 1
                 return True
         return False
+
+    def envoy(self, a, b) -> bool:
+        """外交の知らせ: a が b を知っていて、b がまだ a を知らない時、使者が b の首都に a のことを伝える（接触）。"""
+        s = self.sim
+        ca, cb = s.nations.capital(a), s.nations.capital(b)
+        if ca is None or cb is None:
+            return False
+        self._discover(cb, ca)
+        self.stats["envoys"] = self.stats.get("envoys", 0) + 1
+        s.event(f"{a['name']}の使者が{b['name']}に着いた", nation=a["id"])
+        return self.nation_knows(b, a)
 
     def _discover(self, st, other):
         ks = st.setdefault("known_st", set())
@@ -77,9 +88,14 @@ class Info:
             for k in sorted(kb, key=lambda k: kb[k]["t"])[: len(kb) - KEEP]:
                 del kb[k]
         it = self.items[int(iid.rsplit("IN", 1)[1])]
-        if it.get("st") is not None and it["st"] < len(self.sim.settle.list):
-            self._discover(st, self.sim.settle.list[it["st"]])
+        if acc >= RUMOR_ACC and it["truth"] and it.get("st") is not None and it["st"] < len(self.sim.settle.list):
+            self._discover(st, self.sim.settle.list[it["st"]])   # 噂・デマでは発見しない（真実と同じに扱わない）
         return True
+
+    def credible(self, st, iid) -> bool:
+        """集落 st にとって、その情報を確かなこととして扱えるか（噂ではない）。真偽は集落には分からない。"""
+        rec = self.kb(st).get(iid)
+        return rec is not None and rec["acc"] >= RUMOR_ACC
 
     # ---------- 毎回 ----------
     def step(self):
@@ -105,14 +121,19 @@ class Info:
         for e in ev:
             if e.get("level", 1) < 2 or "x" not in e:
                 continue
-            k = int(np.argmin(np.abs(xy[:, 0] - e["x"]) + np.abs(xy[:, 1] - e["y"])))
+            dd = np.abs(xy[:, 0] - e["x"]) + np.abs(xy[:, 1] - e["y"])
+            k = int(np.argmin(dd))
             near = sts[k]
+            seen = dd[k] <= WITNESS_DIST                          # 近くに集落がなければ、誰も目撃していない
             nid = near.get("nation", -1)
             it = {"id": f"S{s.season}-IN{len(self.items)}", "event": e["id"], "t": e["t"], "type": e["type"], "level": e["level"],
                   "text": e["text"], "truth": True, "st": near["id"], "nation": nid if nid >= 0 else None, "x": e["x"], "y": e["y"]}
             self.items.append(it)
             self.stats["items"] += 1
-            self._learn(near, it["id"], 1.0, "目撃")
+            if seen:
+                self._learn(near, it["id"], 1.0, "目撃")
+            else:
+                self.stats["unwitnessed"] = self.stats.get("unwitnessed", 0) + 1
 
     def _censored(self, it, src, dst) -> bool:
         """情報統制: 力の強い政治の国は、自国の悪い知らせを国の外へ出しにくい。"""
