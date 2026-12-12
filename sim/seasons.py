@@ -205,6 +205,9 @@ def write_history(out: Path, sim):
             if st.get("airport_id"):
                 put({"kind": "facility", "type": "空港", "id": st["airport_id"], "x": st["x"], "y": st["y"], "t": st.get("airport_t"),
                      "by": f"S{N}-ST{st['id']}"})
+        for it in s.info.items:                                 # 情報（事実か噂・デマかを区別。GPT_TASK:010）
+            put({"kind": "info", "id": it["id"], "event": it["event"], "t": it["t"], "truth": it["truth"], "text": it["text"],
+                 "about_nation": f"S{N}-N{it['nation']}" if it.get("nation") is not None else None})
         for n in s.nations.list:
             put({"kind": "nation", "id": f"S{N}-N{n['id']}", "name": n["name"], "gov_history": n["gov_history"],
                  "leaders": [[t, f"S{N}-P{x}"] for t, x in n["leaders"]], "founded_t": n["founded_t"], "alive": n["alive"]})

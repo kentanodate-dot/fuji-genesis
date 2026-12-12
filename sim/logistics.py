@@ -143,6 +143,9 @@ class Logistics:
                 dst["lead_ema"] = 0.8 * dst.get("lead_ema", 2.0) + 0.2 * took
             self.stats[f"arrived_{sh['good']}"] += sh["qty"]
             arrived.append(sh)
+            info = getattr(self.sim, "info", None)
+            if info is not None:
+                info.on_trade(src, dst)                     # 荷と一緒に知らせも届く（情報伝達）
         self.ships = keep
         return arrived
 

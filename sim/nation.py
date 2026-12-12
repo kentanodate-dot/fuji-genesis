@@ -102,7 +102,10 @@ class Nations:
             if n["alive"]:
                 self._govern(n)
         alive = [n for n in self.list if n["alive"]]
+        info = getattr(self.sim, "info", None)
         for a, b in self._pairs(alive):
+            if info is not None and not info.nation_knows(a, b):
+                continue                                    # 知らない国とは外交も戦争もしない（情報伝達）
             if a["alive"] and b["alive"]:
                 self._diplomacy(a, b)
         self._unification(alive)
