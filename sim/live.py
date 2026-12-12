@@ -366,7 +366,7 @@ class Live:
         with open(tmp, "wb") as raw:
             with gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=1) as f:
                 pickle.dump({"version": 2, "world": self.wid, "sim": self.sim, "seq": self.seq, "ev_sent": self.ev_sent, "eseq": self.eseq,
-                             "season_seen": self.season_seen}, f)
+                             "season_seen": self.season_seen, "name_done": sorted(getattr(self, "name_done", set()))}, f)
             raw.flush()
             os.fsync(raw.fileno())                         # 中身を書き終えてから置き換える（耐久性）
         if p.exists():
@@ -454,6 +454,7 @@ class Live:
                 nxt = time.monotonic()
                 continue
             self.tick()
+            self.names()
             k += 1
             nxt += period
             wait = nxt - time.monotonic()
@@ -462,6 +463,30 @@ class Live:
             else:
                 nxt = time.monotonic()                     # 遅れたら追いつこうとしない（描画と負荷を守る）
         self.checkpoint()
+
+    def names(self):
+        """命名の依頼（name_requests.jsonl）を名簿に反映する。依頼 ID で 1 回だけ。結果は name_results.jsonl。"""
+        p = self.out / "name_requests.jsonl"
+        if not p.exists():
+            return
+        done = self.__dict__.setdefault("name_done", set())
+        s = self.sim
+        for ln in p.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(ln)
+            except json.JSONDecodeError:
+                continue
+            if r["id"] in done:
+                continue
+            done.add(r["id"])
+            if r["season"] == s.season:
+                ok, why = s.survivors.set_name(r["soul"], r["name"], r["by"])
+            elif r["season"] == s.season - 1:
+                ok, why = s.inheritance.set_prev_name(r["soul"], r["name"], r["by"])
+            else:
+                ok, why = False, "受け付けていない期"
+            with open(self.out / "name_results.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps({"id": r["id"], "ok": ok, "why": why, "t": int(s.t)}, ensure_ascii=False) + "\n")
 
     def paused(self) -> bool:
         """管理画面の一時停止（control.json の pause）。止めている間は保存して待つ。"""
@@ -559,6 +584,7 @@ def resume(path: str | Path, out: Path, speed: float) -> Live:
     lv.pub_seq, lv.pub_eseq = pub_seq, pub_eseq
     lv.published = published                               # 計算し直す範囲（保存より後）の公開済みの事件
     lv.tail_ok = True
+    lv.name_done = set(d.get("name_done", []))           # 命名の依頼は再開しても 1 回だけ
     lv.last_ckpt = time.time()
     return lv
 
