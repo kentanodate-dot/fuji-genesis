@@ -1,0 +1,122 @@
+"""世界歴史博物館のローカル用サーバー（読み取り専用。127.0.0.1 だけ。公開しない）。
+  .venv/bin/python museum/serve.py --cache data/museum/seed1 --port 8840
+- /                       … 博物館の画面（museum/index.html）
+- /api/index              … 期の一覧と各期の概要
+- /api/s/<N>/<名前>       … 期 N のキャッシュ（nations・wars・species・items・titles・info・rankings・roster・gods・map_start/end）
+- /api/s/<N>/<一覧>/<頁>   … ページ分けした一覧（people・timeline・events）
+- /api/person/<ID>        … 人物の詳細（生涯・家系・事件）。ID は永続 ID（S{N}-P{i}）
+- /api/family/<ID>        … 家系図（親・祖父母・子・孫）
+- /api/soul/<魂ID>        … 前世・来世のつながり
+- /api/search?q=          … 人物・国・神器の名前の検索（全期）
+- /img/<N>/map_start.png  … 過去の地図
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from functools import lru_cache
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+HERE = Path(__file__).resolve().parent
+NAMES = {"nations", "wars", "species", "items", "titles", "info", "rankings", "roster", "gods", "map_start", "map_end", "meta"}
+LISTS = {"people", "timeline", "events"}
+CHUNK = 500
+
+
+def make_handler(cache: Path):
+    @lru_cache(maxsize=256)
+    def load(rel: str):
+        p = (cache / rel).resolve()
+        if not p.is_relative_to(cache.resolve()) or not p.exists():
+            return None
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    def person(pid: str):
+        m = re.fullmatch(r"S(\d+)-P(\d+)", pid or "")
+        if not m:
+            return None
+        rows = load(f"S{int(m.group(1))}/person/c{int(m.group(2)) // CHUNK}.json")
+        return rows.get(pid) if rows else None
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            return
+
+        def _send(self, code, obj=None, body=None, ctype="application/json; charset=utf-8"):
+            b = body if body is not None else json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "max-age=60")      # 読み取り専用のキャッシュ（更新は作り直しで）
+            self.send_header("Content-Length", str(len(b)))
+            self.end_headers()
+            self.wfile.write(b)
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            parts = [unquote(x) for x in u.path.strip("/").split("/") if x]
+            if not parts or parts == ["index.html"]:
+                return self._send(200, body=(HERE / "index.html").read_bytes(), ctype="text/html; charset=utf-8")
+            if parts[0] == "img" and len(parts) == 3 and parts[1].isdigit() and parts[2] in ("map_start.png", "map_end.png"):
+                p = cache / f"S{int(parts[1])}" / parts[2]
+                return self._send(200, body=p.read_bytes(), ctype="image/png") if p.exists() else self._send(404, {"error": "地図がない"})
+            if parts[0] != "api":
+                return self._send(404, {"error": "見つからない"})
+            if parts[1:] == ["index"]:
+                return self._send(200, load("index.json") or {"seasons": []})
+            if len(parts) >= 4 and parts[1] == "s" and parts[2].isdigit():
+                n = int(parts[2])
+                if len(parts) == 4 and parts[3] in NAMES:
+                    d = load(f"S{n}/{parts[3]}.json")
+                    return self._send(200, d) if d is not None else self._send(404, {"error": "データがない"})
+                if len(parts) == 5 and parts[3] in LISTS and parts[4].isdigit():
+                    d = load(f"S{n}/{parts[3]}_p{int(parts[4])}.json")
+                    return self._send(200, d) if d is not None else self._send(404, {"error": "ページがない"})
+            if len(parts) == 3 and parts[1] == "person":
+                d = person(parts[2])
+                return self._send(200, d) if d else self._send(404, {"error": "人物がいない"})
+            if len(parts) == 3 and parts[1] == "family":
+                me = person(parts[2])
+                if not me:
+                    return self._send(404, {"error": "人物がいない"})
+                brief = lambda p: {"id": p["id"], "name": p.get("name"), "species": p.get("species")} if p else None
+                par = [person(me.get(k)) for k in ("mother", "father")]
+                grand = [person(p.get(k)) for p in par if p for k in ("mother", "father")]
+                kids = [person(k) for k in me.get("children", [])]
+                gkids = [person(g) for c in kids if c for g in c.get("children", [])]
+                return self._send(200, {"me": brief(me), "parents": [brief(p) for p in par if p], "grandparents": [brief(p) for p in grand if p],
+                                        "children": [brief(p) for p in kids if p], "grandchildren": [brief(p) for p in gkids if p][:100]})
+            if len(parts) == 3 and parts[1] == "soul":
+                souls = load("souls.json") or {}
+                return self._send(200, {"soul": parts[2], "lives": souls.get(parts[2], [])})
+            if parts[1:] == ["search"]:
+                q = (parse_qs(u.query).get("q", [""])[0]).strip()
+                if not q:
+                    return self._send(200, {"q": q, "hits": []})
+                hits = []
+                for m in (load("index.json") or {}).get("seasons", []):
+                    for h in load(f"S{m['season']}/search.json") or []:
+                        if h.get("k") and q in h["k"]:
+                            hits.append({**h, "season": m["season"]})
+                            if len(hits) >= 100:
+                                break
+                return self._send(200, {"q": q, "hits": hits})
+            return self._send(404, {"error": "見つからない"})
+
+    return H
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cache", default="data/museum/seed1")
+    ap.add_argument("--port", type=int, default=8840)
+    a = ap.parse_args()
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(Path(a.cache).resolve()))
+    print(f"http://127.0.0.1:{a.port}/")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

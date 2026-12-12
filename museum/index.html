@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>富士創世記 世界歴史博物館</title>
+<style>
+  :root { --bg:#f6f1e7; --card:#fffdf8; --ink:#2b2520; --dim:#7a6e62; --line:#e3d8c6; --accent:#9c4a1a; --gold:#b7892e; --rumor:#7d5fa8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#17130f; --card:#211b16; --ink:#efe6d8; --dim:#a8998a; --line:#3a3027; --accent:#e08a4f; --gold:#d6ae5b; --rumor:#b49be0; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif; line-height:1.6; }
+  header { padding:16px max(16px, env(safe-area-inset-left)) 8px; border-bottom:1px solid var(--line); }
+  header a { color:inherit; text-decoration:none; }
+  header h1 { margin:0; font-size:20px; letter-spacing:.12em; color:var(--accent); }
+  header .sub { font-size:12px; color:var(--dim); letter-spacing:.2em; }
+  main { max-width:760px; margin:0 auto; padding:12px max(16px, env(safe-area-inset-left)) 40px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:10px 0; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; }
+  .stats b { display:block; font-size:22px; font-family:system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+  .stats span { font-size:12px; color:var(--dim); }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tile { display:block; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 8px; text-align:center; color:var(--ink); text-decoration:none; font-size:14px; }
+  .tile i { display:block; font-style:normal; font-size:22px; color:var(--gold); }
+  input[type=search] { width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:16px; }
+  h2 { font-size:16px; margin:18px 0 6px; color:var(--accent); letter-spacing:.06em; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td, th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+  th { color:var(--dim); font-weight:normal; font-size:12px; }
+  a { color:var(--accent); }
+  .dim { color:var(--dim); font-size:12px; } .rumor { color:var(--rumor); } .tag { display:inline-block; font-size:11px; padding:0 6px; border:1px solid var(--line); border-radius:10px; color:var(--dim); margin-right:4px; }
+  .pager { display:flex; justify-content:space-between; margin:10px 0; } .pager a { padding:6px 10px; }
+  .wrap { overflow-x:auto; } img.map { width:100%; height:auto; image-rendering:pixelated; border-radius:8px; border:1px solid var(--line); }
+  .tree { font-family:system-ui,sans-serif; font-size:14px; } .tree div { margin:2px 0; }
+  .empty { color:var(--dim); padding:10px 0; }
+</style>
+</head>
+<body>
+<header><a href="#home"><h1>富士創世記</h1><div class="sub">世界歴史博物館</div></a></header>
+<main id="app"><p class="empty">読み込み中…</p></main>
+<script>
+"use strict";
+const app = document.getElementById("app");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const year = (t) => `創世暦 ${Math.floor((t || 0) / 360)} 年`;
+const cache = new Map();
+async function api(p) {
+  if (cache.has(p)) return cache.get(p);
+  try { const r = await fetch("/api/" + p); const d = r.ok ? await r.json() : null; cache.set(p, d); return d; } catch { return null; }
+}
+const plink = (id, name) => id ? `<a href="#person/${esc(id)}">${esc(name || id)}</a>` : "—";
+const empty = (msg) => `<p class="empty">${esc(msg || "まだ記録がありません")}</p>`;
+function pager(base, page, pages) {
+  return `<div class="pager">${page > 0 ? `<a href="#${base}/${page - 1}">← 前へ</a>` : "<span></span>"}<span class="dim">${page + 1} / ${pages}</span>${page + 1 < pages ? `<a href="#${base}/${page + 1}">次へ →</a>` : "<span></span>"}</div>`;
+}
+
+const routes = {
+  async home() {
+    const idx = await api("index");
+    if (!idx || !idx.seasons.length) return empty("まだ歴史がありません（期が終わると記録されます）");
+    const last = idx.seasons[idx.seasons.length - 1], n = last.season;
+    const gods = (await api(`s/${n}/gods`)) || [];
+    return `<div class="card"><div class="dim">いちばん新しい記録</div><b>第 ${n} 期</b>（${year(last.first_t)} 〜 ${year(last.last_t)}）</div>
+      <div class="card stats"><div><b>${last.people.toLocaleString()}</b><span>生きた人</span></div><div><b>${last.nations}</b><span>国家</span></div><div><b>${gods.length}</b><span>神々</span></div></div>
+      <form onsubmit="location.hash='search/'+encodeURIComponent(this.q.value);return false"><input type="search" name="q" placeholder="人物・国家・神器の名前で探す"></form>
+      <div class="grid" style="margin-top:12px">
+        <a class="tile" href="#people/${n}/0"><i>人</i>人物名鑑</a><a class="tile" href="#nations/${n}"><i>国</i>国家名鑑</a><a class="tile" href="#timeline/${n}/0"><i>年</i>年表</a>
+        <a class="tile" href="#items/${n}"><i>器</i>神器</a><a class="tile" href="#species/${n}"><i>種</i>種族</a><a class="tile" href="#gods/${n}"><i>神</i>神々</a>
+        <a class="tile" href="#rank/${n}"><i>順</i>ランキング</a><a class="tile" href="#wars/${n}"><i>戦</i>戦争・災害</a><a class="tile" href="#roster/${n}"><i>終</i>終焉の名簿</a>
+        <a class="tile" href="#map/${n}"><i>図</i>過去の地図</a><a class="tile" href="#info/${n}"><i>噂</i>事実と噂</a><a class="tile" href="#titles/${n}"><i>称</i>称号</a>
+      </div>
+      <h2>過去のシーズン</h2><div class="card">${idx.seasons.slice().reverse().map((m) => `<div><a href="#season/${m.season}">第 ${m.season} 期</a> <span class="dim">人 ${m.people.toLocaleString()}・国 ${m.nations}・事件 ${m.events.toLocaleString()}・終焉の生存者 ${m.roster}</span></div>`).join("")}</div>`;
+  },
+  async season(n) {
+    const idx = await api("index"), m = idx && idx.seasons.find((x) => x.season == n);
+    if (!m) return empty("その期の記録はありません");
+    return `<h2>第 ${n} 期</h2><div class="card">${year(m.first_t)} 〜 ${year(m.last_t)}<br>生きた人 ${m.people.toLocaleString()}・国家 ${m.nations}・事件 ${m.events.toLocaleString()}・戦い ${m.battles}</div>
+      <div class="grid">${[["people/" + n + "/0", "人物名鑑"], ["nations/" + n, "国家名鑑"], ["timeline/" + n + "/0", "年表"], ["items/" + n, "神器"], ["species/" + n, "種族"], ["gods/" + n, "神々"], ["rank/" + n, "ランキング"], ["wars/" + n, "戦争・災害"], ["roster/" + n, "終焉の名簿"], ["map/" + n, "過去の地図"], ["info/" + n, "事実と噂"], ["events/" + n + "/0", "全ての事件"]].map(([h, t]) => `<a class="tile" href="#${h}">${t}</a>`).join("")}</div>`;
+  },
+  async people(n, page) {
+    const d = await api(`s/${n}/people/${page | 0}`); if (!d) return empty();
+    return `<h2>人物名鑑（第 ${n} 期）</h2>${pager(`people/${n}`, d.page, d.pages)}<div class="wrap"><table><tr><th>名前</th><th>種族</th><th>没</th><th>倒した数</th></tr>${d.rows.map((p) => `<tr><td>${p.hero ? "★ " : ""}${plink(p.id, p.name)}${p.display_name ? ' <span class="tag">転生</span>' : ""}</td><td>${esc(p.species)}</td><td>${p.died_t >= 0 ? esc(p.cause) : "—"}</td><td>${p.kills}</td></tr>`).join("")}</table></div>${pager(`people/${n}`, d.page, d.pages)}`;
+  },
+  async person(id) {
+    const p = await api(`person/${id}`); if (!p) return empty("その人物の記録はありません");
+    const n = id.split("-")[0].slice(1), life = p.died_t >= 0 ? `${year(p.born_t)} 〜 ${year(p.died_t)}（${esc(p.cause)}）` : `${year(p.born_t)} 〜`;
+    return `<h2>${esc(p.name || p.id)}</h2><div class="card"><span class="tag">${esc(p.species)}</span>${p.hero ? '<span class="tag">英雄</span>' : ""}${p.display_name ? '<span class="tag">終焉の生存者の転生</span>' : ""}<br>${life}<br>
+      所属: ${esc(p.settlement || "—")}・国: ${esc(p.nation || "—")}<br>倒した数 ${p.kills}・人生の目標 ${esc(p.goal || "—")}${p.goal_met ? "（かなえた）" : ""}<br>
+      伴侶 ${plink(p.spouse)}・友 ${plink(p.friend)}<br><span class="dim">永続 ID ${esc(p.id)}・魂 <a href="#soul/${esc(p.soul)}">${esc(p.soul)}</a></span></div>
+      <a href="#family/${esc(id)}">家系図を見る →</a>
+      <h2>この人の事件</h2><div class="card">${p.events.length ? p.events.map((e) => `<div class="dim">${esc(e)}</div>`).join("") : empty()}</div>`;
+  },
+  async family(id) {
+    const f = await api(`family/${id}`); if (!f) return empty();
+    const row = (title, xs) => `<div><b>${title}</b>: ${xs.length ? xs.map((x) => plink(x.id, x.name)).join("・") : "—"}</div>`;
+    return `<h2>家系図: ${esc(f.me.name)}</h2><div class="card tree">${row("祖父母", f.grandparents)}${row("父母", f.parents)}<div>└ <b>${esc(f.me.name)}</b></div>${row("子", f.children)}${row("孫", f.grandchildren)}</div>`;
+  },
+  async soul(id) {
+    const d = await api(`soul/${id}`); if (!d || !d.lives.length) return empty("この魂の転生の記録はありません");
+    return `<h2>魂の記録</h2><div class="card">${d.lives.map((l) => `<div>第 ${l.season} 期: ${plink(l.id, l.name)}${l.end_survivor ? ' <span class="tag">終焉の生存者</span>' : ""}</div>`).join("<div class='dim'>↓ 転生</div>")}</div>`;
+  },
+  async nations(n) {
+    const d = await api(`s/${n}/nations`); if (!d || !d.length) return empty();
+    return `<h2>国家名鑑（第 ${n} 期）</h2>${d.map((x) => `<div class="card"><b>${esc(x.name)}</b> ${x.alive ? "" : '<span class="tag">滅亡</span>'}<div class="dim">建国 ${year(x.founded_t)}・集落 ${x.settlements.length}</div>
+      <div>歴代の指導者: ${x.leaders.map((l) => plink(l.id, l.name)).join("・") || "—"}</div>
+      <div class="dim">体制: ${x.gov_history.map((g) => esc(Array.isArray(g) ? g[1] : g)).join(" → ")}</div></div>`).join("")}`;
+  },
+  async timeline(n, page) {
+    const d = await api(`s/${n}/timeline/${page | 0}`); if (!d) return empty();
+    return `<h2>年表（第 ${n} 期・重要な事件）</h2>${pager(`timeline/${n}`, d.page, d.pages)}<div class="card">${d.rows.map((e) => `<div><span class="dim">${year(e.t)}</span> <span class="tag">${esc(e.type)}</span>${esc(e.text)}</div>`).join("") || empty()}</div>${pager(`timeline/${n}`, d.page, d.pages)}`;
+  },
+  async events(n, page) {
+    const d = await api(`s/${n}/events/${page | 0}`); if (!d) return empty();
+    return `<h2>全ての事件（第 ${n} 期）</h2>${pager(`events/${n}`, d.page, d.pages)}<div class="card">${d.rows.map((e) => `<div><span class="dim">${year(e.t)}</span> ${esc(e.text)}</div>`).join("")}</div>${pager(`events/${n}`, d.page, d.pages)}`;
+  },
+  async items(n) {
+    const d = await api(`s/${n}/items`); if (!d || !d.length) return empty("伝説の装備・神器はまだありません");
+    return `<h2>神器・伝説の装備（第 ${n} 期）</h2>${d.map((i) => `<div class="card"><b>${esc(i.name || i.kind_of)}</b> <span class="tag">${esc(i.kind_of)}</span><span class="tag">${esc(i.mat)}</span><div class="dim">${(i.history || []).slice(-5).map((h) => esc(h[1])).join(" / ")}</div></div>`).join("")}`;
+  },
+  async species(n) {
+    const d = await api(`s/${n}/species`); if (!d) return empty();
+    return `<h2>種族名鑑（第 ${n} 期）</h2><div class="wrap"><table><tr><th>種族</th><th>生きた人</th><th>英雄</th></tr>${d.species.map((s) => `<tr><td>${esc(s.name)}</td><td>${s.count.toLocaleString()}</td><td>${s.heroes}</td></tr>`).join("")}</table></div>
+      <h2>系譜</h2><div class="card">${(d.lineage || []).map((l) => `<div>${esc(l.name)} <span class="tag">${esc(l.kind)}</span></div>`).join("") || empty("土地に適応した系統・混血の新種族はまだありません")}</div>`;
+  },
+  async gods(n) {
+    const d = await api(`s/${n}/gods`); if (!d || !d.length) return empty("神はまだいません");
+    return `<h2>神々（第 ${n} 期）</h2>${d.map((g) => `<div class="card"><b>${esc(g.name)}</b> <span class="tag">${esc(g.state)}</span><div class="dim">${esc(g.origin || "")}${g.hero ? "・神格化した英雄 " + plink(g.hero) : ""}</div></div>`).join("")}`;
+  },
+  async rank(n) {
+    const d = await api(`s/${n}/rankings`); if (!d) return empty();
+    return `<h2>ランキング（第 ${n} 期）</h2><h2>倒した数</h2><div class="card">${d["倒した数"].map((p, i) => `<div>${i + 1}. ${plink(p.id, p.name)} <span class="dim">${p.kills}</span></div>`).join("")}</div>
+      <h2>長寿</h2><div class="card">${d["長寿"].map((p, i) => `<div>${i + 1}. ${plink(p.id, p.name)} <span class="dim">${Math.floor((p.died_t - p.born_t) / 360)} 年</span></div>`).join("")}</div>
+      <h2>古い国</h2><div class="card">${d["国の存続"].map((x, i) => `<div>${i + 1}. ${esc(x.name)} <span class="dim">${year(x.founded_t)} 建国</span></div>`).join("")}</div>`;
+  },
+  async wars(n) {
+    const d = await api(`s/${n}/wars`); if (!d) return empty();
+    return `<h2>戦争・災害（第 ${n} 期）</h2><h2>災害と終焉</h2><div class="card">${d.disasters.map((e) => `<div><span class="dim">${year(e.t)}</span> ${esc(e.text)}</div>`).join("") || empty()}</div>
+      <h2>戦い</h2><div class="wrap"><table><tr><th>時</th><th>陣営</th><th>規模</th><th>倒れた者</th><th>結果</th></tr>${d.battles.slice(-200).reverse().map((b) => `<tr><td class="dim">${year(b.t)}</td><td>${esc((b.sides || []).join(" 対 "))}</td><td>${esc((b.size || []).join(" 対 "))}</td><td>${esc((b.dead || []).join("・"))}</td><td>${esc(b.winner)}</td></tr>`).join("")}</table></div>`;
+  },
+  async roster(n) {
+    const d = await api(`s/${n}/roster`); if (!d || !d.length) return empty("この期の終焉の生存者の記録はありません");
+    return `<h2>終焉の生存者（第 ${n} 期）</h2><p class="dim">${esc(d[0].rule || "")}</p>${d.map((r) => `<div class="card"><b>${esc(r.name || r.default_name)}</b> <span class="tag">${esc(r.species)}</span>${r.conflict ? `<span class="tag">${esc(r.conflict)}</span>` : ""}<div class="dim">前世 ${plink(r.person, r.person)}・魂 <a href="#soul/${esc(r.soul)}">来世を見る</a>${r.death ? "・" + esc(r.death.cause) : ""}</div></div>`).join("")}`;
+  },
+  async map(n) {
+    return `<h2>過去の地図（第 ${n} 期）</h2><h2>始まり</h2><img class="map" src="/img/${n}/map_start.png" alt="第 ${n} 期の始まりの地図"><h2>終わり（国の領土）</h2><img class="map" src="/img/${n}/map_end.png" alt="第 ${n} 期の終わりの地図">`;
+  },
+  async info(n) {
+    const d = await api(`s/${n}/info`); if (!d) return empty();
+    return `<h2>事実と噂（第 ${n} 期）</h2><p class="dim">噂・デマは事実ではありません（記録として残しています）</p>
+      <h2 class="rumor">噂・デマ</h2><div class="card">${d.rumors.map((i) => `<div class="rumor">${esc(i.text)}</div>`).join("") || empty()}</div>
+      <h2>事実として伝わったこと（一部）</h2><div class="card">${d.facts.slice(0, 100).map((i) => `<div>${esc(i.text)}</div>`).join("") || empty()}</div>`;
+  },
+  async titles(n) {
+    const d = await api(`s/${n}/titles`); if (!d || !d.length) return empty("称号はまだありません");
+    return `<h2>称号（第 ${n} 期）</h2><div class="card">${d.map((t) => `<div><span class="tag">${esc(t.title)}</span>${plink(t.person)} <span class="dim">${esc(t.why)}</span></div>`).join("")}</div>`;
+  },
+  async search(q) {
+    q = decodeURIComponent(q || "");
+    const d = await api(`search?q=${encodeURIComponent(q)}`);
+    return `<h2>「${esc(q)}」の検索</h2><div class="card">${(d && d.hits.length) ? d.hits.map((h) => `<div><span class="tag">${esc(h.t)}</span>${h.t === "人物" ? plink(h.id, h.k) : h.t === "国" ? `<a href="#nations/${h.season}">${esc(h.k)}</a>` : `<a href="#items/${h.season}">${esc(h.k)}</a>`} <span class="dim">第 ${h.season} 期</span></div>`).join("") : empty("見つかりませんでした")}</div>`;
+  },
+};
+async function render() {
+  const [name, ...args] = (location.hash.slice(1) || "home").split("/");
+  const fn = routes[name] || routes.home;
+  app.innerHTML = '<p class="empty">読み込み中…</p>';
+  try { app.innerHTML = await fn(...args); } catch (e) { app.innerHTML = empty("表示できませんでした"); }
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", render); render();
+</script>
+</body>
+</html>
