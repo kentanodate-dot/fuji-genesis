@@ -12,6 +12,16 @@
 どれも一時ファイル → 置き換え（読む側が書きかけを見ない）。
 止める（SIGTERM / SIGINT）と状態を保存して終わる。止めている間はゲームの時間も止まる（再開しても追いつこうとしない）。
 画面（viewer）を止めても本体は進み続ける。本体を止めても画面は最後の状態を表示できる。
+
+復旧（GPT_TASK:010。SPEC のセーブ・障害復旧の方向: 1 分ごとの自動セーブ・1 時間ごとのバックアップ・重複防止）:
+- 事件には期をまたぐ通し番号 eseq を付け、events.jsonl は期が変わっても空にしない（画面は eseq を続きの目印にする）
+- 保存（state.pkl.gz）は 1 分ごと。前の保存は .bak に残し、1 時間ごとに backups/ へ控え（24 個まで）
+- 異常終了で保存が公開より古い時: 保存から、公開済みの seq まで「公開せずに」計算し直して追いつく（同じ乱数の状態から同じ結果になる）。
+  事件は eseq で、公開済みの分は書き直さない。公開した seq は戻らない。保存が公開より新しいことはない（seq を確かめる）
+- 期の切替: 締める → 次の期の世界を作る → すぐ保存（まだ始まりの公開をしていない印つき）→ 始まりの地図などを公開 → 保存。
+  どこで止まっても、再開すると足りない所からやり直す
+- 世界 ID（seed と作った時の乱数）を出力と保存に入れ、別の世界の出力に混ぜない
+- 保存の読み込み（pickle）は信頼できるローカルの場所だけ（checkpoint.ALLOWED）
 """
 from __future__ import annotations
 
@@ -34,7 +44,10 @@ SCHEMA = 1
 DENSITY = 8                     # 人の密度の格子（8×8 マス）
 STATS_EVERY_S = 20.0
 TERRITORY_EVERY_S = 60.0
-CKPT_EVERY_S = 600.0
+CKPT_EVERY_S = 60.0             # 1 分ごとの自動セーブ（SPEC）
+BACKUP_EVERY_S = 3600.0         # 1 時間ごとの復旧用バックアップ（SPEC）
+BACKUPS_KEEP = 24
+EVENTS_MAX_ROWS = 500
 MAX_PEOPLE = 400                # 1 回の状態に載せる人（注目の人物）
 MAX_MONSTERS = 300
 
@@ -75,19 +88,29 @@ class Live:
         self.stop = False
         self.bytes = {"state": 0, "stats": 0, "events": 0, "png": 0}
         self.tick_ms: list[float] = []
+        self.eseq = 0                                      # 期をまたぐ事件の通し番号（最後に付けた番号）
+        self.pub_seq = -1                                  # 公開済みの seq（再開した時に、これ以下は公開しない）
+        self.pub_eseq = 0                                  # 公開済みの事件の通し番号
+        self.last_backup = 0.0
+        import secrets
+        self.wid = f"seed{sim.seed}-{secrets.token_hex(4)}"
 
     # ---------- 書き出し ----------
     def world_id(self):
-        return f"seed{self.sim.seed}"
+        return self.wid
+
+    def publishing(self) -> bool:
+        return self.seq > self.pub_seq
 
     def _season_start(self):
+        """期の始まりの公開（何度やっても同じ結果。events.jsonl は空にしない）。終わったら保存する。"""
         s = self.sim
         maps.write(self.out, s, "start")
         _atomic(self.out / "terrain.png", png.terrain_png(s.world.terrain, s.world.fuji))
         self.ev_sent = 0
-        (self.out / "events.jsonl").write_text("", encoding="utf-8")
         self.season_seen = s.season
         self._terr()
+        self.checkpoint()
 
     def _terr(self):
         arrays, _ = maps.snapshot(self.sim)
@@ -149,24 +172,49 @@ class Live:
                 "ruins": [{"id": r["id"], "kind": r["kind"], "x": int(r["x"]), "y": int(r["y"])} for r in getattr(s, "ruins", [])][:300]}
 
     def events(self) -> int:
+        """新しい事件に通し番号を付けて追記する（公開済みの番号以下は書かない＝再開しても重複しない）。"""
         s = self.sim
         new = s.events[self.ev_sent:]
         if not new:
             return 0
-        lines = "".join(json.dumps({**perm_ids(s, e), "id": e["id"], "type": e["type"], "level": e["level"]}, ensure_ascii=False,
-                                   default=_plain) + "\n" for e in new)
-        with open(self.out / "events.jsonl", "a", encoding="utf-8") as f:   # 追記（行の途中で読まれても、画面は最後の行を捨てる）
-            f.write(lines)
+        rows = []
+        for e in new:
+            self.eseq += 1
+            if self.eseq <= self.pub_eseq:
+                continue                                   # 異常終了の前に公開済み
+            rows.append(json.dumps({**perm_ids(s, e), "eseq": self.eseq, "season": s.season, "id": e["id"], "type": e["type"],
+                                    "level": e["level"]}, ensure_ascii=False, default=_plain) + "\n")
         self.ev_sent = len(s.events)
-        self.bytes["events"] += len(lines.encode("utf-8"))
-        return len(new)
+        if rows:
+            lines = "".join(rows)
+            with open(self.out / "events.jsonl", "a", encoding="utf-8") as f:   # 追記（書きかけの最後の行は読む側が捨てる）
+                f.write(lines)
+                f.flush()
+                os.fsync(f.fileno())
+            self.pub_eseq = self.eseq
+            self.bytes["events"] += len(lines.encode("utf-8"))
+        return len(rows)
 
     def checkpoint(self):
+        """保存（一時ファイル → 前のものを .bak へ → 置き換え）。1 時間ごとに backups/ にも控える。"""
         p = self.out / "state.pkl.gz"
         tmp = p.with_suffix(".tmp")
-        with gzip.open(tmp, "wb") as f:
-            pickle.dump({"sim": self.sim, "seq": self.seq, "ev_sent": self.ev_sent}, f)
+        with gzip.open(tmp, "wb", compresslevel=1) as f:
+            pickle.dump({"version": 2, "world": self.wid, "sim": self.sim, "seq": self.seq, "ev_sent": self.ev_sent, "eseq": self.eseq,
+                         "season_seen": self.season_seen}, f)
+            f.flush()
+        if p.exists():
+            os.replace(p, p.with_suffix(".gz.bak"))
         os.replace(tmp, p)
+        self.last_ckpt = time.time()
+        if self.last_ckpt - self.last_backup >= BACKUP_EVERY_S:
+            b = self.out / "backups"
+            b.mkdir(exist_ok=True)
+            import shutil
+            shutil.copy2(p, b / f"state_{time.strftime('%Y%m%d%H')}.pkl.gz")
+            for old in sorted(b.glob("state_*.pkl.gz"))[:-BACKUPS_KEEP]:
+                old.unlink()
+            self.last_backup = self.last_ckpt
 
     # ---------- 進める ----------
     def tick(self):
@@ -177,8 +225,11 @@ class Live:
         s.step()
         self.tick_ms.append((time.perf_counter() - t0) * 1000)
         self.seq += 1
+        self.events()                                      # 事件を先に（状態の seq が事件より先に進まないように）
+        if not self.publishing():                          # 異常終了からの追いつき中: 公開済みの seq までは書かない
+            return self._maybe_next()
         self.bytes["state"] += _json(self.out / "state.json", self.state())
-        self.events()
+        self.pub_seq = self.seq
         now = time.time()
         if now - self.last_stats >= STATS_EVERY_S / self.speed:
             self.bytes["stats"] += _json(self.out / "stats.json", self.stats())
@@ -188,7 +239,10 @@ class Live:
             self.last_terr = now
         if now - self.last_ckpt >= CKPT_EVERY_S:
             self.checkpoint()
-            self.last_ckpt = now
+        self._maybe_next()
+
+    def _maybe_next(self):
+        s = self.sim
         if s.endtimes.done():                              # 全滅: 期を締めて次の期へ（seasons と同じ手順）
             self._next_season()
 
@@ -204,6 +258,7 @@ class Live:
         lg = make_legacy(s)
         save_legacy(self.out, s.season, lg)
         self.sim = Sim(s.seed, legacy=lg)
+        self.checkpoint()                                  # 次の期の世界（始まりの公開はまだ: season_seen は前の期のまま）
 
     def run(self, max_ticks: int | None = None):
         signal.signal(signal.SIGTERM, self._on_stop)
@@ -231,11 +286,70 @@ class Live:
                 "ms_max": round(float(ms.max()), 1), "bytes": self.bytes}
 
 
-def resume(path: str | Path, out: Path, speed: float) -> Live:
-    with gzip.open(path, "rb") as f:
+class RecoveryError(RuntimeError):
+    pass
+
+
+def _load(path: Path) -> dict:
+    from .checkpoint import ALLOWED
+    p = Path(path).resolve()
+    if not any(str(p).startswith(str(r.resolve())) for r in ALLOWED):
+        raise PermissionError("信頼できるローカルの保存場所以外からは読み込まない")
+    with gzip.open(p, "rb") as f:
         d = pickle.load(f)
+    if d.get("version") != 2:
+        raise RecoveryError(f"保存の形式が違う: {d.get('version')}")
+    return d
+
+
+def _published(out: Path) -> tuple[int, int, str | None]:
+    """公開済みの (seq, eseq, 世界 ID)。"""
+    seq, wid = -1, None
+    sp = out / "state.json"
+    if sp.exists():
+        st = json.loads(sp.read_text(encoding="utf-8"))
+        seq, wid = int(st["seq"]), st.get("world")
+    eseq = 0
+    ep = out / "events.jsonl"
+    if ep.exists():
+        with open(ep, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - 65536))
+            tail = f.read().decode("utf-8", "replace").split("\n")
+        for ln in reversed(tail[:-1] if tail and tail[-1] else tail):
+            try:
+                eseq = int(json.loads(ln)["eseq"])
+                break
+            except (ValueError, KeyError, json.JSONDecodeError):
+                continue
+    return seq, eseq, wid
+
+
+def resume(path: str | Path, out: Path, speed: float) -> Live:
+    """保存から再開する。壊れていれば .bak。公開済みより古ければ、公開せずに追いつく。"""
+    out = Path(out)
+    p = Path(path)
+    try:
+        d = _load(p)
+    except (OSError, EOFError, pickle.UnpicklingError, RecoveryError) as e:
+        bak = p.with_suffix(".gz.bak") if p.suffix == ".gz" else Path(str(p) + ".bak")
+        if not bak.exists():
+            raise RecoveryError(f"保存が壊れていて、予備もない: {e}") from e
+        try:
+            d = _load(bak)
+        except (OSError, EOFError, pickle.UnpicklingError, RecoveryError) as e2:
+            raise RecoveryError(f"保存も予備も壊れている（新しく作り直さずに止める）: {e2}") from e2
+    pub_seq, pub_eseq, wid = _published(out)
+    if wid is not None and wid != d["world"]:
+        raise RecoveryError(f"出力先は別の世界（{wid}）のもの。保存は {d['world']}")
+    if d["seq"] > pub_seq + 1 and pub_seq >= 0:
+        raise RecoveryError("保存が公開より新しい（ありえない状態）")
     lv = Live(d["sim"], out, speed)
-    lv.seq, lv.ev_sent, lv.season_seen = d["seq"], d["ev_sent"], d["sim"].season
+    lv.wid = d["world"]
+    lv.seq, lv.ev_sent, lv.eseq, lv.season_seen = d["seq"], d["ev_sent"], d["eseq"], d["season_seen"]
+    lv.pub_seq, lv.pub_eseq = pub_seq, pub_eseq
+    lv.last_ckpt = time.time()
     return lv
 
 
@@ -251,6 +365,8 @@ def main():
     out = Path(a.out) / f"seed{a.seed}"
     if a.resume:
         lv = resume(a.resume, out, a.speed)
+    elif (out / "state.json").exists():
+        raise SystemExit(f"{out} には別の世界の出力がある。続けるなら --resume、新しく始めるなら別の --out を使う")
     elif a.from_checkpoint:
         from . import checkpoint
         lv = Live(checkpoint.load(a.from_checkpoint), out, a.speed)

@@ -102,7 +102,7 @@ async function getJSON(url) { try { const r = await fetch(url, { cache: "no-stor
 async function pollState() {
   const st = await getJSON("/data/state.json");
   if (st && st.seq !== lastSeq) {
-    if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png"); seen.clear(); evNext = 0; banner(`第${st.season}期が始まった`); }
+    if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png"); banner(`第${st.season}期が始まった`); }   // 事件の目印（eseq）は期をまたいで続ける
     prev = cur; cur = st; curAt = performance.now(); lastSeq = st.seq; lastWall = st.wall;
     drawDensity(st); updateBar();
   }
