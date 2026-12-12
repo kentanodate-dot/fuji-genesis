@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>富士創世記 観戦</title>
 <style>
@@ -144,7 +145,7 @@ function rows(el, list) { $(el).innerHTML = list.map(([a, b]) => `<tr><td>${esc(
 function updateSide() {
   $("nn").textContent = stats.nations.length;
   rows("nations", stats.nations.slice(0, 8).map((n) => [`${n.name}（${n.gov || "?"}）`, n.pop.toLocaleString()]));
-  rows("species", Object.entries(stats.species).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v.toLocaleString()]));
+  rows("species", Object.entries(stats.species).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => [k, v.toLocaleString()]));
   rows("gods", stats.gods.slice(0, 5).map((g) => [g.name + (g.state !== "活動" ? `（${g.state}）` : ""), g.faith]));
   rows("civ", [["発明", stats.tech.inventions], ["船", stats.ocean["船"]], ["地下都市", stats.underground["地下都市"]], ["鉄道", stats.transport["鉄道（開通/工事中）"]]]);
 }
