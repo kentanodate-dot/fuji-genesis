@@ -3,11 +3,11 @@
  "seasons": [
   {
    "season": 1,
-   "wall_s": 318.9,
-   "cpu_s": 310.3,
-   "rss_mb": 99,
+   "wall_s": 347.4,
+   "cpu_s": 338.0,
+   "rss_mb": 101,
    "history_bytes": 5580942,
-   "legacy_bytes": 2650550,
+   "legacy_bytes": 2650549,
    "memory": {
     "人の配列（死者を含む）": 8260000,
     "生きている人": 0,
@@ -58,11 +58,11 @@
   },
   {
    "season": 2,
-   "wall_s": 401.8,
-   "cpu_s": 395.2,
-   "rss_mb": 154,
+   "wall_s": 416.7,
+   "cpu_s": 409.5,
+   "rss_mb": 156,
    "history_bytes": 6449684,
-   "legacy_bytes": 2692402,
+   "legacy_bytes": 2692401,
    "memory": {
     "人の配列（死者を含む）": 8260000,
     "生きている人": 0,
