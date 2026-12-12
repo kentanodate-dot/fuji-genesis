@@ -146,3 +146,11 @@ GPT_TASK:008 の「次の段階に向けたデータ契約の整理」。シミ�
 - 歴史ファイル: `kind: god`（神の名鑑）
 - 博物館のキャッシュ（`museum/build.py`）: 期ごとの `meta`・`people_p*`・`person/c*`（500 人ずつ）・`nations`・`timeline_p*`・`events_p*`・`wars`・`species`・`items`・`titles`・`info`（事実と噂）・`rankings`・`roster`・`gods`・`search`・`map_start/end`（json と png）、全体の `index`・`souls`（前世・来世）。歴史ファイルの sha256 が同じ期は作り直さない
 
+
+## 14. GPT_TASK:013 で足したデータ（管理画面と本体のやりとり。どれも data/live/seedN/ の中・公開しない）
+- `control.json`（管理画面が書く）: `{"pause": bool, "save": 整数, "backup": 整数}`。save・backup は数が増えたら本体が 1 回だけ実行する
+- `control_done.json`（本体が書く）: `{"save": 済んだ番号, "backup": 済んだ番号, "backup_file": 控えの名前, "save_t", "backup_t"}`。再起動しても同じ依頼を繰り返さない
+- `next_season.json`（管理画面が書く・本体が適用済みにする）: `{"id", "status": 提案中|承認済|却下|適用済, "settings": {"title"?, "note"?}, "by", "decided_by"}`
+- `season_settings_S{N}.json`（本体が期の始まりに書く）: 承認済みの表示用の設定。規則（出生率など）は入らない
+- 管理画面の状態は data/admin/（`admin_tokens.json` は SHA-256 だけ・600、`admin_audit.jsonl` は追記だけ、`restart_requests.jsonl` はモックの再起動の依頼）
+- 観戦画面・博物館のサーバーには書き込みの口がない（GET だけ）
