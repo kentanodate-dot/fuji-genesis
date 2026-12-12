@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>富士創世記 観戦</title>
+<style>
+  :root {
+    --bg: #0b1016; --panel: #121a23ee; --line: #26323f; --fg: #e8eef4; --dim: #8fa1b3;
+    --accent: #f2c14e; --war: #ff6b5b; --sea: #4fb3e8; --ug: #b48cff; --ok: #7bd389;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif; overflow: hidden; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .bar { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap;
+    padding: 10px max(16px, env(safe-area-inset-left)); background: linear-gradient(#0b1016f0, #0b101600); pointer-events: none; }
+  .bar h1 { margin: 0; font-size: 20px; letter-spacing: .08em; color: var(--accent); }
+  .bar .k { color: var(--dim); font-size: 13px; }
+  .bar .v { font-size: 16px; font-variant-numeric: tabular-nums; }
+  .phase { padding: 2px 8px; border-radius: 4px; background: #2a3644; font-size: 13px; }
+  .phase.end { background: #6b1f1a; color: #ffd9d4; }
+  #side { position: absolute; right: 12px; top: 56px; width: 300px; max-height: calc(100% - 150px); overflow: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  #side h2 { font-size: 12px; color: var(--dim); margin: 10px 0 4px; font-weight: 600; letter-spacing: .06em; }
+  #side table { width: 100%; border-collapse: collapse; }
+  #side td { padding: 2px 0; } #side td.n { text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); }
+  .toggles label { display: inline-flex; gap: 4px; margin: 2px 8px 2px 0; cursor: pointer; }
+  .who { cursor: pointer; } .who:hover { color: var(--accent); }
+  #card { margin-top: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; display: none; }
+  #ticker { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px max(16px, env(safe-area-inset-left)) 12px;
+    background: linear-gradient(#0b101600, #0b1016f2); font-size: 15px; pointer-events: none; }
+  #ticker .e { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .9; }
+  #ticker .e.l3 { color: var(--accent); font-weight: 600; }
+  #ticker .e.l2 { color: #ffe9b0; }
+  #ticker .tag { display: inline-block; min-width: 4.5em; color: var(--dim); font-size: 12px; }
+  #fps { position: absolute; right: 14px; top: 34px; font-size: 11px; color: var(--dim); }
+  #banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); padding: 14px 22px; border-radius: 8px;
+    background: #000c; border: 1px solid var(--accent); color: var(--accent); font-size: 22px; display: none; text-align: center; }
+  #stale { position: absolute; left: 12px; top: 56px; font-size: 12px; color: var(--war); display: none; }
+  @media (max-width: 720px) {
+    #side { left: 8px; right: 8px; width: auto; top: auto; bottom: 86px; max-height: 38%; }
+    .bar h1 { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div class="bar">
+  <h1>富士創世記</h1>
+  <span><span class="k">期</span> <span class="v" id="season">-</span></span>
+  <span><span class="k">創世暦</span> <span class="v" id="year">-</span><span class="k">年</span></span>
+  <span class="phase" id="phase">-</span>
+  <span><span class="k">人口</span> <span class="v" id="pop">-</span></span>
+  <span><span class="k">国</span> <span class="v" id="nn">-</span></span>
+</div>
+<div id="stale">データが更新されていません（本体が止まっている可能性）</div>
+<div id="side">
+  <div class="toggles">
+    <label><input type="checkbox" id="tTerr" checked>領土</label>
+    <label><input type="checkbox" id="tDens" checked>人口密度</label>
+    <label><input type="checkbox" id="tRoad" checked>道路</label>
+    <label><input type="checkbox" id="tMon">魔物</label>
+    <label><input type="checkbox" id="tShip" checked>船</label>
+    <label><input type="checkbox" id="tRuin">遺跡</label>
+  </div>
+  <h2>国（人口順）</h2><table id="nations"></table>
+  <h2>種族</h2><table id="species"></table>
+  <h2>神（信仰の多い順）</h2><table id="gods"></table>
+  <h2>文明</h2><table id="civ"></table>
+  <h2>注目の人物</h2><div id="people"></div>
+  <div id="card"></div>
+</div>
+<div id="fps"></div>
+<div id="banner"></div>
+<div id="ticker"></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const cv = $("map"), ctx = cv.getContext("2d");
+const W = 512;
+let view = { x: 0, y: 0, s: 1 };          // ワールド座標の左上と倍率
+let prev = null, cur = null, curAt = 0;   // 補間用（前回と今回の状態）
+let stats = null, terrain = null, territory = null;
+let evNext = 0, evLoaded = false; const seen = new Set(); const ticker = [];
+let follow = null, lastSeq = -1, lastWall = 0;
+const dens = document.createElement("canvas"); dens.width = dens.height = 64;
+
+function fit() {
+  const r = window.devicePixelRatio || 1;
+  cv.width = Math.floor(innerWidth * r); cv.height = Math.floor(innerHeight * r);
+  const s = Math.min(cv.width, cv.height) / W;
+  view = { x: (W - cv.width / s) / 2, y: (W - cv.height / s) / 2, s };
+}
+addEventListener("resize", fit); fit();
+
+function img(url) { return new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url + "?t=" + Date.now(); }); }
+async function getJSON(url) { try { const r = await fetch(url, { cache: "no-store" }); return r.ok ? await r.json() : null; } catch { return null; } }
+
+async function pollState() {
+  const st = await getJSON("/data/state.json");
+  if (st && st.seq !== lastSeq) {
+    if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png"); seen.clear(); evNext = 0; banner(`第${st.season}期が始まった`); }
+    prev = cur; cur = st; curAt = performance.now(); lastSeq = st.seq; lastWall = st.wall;
+    drawDensity(st); updateBar();
+  }
+  $("stale").style.display = cur && (Date.now() / 1000 - lastWall > 40) ? "block" : "none";
+}
+async function pollStats() { const s = await getJSON("/data/stats.json"); if (s) { stats = s; updateSide(); } territory = await img("/data/territory.png"); }
+async function pollEvents() {
+  const r = await getJSON("/api/events?after=" + evNext);
+  if (!r) return;
+  evNext = r.next;
+  for (const e of r.events) {
+    if (seen.has(e.id)) continue;                   // 再接続でも重複しない
+    seen.add(e.id);
+    if (e.level >= 2) { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); if (e.level >= 3 && evLoaded) banner(e.text); }
+  }
+  evLoaded = true;                                   // 開いた時の過去の事件は大きく出さない（テロップだけ）
+  $("ticker").innerHTML = ticker.map((e) => `<div class="e l${e.level}"><span class="tag">${esc(e.type)}</span>${esc(e.text)}</div>`).join("");
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+let bannerT = 0;
+function banner(t) { const b = $("banner"); b.textContent = t; b.style.display = "block"; clearTimeout(bannerT); bannerT = setTimeout(() => (b.style.display = "none"), 6000); }
+
+function updateBar() {
+  $("season").textContent = cur.season; $("year").textContent = Math.floor(cur.year).toLocaleString();
+  $("pop").textContent = cur.pop.toLocaleString();
+  const ph = $("phase"); ph.textContent = cur.phase + (cur.cause && cur.phase !== "平時" ? `・${cur.cause}` : "");
+  ph.className = "phase" + (cur.phase === "平時" ? "" : " end");
+  const ppl = cur.people.slice(0, 12);
+  $("people").innerHTML = ppl.length ? ppl.map((p) => `<div class="who" data-id="${p.id}">${p.hero ? "★ " : ""}${esc(p.id)}（${esc(p.sp)}）${p.ug ? "・地下" : ""}${p.sea ? "・船の上" : ""}</div>`).join("") : '<div class="k">まだいない</div>';
+  for (const d of document.querySelectorAll(".who")) d.onclick = () => { follow = d.dataset.id; };
+  showCard();
+}
+function showCard() {
+  const c = $("card"); const p = cur && follow && cur.people.find((q) => q.id === follow);
+  if (!p) { c.style.display = "none"; return; }
+  c.style.display = "block";
+  c.innerHTML = `<b>${esc(p.id)}</b> ${esc(p.sp)}${p.hero ? "・英雄" : ""}<br>HP ${p.hp}・位置 (${p.x}, ${p.y})${p.ug ? "・地下" : ""}${p.sea ? "・航海中" : ""}<br><span class="k">クリックで追跡をやめる</span>`;
+  c.onclick = () => { follow = null; c.style.display = "none"; };
+}
+function rows(el, list) { $(el).innerHTML = list.map(([a, b]) => `<tr><td>${esc(a)}</td><td class="n">${esc(b)}</td></tr>`).join(""); }
+function updateSide() {
+  $("nn").textContent = stats.nations.length;
+  rows("nations", stats.nations.slice(0, 8).map((n) => [`${n.name}（${n.gov || "?"}）`, n.pop.toLocaleString()]));
+  rows("species", Object.entries(stats.species).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, v.toLocaleString()]));
+  rows("gods", stats.gods.slice(0, 5).map((g) => [g.name + (g.state !== "活動" ? `（${g.state}）` : ""), g.faith]));
+  rows("civ", [["発明", stats.tech.inventions], ["船", stats.ocean["船"]], ["地下都市", stats.underground["地下都市"]], ["鉄道", stats.transport["鉄道（開通/工事中）"]]]);
+}
+function drawDensity(st) {
+  const g = W / st.density_grid, d = dens.getContext("2d"), im = d.createImageData(g, g);
+  let mx = 1; for (const v of st.density) if (v > mx) mx = v;
+  st.density.forEach((v, i) => { const a = v ? Math.min(255, 60 + 195 * Math.sqrt(v / mx)) : 0; im.data.set([255, 200, 90, a * 0.8], i * 4); });
+  d.putImageData(im, 0, 0);
+}
+
+// ---- 描画（本体とは別に動く。状態は 10 秒ごと、その間は補間） ----
+const toS = (x, y) => [(x - view.x) * view.s, (y - view.y) * view.s];
+function lerpPos(id, list, key) {
+  const a = prev && prev[key].find((q) => q.id === id);
+  const b = list;
+  if (!a) return [b.x, b.y];
+  const k = Math.min(1, (performance.now() - curAt) / 10000);
+  return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k];
+}
+let frames = 0, fpsAt = performance.now();
+function frame() {
+  frames++;
+  const now = performance.now();
+  if (now - fpsAt > 1000) { $("fps").textContent = `${frames} fps`; frames = 0; fpsAt = now; }
+  ctx.fillStyle = "#0b1016"; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (follow && cur) { const p = cur.people.find((q) => q.id === follow); if (p) { view.x = p.x - cv.width / view.s / 2; view.y = p.y - cv.height / view.s / 2; } }
+  ctx.imageSmoothingEnabled = false;
+  const [ox, oy] = toS(0, 0), sz = W * view.s;
+  if (terrain) ctx.drawImage(terrain, ox, oy, sz, sz);
+  if (territory && $("tTerr").checked) ctx.drawImage(territory, ox, oy, sz, sz);
+  if (cur && $("tDens").checked) { ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.85; ctx.drawImage(dens, ox, oy, sz, sz); ctx.globalAlpha = 1; }
+  if (!cur) { requestAnimationFrame(frame); return; }
+  const inView = (x, y) => { const [sx, sy] = toS(x, y); return sx > -40 && sy > -40 && sx < cv.width + 40 && sy < cv.height + 40; };
+  const r = Math.max(1.5, view.s * 0.9);
+  if (stats && $("tRoad").checked) {
+    ctx.strokeStyle = "#d9c79a99"; ctx.lineWidth = Math.max(1, view.s * 0.35); ctx.beginPath();
+    for (const [x1, y1, x2, y2] of (stats.roads || [])) { const a = toS(x1, y1), b = toS(x2, y2); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+    ctx.stroke();
+  }
+  if (stats && $("tRuin").checked) {
+    ctx.fillStyle = "#c9b8a6";
+    for (const u of (stats.ruins || [])) if (inView(u.x, u.y)) { const [x, y] = toS(u.x, u.y); ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+  }
+  for (const st of cur.settlements) {
+    if (!inView(st.x, st.y)) continue;
+    const [x, y] = toS(st.x, st.y), rad = Math.max(2, Math.sqrt(st.pop) * view.s * 0.35);
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, 7);
+    ctx.fillStyle = st.nation ? "#fff3" : "#fff2"; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = st.ug ? "#b48cff" : st.port ? "#4fb3e8" : "#f2f2f2"; ctx.stroke();
+    if (st.pop >= 40 / Math.max(0.5, view.s / 2)) {              // 拡大するほど小さい集落の名前も出す（LOD）
+      ctx.font = `${Math.max(11, Math.min(16, 9 + view.s * 1.5))}px sans-serif`; ctx.fillStyle = "#fff";
+      ctx.shadowColor = "#000"; ctx.shadowBlur = 3; ctx.fillText(st.name, x + rad + 3, y + 4); ctx.shadowBlur = 0;
+    }
+  }
+  if ($("tShip").checked) {
+    ctx.fillStyle = "#4fb3e8";
+    for (const sh of cur.ships) { const [wx, wy] = lerpPos(sh.id, sh, "ships"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy);
+      ctx.beginPath(); ctx.moveTo(x, y - r * 2); ctx.lineTo(x + r * 1.5, y + r); ctx.lineTo(x - r * 1.5, y + r); ctx.fill(); }
+  }
+  if ($("tMon").checked) {
+    for (const m of cur.monsters) { if (!inView(m.x, m.y)) continue; const [x, y] = toS(m.x, m.y);
+      ctx.fillStyle = m.kind === "ドラゴン" ? "#ff3b3b" : m.kind === "大海蛇" ? "#2ec4b6" : "#ff9f6b"; ctx.fillRect(x - r / 2, y - r / 2, r, r); }
+  }
+  for (const p of cur.people) {
+    const [wx, wy] = lerpPos(p.id, p, "people"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy);
+    ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, 7); ctx.fillStyle = p.id === follow ? "#fff" : p.hero ? "#f2c14e" : "#9fd3ff"; ctx.fill();
+  }
+  const blink = (Math.sin(now / 200) + 1) / 2;
+  for (const b of cur.battles) { if (!inView(b.x, b.y)) continue; const [x, y] = toS(b.x, b.y);
+    ctx.beginPath(); ctx.arc(x, y, 6 + blink * 8, 0, 7); ctx.strokeStyle = `rgba(255,107,91,${0.4 + blink * 0.6})`; ctx.lineWidth = 2; ctx.stroke(); }
+  requestAnimationFrame(frame);
+}
+
+// ---- 操作（ドラッグで移動・ホイール/ピンチで拡大） ----
+let drag = null;
+cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; follow = null; });
+addEventListener("pointerup", () => (drag = null));
+addEventListener("pointermove", (e) => { if (!drag) return; const k = (window.devicePixelRatio || 1) / view.s;
+  view.x -= (e.clientX - drag.x) * k; view.y -= (e.clientY - drag.y) * k; drag = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devicePixelRatio || 1, mx = e.clientX * d, my = e.clientY * d;
+  const wx = view.x + mx / view.s, wy = view.y + my / view.s; view.s *= e.deltaY < 0 ? 1.15 : 1 / 1.15;
+  view.s = Math.max(0.5, Math.min(40, view.s)); view.x = wx - mx / view.s; view.y = wy - my / view.s; }, { passive: false });
+
+(async () => {
+  terrain = await img("/data/terrain.png");
+  await pollState(); await pollStats(); await pollEvents();
+  setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollEvents, 3000);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
