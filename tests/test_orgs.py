@@ -134,11 +134,21 @@ class TestOrgs(unittest.TestCase):
         self.assertNotEqual(o["leaders"][-1][1], int(self.mem[0]))        # 能力の高い人が継ぐ
 
     def test_independence_by_org(self):
-        s, n = self.s, self.n
-        st = next(s.settle.list[i] for i in n["settlements"] if i != self.cap["id"])
+        s = self.s
+        best = None
+        for n in s.nations.list:                                        # 首都以外で人の多い集落（どの国でも）
+            if not n["alive"]:
+                continue
+            cap = s.nations.capital(n)
+            for i in n["settlements"]:
+                if cap is not None and i != cap["id"]:
+                    k = int(np.count_nonzero((s.settle.home[: s.n] == i) & s.alive[: s.n]))
+                    if best is None or k > best[0]:
+                        best = (k, n, s.settle.list[i])
+        self.assertIsNotNone(best)
+        _, n, st = best
         mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
-        if mem.size < 10:
-            self.skipTest("拠点の人が少ない")
+        self.assertGreaterEqual(mem.size, 10)
         o = s.orgs._new("傭兵団", "テスト傭兵団", int(mem[0]), st, mem[:15].tolist() if mem.size >= 15 else (list(mem) * 2)[:15], n["id"])
         n["unrest"] = 0.9
         nn = len(s.nations.list)

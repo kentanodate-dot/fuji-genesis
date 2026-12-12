@@ -155,7 +155,10 @@ class TestFiscalAndTrade(unittest.TestCase):
     """GPT_TASK:003-1・2: 国ごとの財政の成績、緊縮の効果、純利益、輸送中の持ち主の死亡・商会の倒産。"""
     @classmethod
     def setUpClass(cls):
-        cls.s, _ = run_fast(5, 30)                                         # 通貨を持つ国が 2 つ以上ある fixture（技術拡張で seed 2 は 1 国に）
+        for seed in (4, 3, 2, 5, 1, 6):                                    # 通貨を持つ国が 2 つ以上ある fixture を順に探す（機能の追加で歴史が変わっても）
+            cls.s, _ = run_fast(seed, 30)
+            if sum(1 for n in cls.s.nations.list if n["alive"] and n.get("cur") is not None) >= 2:
+                break
 
     def setUp(self):
         self.c = copy.deepcopy(self.s)
