@@ -21,6 +21,7 @@ WAREHOUSE_RESEARCH = 150.0
 WAREHOUSE_WOOD = 15.0
 SPEED = 1.0           # 道のない土地: 10 分（1 回の処理）で 8 マス程度
 SPEED_ROAD = 2.5
+SEA_LOSS_MULT = 0.2  # 海の荷の損失（陸路の何倍か）
 TRANSIT_LOSS = 0.02   # 道のない土地で 1 回の処理ごとに失う割合（食料はこれに傷みも加わる）
 
 
@@ -84,7 +85,7 @@ class Logistics:
         sp *= (1.3 if has(a, 7) else 1.0) * speed   # 車輪・交通の手段
         return max(1, int(round(self.dist(a, b) / (8 * sp))))
 
-    def ship(self, good: str, qty: float, src, dst, owner: dict) -> dict | None:
+    def ship(self, good: str, qty: float, src, dst, owner: dict, mode: str | None = None) -> dict | None:
         """src の在庫から qty を積み出す（在庫が足りなければ積めるだけ）。owner は代金の精算に使う。"""
         k = STORE_KEY[good]
         qty = float(min(qty, src.get(k, 0.0)))  # 荷の量も float64 で持つ
@@ -92,14 +93,22 @@ class Logistics:
             return None
         src[k] = src.get(k, 0.0) - qty
         tr = getattr(self.sim, "transport", None)
-        plan = tr.plan(good, qty, src, dst) if tr else {"mode": "陸路", "speed": 1.0, "loss": 1.0, "instant": False}   # 交通の手段（燃料・容量）
+        if mode == "船":                                   # 海の荷: 着く時は ocean が決める（航海が終わるまで輸送中）
+            plan = {"mode": "船", "speed": 1.0, "loss": SEA_LOSS_MULT, "instant": False}
+        else:
+            plan = tr.plan(good, qty, src, dst) if tr else {"mode": "陸路", "speed": 1.0, "loss": 1.0, "instant": False}   # 交通の手段（燃料・容量）
         if good == "food":
             src["out_ema"] = src.get("out_ema", 0.0) + 0.2 * qty  # 最近の出荷量（毎回 0.8 倍に減る: settle 側）
-        left = 1 if plan["instant"] else self.travel_checks(src, dst, plan["speed"])
+        left = 10 ** 9 if mode == "船" else (1 if plan["instant"] else self.travel_checks(src, dst, plan["speed"]))
         sh = {"good": good, "qty": qty, "src": src["id"], "dst": dst["id"], "left": left,
               "road": self.has_road(src, dst), "owner": owner, "t0": self.sim.t, "mode": plan["mode"], "loss_mult": plan["loss"]}
         self.ships.append(sh)
         self.stats[f"shipped_{good}"] += qty
+        if plan.get("accident"):                           # 事故: 荷の半分を失う（記録）
+            lost = sh["qty"] * 0.5
+            sh["qty"] -= lost
+            self.stats[f"lost_{good}"] += lost
+            self.sim.event(f"{src['name']}から{dst['name']}への{plan['mode']}で事故が起き、荷の半分を失った", settlement=src["id"])
         key = (min(src["id"], dst["id"]), max(src["id"], dst["id"]))
         self.traffic[key] = self.traffic.get(key, 0.0) + qty
         return sh

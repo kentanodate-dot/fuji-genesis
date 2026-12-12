@@ -149,5 +149,80 @@ class TestTransport(unittest.TestCase):
         self.ok()
 
 
+    # ---------- GPT_TASK:009 ----------
+    def test_no_fuel_does_not_use_capacity(self):
+        s, tr, a, b = self.s, self.s.transport, self.a, self.b
+        self.road()
+        tr.rails[self.key] = {"work": 0, "done": True, "by": a["id"], "t0": 0, "id": "X", "a": [0, 0], "b": [0, 0]}
+        self.put(a, wood=0.0)
+        tr.used = {}
+        self.assertNotEqual(tr.plan("food", 50.0, a, b)["mode"], "鉄道")   # 燃料がない
+        self.assertEqual(tr.used.get(("rail", self.key), 0.0), 0.0)        # 容量は使っていない
+        self.put(a, wood=1000.0)
+        self.assertEqual(tr.plan("food", TR.RAIL_CAP, a, b)["mode"], "鉄道")  # 容量いっぱいまで使える
+        self.ok()
+
+    def test_facilities_have_ids_and_become_remains(self):
+        s, tr, a, b = self.s, self.s.transport, self.a, self.b
+        self.road()
+        s.economy.log.traffic[self.key] = TR.RAIL_TRAFFIC + 1
+        for st in (a, b):
+            self.know(st, 7, 11, TR.T_BRIDGE, 8, 12, 13, TR.T_RAIL)
+            self.put(st, wood=1000.0, ore=1000.0)
+            self.builders(st, 3)
+        for _ in range(200):
+            tr.step()
+            if tr.rails.get(self.key, {}).get("done"):
+                break
+        r = tr.rails[self.key]
+        self.assertTrue(r["id"].startswith(f"S{s.season}-RL"))          # 設備の ID と場所
+        self.assertEqual(len(r["a"]), 2)
+        ruins = tr.legacy(s.season)
+        self.assertTrue(any(x["kind"] == "鉄道跡" and x["id"] == r["id"] for x in ruins))   # 遺構になる
+        self.assertTrue(all(x["books"] == 0 for x in ruins))            # 知識は渡さない
+        self.ok()
+
+    def test_accident_loses_half_and_is_recorded(self):
+        s, tr, a, b = self.s, self.s.transport, self.a, self.b
+        L = s.economy.log
+        self.road()
+        tr.rails[self.key] = {"work": 0, "done": True, "by": a["id"], "t0": 0, "id": "X", "a": [0, 0], "b": [0, 0]}
+        self.put(a, wood=1000.0)
+        tr.used = {}
+        TR.ACCIDENT["鉄道"], p0 = 1.0, TR.ACCIDENT["鉄道"]
+        try:
+            lost0 = L.stats["lost_wood"]
+            sh = L.ship("wood", 40.0, a, b, {"kind": "barter"})
+        finally:
+            TR.ACCIDENT["鉄道"] = p0
+        self.assertEqual(sh["mode"], "鉄道")
+        self.assertAlmostEqual(sh["qty"], 20.0)
+        self.assertAlmostEqual(L.stats["lost_wood"] - lost0, 20.0)
+        self.ok()
+
+    def test_far_trade_by_air_crosses_continents(self):
+        s, tr, a = self.s, self.s.transport, self.a
+        here = s.comp[a["y"], a["x"]]
+        far = next((x for x in s.settle.list if x["alive"] and s.comp[x["y"], x["x"]] != here), None)
+        if far is None:
+            pts = np.argwhere(s.world.walkable & (s.comp != here) & (s.world.owner < 0))
+            y, x = (int(v) for v in pts[len(pts) // 2])
+            mem = np.nonzero((s.settle.home[: s.n] == a["id"]) & s.alive[: s.n])[0]
+            far = s.settle.found_at(x, y, mem[-4:], why="テスト")
+        for st in (a, far):
+            st["airport"] = True
+            st["airport_id"] = "X"
+            self.put(st, wood=500.0, ore=500.0)
+        sent0 = s.economy.log.stats["shipped_wood"]
+        for _ in range(200):                                            # 10 回に 1 回ほど送る
+            tr.used = {}
+            tr._far_trade()
+            if s.economy.log.stats["shipped_wood"] > sent0:
+                break
+        self.assertGreater(s.economy.log.stats["shipped_wood"], sent0)  # 別の陸地へ航空で送った
+        self.assertTrue(any(x.get("mode") == "航空" for x in s.economy.log.ships))
+        self.ok()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -142,6 +142,8 @@ class Firms:
         o = sh["owner"]
         if o["kind"] == "barter":
             return
+        if o["kind"] == "port":
+            return self._port_arrive(sh)
         sl, s = self.sim.settle.list, self.sim
         dst, src = sl[sh["dst"]], sl[sh["src"]]
         if o["kind"] == "merchant":
@@ -206,6 +208,20 @@ class Firms:
 
     def receivables(self) -> float:
         return float(sum(p["amt"] for st in self.sim.settle.list for p in st.get("payables", [])))
+
+    def _port_arrive(self, sh):
+        """海の交易の荷: 着いた港の市場が、積んだ港の市場に代金を払う（同じ通貨の時だけ。税も）。押収・沈没なら払わない。"""
+        s, sl = self.sim, self.sim.settle.list
+        o = sh["owner"]
+        src, dst = sl[sh["src"]], sl[sh["dst"]]
+        if sh.get("seized") or dst.get("econ", 0) < 2 or dst.get("cur") != o["cur"] or src.get("cur") != o["cur"]:
+            self.stats["port_unpaid"] = self.stats.get("port_unpaid", 0.0) + o["cost"]
+            return
+        due = sh["qty"] * dst["price"][sh["good"]] * 0.95
+        rev = self.e.pay(("m", dst), ("m", src), o["cur"], due)
+        tax = self._sales_tax(dst, ("m", src), rev)
+        s.ocean.stats["trade_paid"] += rev - tax
+        self.stats["port_trade"] = self.stats.get("port_trade", 0.0) + rev
 
     def _sales_tax(self, st, acc, rev):
         n = self.e.nation(st)

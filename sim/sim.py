@@ -56,6 +56,12 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
     return lab
 
 
+# 事件の種類（記録したモジュール）と、種類ごとの重要度の初期値（1 普通・2 大事・3 歴史的）。明示した level が優先
+EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家", "sim.economy": "経済", "sim.firms": "経済", "sim.logistics": "物流",
+              "sim.tech": "技術", "sim.magic": "魔法", "sim.ecology": "生態", "sim.monsters": "魔物", "sim.combat": "戦闘",
+              "sim.equipment": "装備", "sim.dungeon": "ダンジョン", "sim.legend": "伝説", "sim.religion": "宗教", "sim.season": "終焉",
+              "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通"}
+EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, "種族": 2}
 DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤"}
 
 
@@ -74,7 +80,8 @@ class Sim:
               "died_t": np.int64, "cause": np.int8,  # 亡くなった時刻（-1 生きている）・死因（DEATH の番号）
               "gen": np.int16,  # 混血の世代（純血 0）
               "lang": np.int16, "lang2": np.int16,  # 主な言葉・2 つ目の言葉（-1 なし）
-              "aboard": bool}  # 船の上（航海中）
+              "aboard": bool,  # 船の上（航海中）
+              "ug": np.int32, "ug_lv": np.int8}  # 地下にいる所（坑道の地域の番号 + 1、0 は地上）・階層
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32), "blood": (7, np.float32)}  # 血の割合（基本の 7 種族）
 
@@ -184,6 +191,7 @@ class Sim:
         species = self.peoples.set_blood(i, species, mother, father)   # 混血の子は血の割合で種族が決まる
         self.language.born(i, mother)
         self.aboard[i] = False
+        self.ug[i] = 0
         self.age[i] = age_years * YEAR
         self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
         self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
@@ -227,7 +235,7 @@ class Sim:
         if self.season > 1:
             self.inheritance.on_fuji_birth(i)          # 転生（富士出生の枠の中だけ）
         if self.stats["fuji_births"] == 1:
-            self.event(f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
+            self.event(level=3, text=f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
 
     def mark_dead(self, ids, cause: int):
         """亡くなった時刻と死因を記録する（死因の番号は DEATH）。人物の生涯の記録（博物館）に使う。"""
@@ -235,8 +243,43 @@ class Sim:
         self.cause[ids] = cause
         self.peoples.on_death(ids, cause)                 # 種族ごとの死の記録（富士出生の重みの評価）
 
-    def event(self, text: str, **kw):
-        self.events.append({"t": self.t, "text": text, **kw})
+    def event(self, text: str, level: int | None = None, **kw):
+        """事件の記録（データ契約）: 永続 ID・種類（記録したモジュール）・重要度・時刻・関係 ID・座標（その時の実際の位置）。
+        同じ時刻・同じ文の事件は 1 つにする（重複防止）。文は観測した事実だけ（後から作り足さない）。"""
+        import sys
+        mod = sys._getframe(1).f_globals.get("__name__", "")
+        etype = EVENT_TYPE.get(mod, "その他")
+        if self.events and self.events[-1]["t"] == self.t and self.events[-1]["text"] == text:
+            return self.events[-1]
+        e = {"id": f"S{self.season}-E{len(self.events)}", "t": self.t, "type": etype,
+             "level": int(level if level is not None else EVENT_LEVEL.get(etype, 1)), "text": text, **kw}
+        xy = self._where(kw)
+        if xy is not None:
+            e["x"], e["y"] = xy
+        self.events.append(e)
+        return e
+
+    def _where(self, kw):
+        """事件の座標: 関係する物のその時の位置（なければ付けない）。"""
+        try:
+            if kw.get("settlement") is not None:
+                st = self.settle.list[int(kw["settlement"])]
+                return int(st["x"]), int(st["y"])
+            if kw.get("person") is not None:
+                i = int(kw["person"])
+                return int(self.x[i]), int(self.y[i])
+            if kw.get("monster") is not None:
+                m = self.monsters.list[int(kw["monster"])]
+                return int(m["x"]), int(m["y"])
+            if kw.get("ship") is not None:
+                sh = next(x for x in self.ocean.ships if x["id"] == kw["ship"])
+                return int(sh["x"]), int(sh["y"])
+            if kw.get("nation") is not None:
+                c = self.nations.capital(self.nations.list[int(kw["nation"])])
+                return (int(c["x"]), int(c["y"])) if c else None
+        except (IndexError, KeyError, ValueError, TypeError, StopIteration, AttributeError):
+            return None
+        return None
 
     def adults(self, idx: np.ndarray) -> np.ndarray:
         return self.age[idx] >= ADULT[self.species[idx]] * YEAR
@@ -277,6 +320,7 @@ class Sim:
             if self.season > 1:
                 self.inheritance.step()
         self.nations.step(self.ticks)
+        self.underground.sync()                           # 地下の人の所属の整合（二重生活なし）
         self.ticks += 1
         self.t += dt
 
@@ -322,6 +366,8 @@ class Sim:
         self.hunger[idx] += PARAMS["hunger_per_tick"]
         self.hunger[idx[self.species[idx] == 6]] = 0.0   # 不死族は食べ物で生きない（魔力で生きる: peoples.py）
         self.age[idx] += dt
+        everyone = idx
+        idx = idx[~self.aboard[idx] & (self.ug[idx] == 0)]   # 船の上・地下の人は地上の行動（採食・移動）をしない（食事は船の備え・集落の倉）
         x, y = self.x[idx].astype(np.int32), self.y[idx].astype(np.int32)
         self.explored[y, x] = True
         hungry = self.hunger[idx] > 40
@@ -364,7 +410,8 @@ class Sim:
         if bad.size:
             self.fail_x[bad], self.fail_y[bad] = self.x[bad], self.y[bad]
             self.stats["fail_memories"] += int(bad.size)
-        # 死亡（飢え・寿命）
+        # 死亡（飢え・寿命）: 船の上の人も
+        idx = everyone
         full = self.hunger[idx] >= 100
         self.hunger[idx] = np.minimum(self.hunger[idx], 100)
         self.starve[idx] = np.where(full, self.starve[idx] + 1, 0)
