@@ -1,7 +1,13 @@
 """世界歴史博物館のデータを作る（GPT_TASK:012-3。ローカルのみ・公開しない）。
 
-歴史ファイル（history_S{N}.jsonl）・期の地図（map_S{N}_*.json）・終焉の名簿（end_roster_S{N}.json）から、
-期ごとに分けた読み取り専用のキャッシュ（museum_cache/）を作る。歴史ファイルの sha256 が同じなら作り直さない（差分の同期）。
+歴史ファイル（history_S{N}.jsonl）・期の地図（map_S{N}_*）・終焉の名簿（end_roster_S{N}.json）から、
+期ごとに分けた読み取り専用のキャッシュを作る（GPT_TASK:013-1 で世代管理に）:
+- 入力の指紋 = 全入力ファイル（歴史・名簿・地図）の sha256 ＋ schema の版。指紋が同じ期は作り直さない（差分の同期）
+- 新しい世代（gen-<指紋>）に全部を書き終えてから current.json を置き換える（原子的に公開。途中で止まっても古い世代のまま）。
+  古いページが新しい世代に混ざらない。古い世代は 2 つまで残す
+- 出力先は 1 つの世界だけ（world.json の世界 ID か src の場所）。別の世界の出力には書かない
+- 名簿は end_roster_S{N}.json を優先（後から付いた名前・命名の監査はここ。歴史ファイルは書き換えない）
+- 魂のつながり: 人物の永続 ID で重複を除き、期の順に並べ、全部のリンク先が実在するかを確かめる
 - 実際に記録された事件・人物・国だけを使う（作り足さない）。情報（kind: info）の事実と噂・デマは分けて持つ
 - 永続 ID で相互参照（人物 ↔ 国・集落・魂・家系・装備、事件 ↔ 関係 ID）
 - 大きな一覧はページに分ける（1 ページ 100 件）。検索用に名前 → ID の索引を作る
@@ -18,7 +24,7 @@ from pathlib import Path
 
 PAGE = 100
 CHUNK = 500
-SCHEMA = 1
+SCHEMA = 2
 
 
 def _sha(p: Path) -> str:
@@ -43,17 +49,33 @@ def _pages(base: Path, name: str, rows: list):
     return n
 
 
-def build_season(src: Path, out: Path, n: int) -> dict:
-    """1 期ぶんのキャッシュ。"""
+def _inputs(src: Path, n: int) -> list[Path]:
+    return [p for p in (src / f"history_S{n}.jsonl", src / f"end_roster_S{n}.json", src / f"map_S{n}_start.json",
+                        src / f"map_S{n}_start.npz", src / f"map_S{n}_end.json", src / f"map_S{n}_end.npz") if p.exists()]
+
+
+def fingerprint(src: Path, n: int) -> str:
+    h = hashlib.sha256(f"schema{SCHEMA}".encode())
+    for p in _inputs(src, n):
+        h.update(p.name.encode())
+        h.update(_sha(p).encode())
+    return h.hexdigest()
+
+
+def build_season(src: Path, out: Path, n: int, prev: Path | None = None) -> dict:
+    """1 期ぶんのキャッシュを out/S{N} に作る。前の世代（prev）に同じ指紋があればそのまま写す。"""
     hp = src / f"history_S{n}.jsonl"
-    sha = _sha(hp)
+    sha = fingerprint(src, n)
     base = out / f"S{n}"
     meta_p = base / "meta.json"
-    if meta_p.exists():
+    if prev is not None:
+        pm = prev / f"S{n}" / "meta.json"
         try:
-            if json.loads(meta_p.read_text(encoding="utf-8")).get("sha") == sha:
-                return json.loads(meta_p.read_text(encoding="utf-8"))   # 変わっていない（作り直さない）
-        except json.JSONDecodeError:
+            if pm.exists() and json.loads(pm.read_text(encoding="utf-8")).get("sha") == sha:
+                import shutil
+                shutil.copytree(prev / f"S{n}", base)                     # 変わっていない（作り直さず前の世代から）
+                return json.loads(pm.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
             pass
     kinds = defaultdict(list)
     with open(hp, encoding="utf-8") as f:
@@ -116,12 +138,20 @@ def build_season(src: Path, out: Path, n: int) -> dict:
     # 情報: 事実と噂・デマを分ける
     _write(base / "info.json", {"facts": [i for i in kinds["info"] if i.get("truth")], "rumors": [i for i in kinds["info"] if not i.get("truth")]})
     # ランキング（実際の記録から）
+    last_t = events[-1]["t"] if events else 0
+    for x, nn in zip(nl, nations):                          # 国の実際の存続期間（滅亡の時刻 − 建国。続いていれば期の最後まで）
+        end = nn.get("fallen_t") if nn.get("fallen_t") is not None else last_t
+        x["fallen_t"] = nn.get("fallen_t")
+        x["years"] = round(max(0, end - x["founded_t"]) / 360, 1)
     rank = {"倒した数": sorted(pl, key=lambda p: -p["kills"])[:20],
             "長寿": sorted([p for p in pl if p["died_t"] >= 0], key=lambda p: -(p["died_t"] - p["born_t"]))[:20],
-            "国の存続": sorted(nl, key=lambda nn: nn["founded_t"])[:20]}
+            "国の存続": sorted(nl, key=lambda nn: -nn["years"])[:20]}
     _write(base / "rankings.json", rank)
     # 終焉の名簿（前世 → 来世は次の期の人物の soul でつなぐ）
+    rp = src / f"end_roster_S{n}.json"
     roster = kinds["end_survivor"]
+    if rp.exists():                                         # 名簿のファイル（後から付いた名前・監査）を優先
+        roster = json.loads(rp.read_text(encoding="utf-8")).get("roster", roster)
     _write(base / "roster.json", roster)
     # 検索の索引（名前 → ID）
     idx = [{"k": p["name"], "id": p["id"], "t": "人物"} for p in pl] + [{"k": nn["name"], "id": nn["id"], "t": "国"} for nn in nl]
@@ -152,22 +182,71 @@ def build_season(src: Path, out: Path, n: int) -> dict:
     return meta
 
 
+def _world(src: Path) -> str:
+    w = src / "world.json"
+    if w.exists():
+        try:
+            return json.loads(w.read_text(encoding="utf-8"))["world"]
+        except (json.JSONDecodeError, KeyError):
+            pass
+    return f"src:{src.resolve()}"
+
+
+class MuseumError(RuntimeError):
+    pass
+
+
 def build(src: str | Path, out: str | Path) -> dict:
+    """新しい世代を作り終えてから current.json を置き換える（原子的に公開）。"""
+    import shutil
+    import time
     src, out = Path(src), Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    world = _world(src)
+    cur_p = out / "current.json"
+    prev = None
+    if cur_p.exists():
+        cur = json.loads(cur_p.read_text(encoding="utf-8"))
+        if cur.get("world") != world:
+            raise MuseumError(f"出力先は別の世界（{cur.get('world')}）の博物館。書かない")
+        prev = out / cur["gen"]
     seasons = sorted(int(p.stem.split("_S")[1]) for p in src.glob("history_S*.jsonl"))
-    metas = [build_season(src, out, n) for n in seasons]
-    souls = defaultdict(list)                               # 魂 → 生涯（前世・来世のリンク）
+    fp = hashlib.sha256((world + "".join(fingerprint(src, n) for n in seasons)).encode()).hexdigest()[:12]
+    gen = f"gen-{fp}"
+    if prev is not None and prev.name == gen and (prev / "index.json").exists():
+        return json.loads((prev / "index.json").read_text(encoding="utf-8"))   # 何も変わっていない
+    work = out / f"{gen}.building"
+    if work.exists():
+        shutil.rmtree(work)                                 # 途中で止まった作りかけは捨てて作り直す
+    metas = [build_season(src, work, n, prev) for n in seasons]
+    lives = defaultdict(dict)                               # 魂 → {(期, 人物 ID): 記録}（重複を除く）
+    known = set()
     for n in seasons:
-        base = out / f"S{n}"
+        base = work / f"S{n}"
         for f in sorted(base.glob("people_p*.json")):
             for p in json.loads(f.read_text(encoding="utf-8"))["rows"]:
+                known.add(p["id"])
                 if p.get("soul") and (p.get("display_name") or p["soul"] != f"soul-{p['id']}"):
-                    souls[p["soul"]].append({"season": n, "id": p["id"], "name": p["name"]})
+                    lives[p["soul"]][(n, p["id"])] = {"season": n, "id": p["id"], "name": p["name"]}
         for r in json.loads((base / "roster.json").read_text(encoding="utf-8")):
-            souls[r["soul"]].insert(0, {"season": n, "id": r["person"], "name": r.get("name") or r.get("default_name"), "end_survivor": True})
-    _write(out / "souls.json", {k: v for k, v in souls.items() if len(v) >= 1})
-    index = {"schema_version": SCHEMA, "seasons": metas, "latest": seasons[-1] if seasons else None}
-    _write(out / "index.json", index)
+            key = (n, r["person"])
+            rec = lives[r["soul"]].get(key, {"season": n, "id": r["person"]})
+            rec.update(name=r.get("name") or r.get("default_name"), end_survivor=True, later_name=r.get("later_name"))
+            lives[r["soul"]][key] = rec
+    souls = {k: [v[x] for x in sorted(v)] for k, v in lives.items()}   # 期の順
+    broken = [x["id"] for v in souls.values() for x in v if x["id"] not in known]
+    _write(work / "souls.json", souls)
+    index = {"schema_version": SCHEMA, "world": world, "gen": gen, "seasons": metas, "latest": seasons[-1] if seasons else None,
+             "broken_soul_links": broken, "built_at": round(time.time(), 3)}
+    _write(work / "index.json", index)
+    if (out / gen).exists():
+        shutil.rmtree(out / gen)
+    os.replace(work, out / gen)
+    _write(cur_p, {"gen": gen, "world": world})             # ここで切り替わる（原子的）
+    gens = sorted((p for p in out.glob("gen-*") if p.is_dir() and not p.name.endswith(".building")), key=lambda p: p.stat().st_mtime)
+    for old in gens[:-2]:
+        if old.name != gen:
+            shutil.rmtree(old, ignore_errors=True)          # 古い世代は 2 つまで
     return index
 
 

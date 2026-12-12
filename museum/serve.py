@@ -26,13 +26,25 @@ LISTS = {"people", "timeline", "events"}
 CHUNK = 500
 
 
-def make_handler(cache: Path):
-    @lru_cache(maxsize=256)
-    def load(rel: str):
-        p = (cache / rel).resolve()
-        if not p.is_relative_to(cache.resolve()) or not p.exists():
+def make_handler(root: Path):
+    def gen_dir() -> Path:
+        """今公開している世代（current.json）。世代が替わると読み直す（古いページを混ぜない）。"""
+        try:
+            return root / json.loads((root / "current.json").read_text(encoding="utf-8"))["gen"]
+        except (OSError, json.JSONDecodeError, KeyError):
+            return root
+
+    @lru_cache(maxsize=512)
+    def _load(gen: str, rel: str):
+        base = (root / gen).resolve() if gen else root.resolve()
+        p = (base / rel).resolve()
+        if not p.is_relative_to(base) or not p.exists():
             return None
         return json.loads(p.read_text(encoding="utf-8"))
+
+    def load(rel: str):
+        g = gen_dir()
+        return _load(g.name if g != root else "", rel)
 
     def person(pid: str):
         m = re.fullmatch(r"S(\d+)-P(\d+)", pid or "")
@@ -60,7 +72,7 @@ def make_handler(cache: Path):
             if not parts or parts == ["index.html"]:
                 return self._send(200, body=(HERE / "index.html").read_bytes(), ctype="text/html; charset=utf-8")
             if parts[0] == "img" and len(parts) == 3 and parts[1].isdigit() and parts[2] in ("map_start.png", "map_end.png"):
-                p = cache / f"S{int(parts[1])}" / parts[2]
+                p = gen_dir() / f"S{int(parts[1])}" / parts[2]
                 return self._send(200, body=p.read_bytes(), ctype="image/png") if p.exists() else self._send(404, {"error": "地図がない"})
             if parts[0] != "api":
                 return self._send(404, {"error": "見つからない"})

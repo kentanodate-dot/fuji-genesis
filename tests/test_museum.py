@@ -43,6 +43,8 @@ class TestMuseum(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.srv.shutdown()
+        shutil.rmtree(cls.src, ignore_errors=True)                         # テストの一時ファイルは残さない
+        shutil.rmtree(cls.out, ignore_errors=True)
 
     def get(self, path):
         return json.loads(urlopen(f"http://127.0.0.1:{self.port}{path}").read())
@@ -89,15 +91,81 @@ class TestMuseum(unittest.TestCase):
         self.assertTrue(all(not i["truth"] for i in info["rumors"]))
 
     def test_incremental_rebuild_and_empty_and_bad_paths(self):
-        before = (self.out / "S1" / "meta.json").stat().st_mtime_ns
-        MB.build(self.src, self.out)                                        # 変わっていなければ作り直さない（差分の同期）
-        self.assertEqual((self.out / "S1" / "meta.json").stat().st_mtime_ns, before)
-        empty = Path(tempfile.mkdtemp(dir="/tmp"))
-        self.assertEqual(MB.build(empty, Path(tempfile.mkdtemp(dir="/tmp")))["seasons"], [])   # 空のデータでも止まらない
+        gen0 = json.loads((self.out / "current.json").read_text(encoding="utf-8"))["gen"]
+        MB.build(self.src, self.out)                                        # 変わっていなければ同じ世代（作り直さない）
+        self.assertEqual(json.loads((self.out / "current.json").read_text(encoding="utf-8"))["gen"], gen0)
+        empty = Path(tempfile.mkdtemp(dir="/tmp")); eo = Path(tempfile.mkdtemp(dir="/tmp"))
+        self.assertEqual(MB.build(empty, eo)["seasons"], [])               # 空のデータでも止まらない
+        shutil.rmtree(empty); shutil.rmtree(eo)
         for bad in ("/api/person/../../etc/passwd", "/api/s/1/../../../etc", "/api/s/9/nations", "/api/person/S1-P99999999"):
             with self.assertRaises(HTTPError):
                 urlopen(f"http://127.0.0.1:{self.port}{bad}")
         self.assertEqual(urlopen(f"http://127.0.0.1:{self.port}/img/1/map_start.png").headers["Content-Type"], "image/png")
+
+
+
+class TestMuseumGenerations(unittest.TestCase):
+    def setUp(self):
+        s = Sim(2)
+        while s.t < 6 * 3600:
+            s.step()
+        a = np.nonzero(s.alive[: s.n])[0][:2]
+        s.survivors._judge(a, "試験")
+        self.src = Path(tempfile.mkdtemp(dir="/tmp")); self.out = Path(tempfile.mkdtemp(dir="/tmp"))
+        write_history(self.src, s); write_roster(self.src, s); maps.write(self.src, s, "start")
+        self.s = s
+
+    def tearDown(self):
+        shutil.rmtree(self.src, ignore_errors=True); shutil.rmtree(self.out, ignore_errors=True)
+
+    def cur(self):
+        return json.loads((self.out / "current.json").read_text(encoding="utf-8"))["gen"]
+
+    def test_roster_change_makes_new_generation_atomically(self):
+        MB.build(self.src, self.out)
+        g0 = self.cur()
+        rp = self.src / "end_roster_S1.json"
+        r = json.loads(rp.read_text(encoding="utf-8"))
+        r["roster"][0]["later_name"] = "アサヒ"                              # 後から付いた名前（歴史ファイルは変えない）
+        rp.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+        MB.build(self.src, self.out)
+        g1 = self.cur()
+        self.assertNotEqual(g0, g1)                                         # 名簿だけが変わっても新しい世代
+        roster = json.loads((self.out / g1 / "S1" / "roster.json").read_text(encoding="utf-8"))
+        self.assertEqual(roster[0]["later_name"], "アサヒ")
+        self.assertTrue((self.out / g0).exists())                           # 古い世代は残る（2 つまで）
+
+    def test_interrupted_build_keeps_current_and_other_world_refused(self):
+        MB.build(self.src, self.out)
+        g0 = self.cur()
+        orig = MB.build_season
+        def boom(*a, **k):
+            raise RuntimeError("途中で止まった")
+        MB.build_season = boom
+        (self.src / "map_S1_end.json").write_text("{}", encoding="utf-8")   # 入力を変える
+        try:
+            with self.assertRaises(RuntimeError):
+                MB.build(self.src, self.out)
+        finally:
+            MB.build_season = orig
+        self.assertEqual(self.cur(), g0)                                    # 公開しているのは古い世代のまま
+        other = Path(tempfile.mkdtemp(dir="/tmp"))
+        (other / "world.json").write_text(json.dumps({"world": "別の世界"}), encoding="utf-8")
+        shutil.copy(self.src / "history_S1.jsonl", other / "history_S1.jsonl")
+        with self.assertRaises(MB.MuseumError):
+            MB.build(other, self.out)                                       # 別の世界の出力には書かない
+        shutil.rmtree(other)
+
+    def test_souls_dedup_ordered_and_links_valid(self):
+        idx = MB.build(self.src, self.out)
+        self.assertEqual(idx["broken_soul_links"], [])                      # 全部のリンク先が実在
+        souls = json.loads((self.out / self.cur() / "souls.json").read_text(encoding="utf-8"))
+        for lives in souls.values():
+            keys = [(x["season"], x["id"]) for x in lives]
+            self.assertEqual(keys, sorted(set(keys)))                       # 重複なし・期の順
+        nl = json.loads((self.out / self.cur() / "S1" / "nations.json").read_text(encoding="utf-8"))
+        for x in nl:
+            self.assertGreaterEqual(x["years"], 0)                          # 実際の存続期間
 
 
 if __name__ == "__main__":
