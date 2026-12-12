@@ -80,16 +80,17 @@ class TestFixes011(unittest.TestCase):
         n, other = self.ns[0], self.ns[1]
         own = s.settle.list[n["settlements"][0]]
         mem = np.nonzero((s.settle.home[: s.n] == own["id"]) & s.alive[: s.n])[0]
+        base = s.orgs.merc_strength(n)                                 # 自然な推移ですでに雇っている外国の傭兵の分
         o = s.orgs._new("傭兵団", "自国の傭兵団", int(mem[0]), own, mem[:8].tolist(), n["id"])
         o["employer"] = n["id"]
-        self.assertEqual(s.orgs.merc_strength(n), 0.0)                 # 自国民の傭兵は国の兵力に入っているので二重に数えない
+        self.assertEqual(s.orgs.merc_strength(n), base)                # 自国民の傭兵は国の兵力に入っているので二重に数えない
         fst = s.settle.list[other["settlements"][0]]
         fm = np.nonzero((s.settle.home[: s.n] == fst["id"]) & s.alive[: s.n])[0]
         fm = fm[s.adults(fm)][:6]
         s.hp[fm] = 100.0
         o2 = s.orgs._new("傭兵団", "外国の傭兵団", int(fm[0]), fst, fm.tolist(), other["id"])
         o2["employer"] = n["id"]
-        self.assertGreater(s.orgs.merc_strength(n), 0.0)
+        self.assertGreater(s.orgs.merc_strength(n), base)
         cap = s.nations.capital(other)
         troops = s.nations._troops(n, cap)
         ids = {c["ref"][1] for c in troops}

@@ -87,3 +87,11 @@
 - 本番の手順と受入表: docs/OPERATIONS.md・docs/ACCEPTANCE.md。金融の残り 4 件は選択肢を docs/PENDING_SPEC.md に（判断待ち）
 - PR は #42（013-1/2/5）・#43（013-3）以降に積み上げ。マージしない
 - 防衛王3 は 2026-12-13 にユーザーの指示で停止（このプロジェクトとは無関係）
+
+## 2026-12-13 Claude — GPT_DECISION:013-FINANCE（金融の 5 項目）
+- sim/finance.py（Finance、sim.finance）。お金は経済の口座どうしでしか動かさず、借りはお金ではない台帳として記録（economy.audit の "debts"）
+- 接続: 港の未払い（firms._port_arrive）・支部の記帳（firms.arrive）・国の借入（economy._budget）・共通通貨の両替（economy.exchange）・銀行の破綻前の銀行券の払い戻し（firms._fail）・ギルドの報酬と依頼停止（dungeon）・延滞港への交易停止（ocean._launch）
+- テスト tests/test_finance.py。自然な推移は docs/runs/phase31/
+- GPT_REVIEW:013-FINANCE の修正: sim/currency.py（通貨の切替・共通通貨の発行分担と離脱・銀行券と商会券・基軸通貨）、借りの通貨ごとの検算、別の通貨の相手への返済は国庫で両替、国外支部の自前の交易
+- 全テストは tools/run_all_tests.py（モジュールごとに別プロセス。1 プロセスで全部回すとクラスの準備が解放されずメモリが 3GB を超える）
+- 2026-12-13 04:4x ディスク満杯（日次バックアップが 12/10 から失敗し作りかけが溜まった。ユーザーの了承で作りかけ 5 本を削除）。統合試験は 04:51 に同じ出力先から再開

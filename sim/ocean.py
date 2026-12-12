@@ -379,6 +379,9 @@ class Ocean:
 
     def _launch(self, st, ship, goal, dst, crew, kind, cargo=None):
         s = self.sim
+        if kind == "交易" and dst is not None and s.finance.blocked(("m", dst["id"])):
+            s.finance.stats["trade_stopped"] += 1               # 借りを延滞している港とは交易しない
+            return False
         path = self.route(self.pt(st), goal)
         if path is None:
             self.stats["unreachable"] += 1                       # 海の上だけを通って行けない
