@@ -117,21 +117,26 @@ def repair_tail(path: Path) -> int:
         f.seek(size - 1)
         if f.read(1) == b"\n":
             return 0
-        back = min(size, 1 << 20)
-        f.seek(size - back)
-        chunk = f.read(back)
-        k = chunk.rfind(b"\n")
-        keep = (size - back + k + 1) if k >= 0 else 0
-        f.truncate(keep)
+        keep, end, step = 0, size, 1 << 20               # 改行が見つかるまで少しずつさかのぼる（長い行でも全履歴を消さない）
+        while end > 0:
+            start = max(0, end - step)
+            f.seek(start)
+            k = f.read(end - start).rfind(b"\n")
+            if k >= 0:
+                keep = start + k + 1
+                break
+            end = start
+        f.truncate(keep)                                  # 改行が一つもない＝ファイル全体が書きかけの 1 行のときだけ 0
         f.flush()
         os.fsync(f.fileno())
     return size - keep
 
 
-def scan_events(path: Path) -> dict[int, tuple[str, str]]:
-    """公開済みの事件を全部確かめる: どの行も読める・eseq が 1 から 1 ずつ増える。eseq → (ID, 文) を返す。
+def scan_events(path: Path, keep_after: int = 0) -> dict[int, dict]:
+    """公開済みの事件を全部確かめる: どの行も読める・eseq が 1 から 1 ずつ増える。
+    keep_after より後の事件は、全項目（正規化した JSON）を eseq → 事件で返す（再計算の照合に使う）。
     途中の行が壊れていれば EventLogError（履歴は消さず、止めて知らせる）。"""
-    out: dict[int, tuple[str, str]] = {}
+    out: dict[int, dict] = {}
     if not path.exists():
         return out
     prev = 0
@@ -146,8 +151,10 @@ def scan_events(path: Path) -> dict[int, tuple[str, str]]:
                 raise EventLogError(f"events.jsonl の {k} 行目が壊れている（止める。履歴は消さない）: {ex}") from ex
             if es != prev + 1:
                 raise EventLogError(f"events.jsonl の {k} 行目で eseq が飛んでいる（{prev} の次が {es}）")
-            out[es] = (e["id"], e["text"])
+            if es > keep_after:
+                out[es] = e
             prev = es
+    out[0] = {"max": prev}                                  # 最後の eseq（0 番は印）
     return out
 
 
@@ -275,13 +282,17 @@ class Live:
         rows = []
         for e in new:
             self.eseq += 1
+            row = {**perm_ids(s, e), "eseq": self.eseq, "season": s.season, "id": e["id"], "type": e["type"], "level": e["level"]}
             if self.eseq <= self.pub_eseq:
-                had = self.published.get(self.eseq)         # 公開済み: 計算し直した事件が同じかを確かめる
-                if had is not None and (had[0] != e["id"] or had[1] != e["text"]):
-                    raise RecoveryError(f"計算し直した事件 eseq={self.eseq} が公開済みのものと違う（{had[0]} / {e['id']}）。番号だけで飛ばさずに止める")
+                had = self.published.get(self.eseq)         # 公開済み: 計算し直した事件の全項目が同じかを確かめる
+                if had is None:
+                    raise RecoveryError(f"公開済みのはずの事件 eseq={self.eseq} が見つからない（欠落）。止める")
+                now = json.loads(json.dumps(row, ensure_ascii=False, default=_plain))
+                if now != had:
+                    diff = sorted(k for k in set(now) | set(had) if now.get(k) != had.get(k))
+                    raise RecoveryError(f"計算し直した事件 eseq={self.eseq} が公開済みのものと違う（{diff}）。番号だけで飛ばさずに止める")
                 continue
-            rows.append(json.dumps({**perm_ids(s, e), "eseq": self.eseq, "season": s.season, "id": e["id"], "type": e["type"],
-                                    "level": e["level"]}, ensure_ascii=False, default=_plain) + "\n")
+            rows.append(json.dumps(row, ensure_ascii=False, default=_plain) + "\n")
         self.ev_sent = len(s.events)
         if rows:
             lines = "".join(rows)
@@ -467,17 +478,17 @@ def resume(path: str | Path, out: Path, speed: float) -> Live:
         raise RecoveryError(f"出力先は別の世界（{wid}）のもの。保存は {d['world']}")
     repair_tail(out / "events.jsonl")                      # 末尾の書きかけだけ切る
     try:
-        published = scan_events(out / "events.jsonl")      # 途中の破損・番号の飛びは止める
+        published = scan_events(out / "events.jsonl", keep_after=d["eseq"])   # 途中の破損・番号の飛びは止める
     except EventLogError as e:
         raise RecoveryError(str(e)) from e
-    pub_eseq = max(published) if published else 0
+    pub_eseq = published.pop(0)["max"]
     if d["seq"] > pub_seq + 1 and pub_seq >= 0:
         raise RecoveryError("保存が公開より新しい（ありえない状態）")
     lv = Live(d["sim"], out, speed)
     lv.wid = d["world"]
     lv.seq, lv.ev_sent, lv.eseq, lv.season_seen = d["seq"], d["ev_sent"], d["eseq"], d["season_seen"]
     lv.pub_seq, lv.pub_eseq = pub_seq, pub_eseq
-    lv.published = {k: v for k, v in published.items() if k > lv.eseq}   # 計算し直す範囲だけ覚える
+    lv.published = published                               # 計算し直す範囲（保存より後）の公開済みの事件
     lv.tail_ok = True
     lv.last_ckpt = time.time()
     return lv

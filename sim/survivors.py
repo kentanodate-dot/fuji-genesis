@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 import numpy as np
 
@@ -24,6 +25,39 @@ NAME_MAX = 16
 NAME_TRIES = 3
 SLOT_SPAN = 0.8                  # 予約は出生の 8 割までに均等に置く
 BAD_NAME = re.compile(r"[<>{}\[\]\\/@#$%^&*=|`~\x00-\x1f]|https?:|www\.")
+INVISIBLE = re.compile("[\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]")
+NG_WORDS = ("死ね", "殺す", "ころす", "しね", "fuck", "shit")      # 不適切な名前（暫定の一覧。運営が足せる）
+OVERRIDE = "運営"
+
+
+def normalize(name: str) -> str:
+    return unicodedata.normalize("NFKC", name or "").strip()
+
+
+def check_name(roster: list[dict], audit: list[dict], soul: str, name: str, by: str):
+    """命名の確認（期をまたいでも同じ規則）。(受け付けるか, 理由, 正規化した名前)。"""
+    r = next((x for x in roster if x["soul"] == soul), None)
+    nm = normalize(name)
+    if r is None:
+        return False, "名簿にない魂", nm
+    if not nm:
+        return False, "空の名前", nm
+    if INVISIBLE.search(name or ""):
+        return False, "見えない文字", nm
+    if len(nm) > NAME_MAX:
+        return False, f"{NAME_MAX} 文字まで", nm
+    if BAD_NAME.search(nm):
+        return False, "使えない文字・リンク", nm
+    if any(w in nm.lower() for w in NG_WORDS):
+        return False, "不適切な名前", nm
+    if any(normalize(x.get("name") or "") == nm and x["soul"] != soul for x in roster):
+        return False, "ほかの生存者と同じ名前", nm
+    if r.get("name") and by != OVERRIDE:
+        return False, "すでに名前がある（上書きは運営だけ）", nm
+    tries = sum(1 for a in audit if a["soul"] == soul and a["by"] == by)
+    if tries >= NAME_TRIES:
+        return False, "同じ人からの連投", nm
+    return True, "受け付けた", nm
 
 
 class Survivors:
@@ -83,29 +117,12 @@ class Survivors:
 
     # ---------- 命名（受付と監査） ----------
     def set_name(self, soul: str, name: str, by: str = "運営") -> tuple[bool, str]:
-        r = next((x for x in self.roster if x["soul"] == soul), None)
-        ok, why = self._check(r, soul, name, by)
-        self.audit.append({"t": int(self.sim.t), "soul": soul, "name": name, "by": by, "ok": ok, "why": why})
+        ok, why, nm = check_name(self.roster, self.audit, soul, name, by)
+        self.audit.append({"t": int(self.sim.t), "soul": soul, "name": nm, "by": by, "ok": ok, "why": why})
         if ok:
-            r["name"] = name.strip()
+            r = next(x for x in self.roster if x["soul"] == soul)
+            r["name"] = nm
         return ok, why
-
-    def _check(self, r, soul, name, by):
-        if r is None:
-            return False, "名簿にない魂"
-        name = (name or "").strip()
-        if not name:
-            return False, "空の名前"
-        if len(name) > NAME_MAX:
-            return False, f"{NAME_MAX} 文字まで"
-        if BAD_NAME.search(name):
-            return False, "使えない文字・リンク"
-        if any(x["name"] == name and x["soul"] != soul for x in self.roster):
-            return False, "ほかの生存者と同じ名前"
-        tries = sum(1 for a in self.audit if a["soul"] == soul and a["by"] == by)
-        if tries >= NAME_TRIES:
-            return False, "同じ人からの連投"
-        return True, "受け付けた"
 
     def records(self):
         return [{"kind": "end_survivor", "judge_t": self.judge_t, "rule": self.rule, **{k: v for k, v in r.items() if k != "local"}}
@@ -113,21 +130,30 @@ class Survivors:
 
 
 def reserve(souls: dict, roster: list[dict], births: int) -> dict:
-    """次の期の確定転生の予約: 富士出生の何番目に生まれるかを決める（くじ引きにしない）。入りきらない数も返す。"""
-    keys = []
+    """次の期の確定転生の予約: 富士出生の何番目に生まれるかを決める（くじ引きにしない）。
+    魂が見つからない名簿は黙って飛ばさず missing に記録する。8 割の枠に入らなければ全出生の枠で入るかを確かめ、
+    それでも入らない数は short（判断待ち）。神格化と重なる魂は conflicts（判断待ち）。"""
+    keys, missing, conflicts = [], [], []
     for r in roster:
         v = souls.get(r["soul"])
         if v is None:
+            missing.append(r["soul"])
+            r["conflict"] = "魂の記録が見つからない（判断待ち）"
             continue
         if v.get("deified"):
             r["conflict"] = "神格化と確定転生の競合（判断待ち）"
             v["guaranteed_conflict"] = True
+            conflicts.append(r["soul"])
             continue
         v["guaranteed"] = True
         v["candidate"] = False                                   # 英雄の転生の候補と二重にしない
         keys.append(r["soul"])
-    cap = int(births * SLOT_SPAN)
+    span = SLOT_SPAN
+    cap = int(births * span)
+    if len(keys) > cap:                                      # 8 割で入らなければ、全出生の枠で入るかを確かめる
+        span, cap = 1.0, births
     slots = {}
+    n = min(len(keys), cap)
     for k, key in enumerate(keys[:cap]):
-        slots[int((k + 1) * cap / (min(len(keys), cap) + 1))] = key
-    return {"slots": slots, "short": max(0, len(keys) - cap), "count": len(keys)}
+        slots[int((k + 1) * cap / (n + 1))] = key
+    return {"slots": slots, "short": max(0, len(keys) - cap), "count": len(keys), "span": span, "missing": missing, "conflicts": conflicts}
