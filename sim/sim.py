@@ -274,6 +274,9 @@ class Sim:
             if kw.get("ship") is not None:
                 sh = next(x for x in self.ocean.ships if x["id"] == kw["ship"])
                 return int(sh["x"]), int(sh["y"])
+            if kw.get("battle") is not None:
+                b = next(x for x in reversed(self.combat.history) if x["id"] == kw["battle"])
+                return int(b["where"][0]), int(b["where"][1])
             if kw.get("nation") is not None:
                 c = self.nations.capital(self.nations.list[int(kw["nation"])])
                 return (int(c["x"]), int(c["y"])) if c else None

@@ -8,6 +8,8 @@ import json
 import resource
 import time
 
+import numpy as np
+
 from sim.sim import Sim
 
 
@@ -16,16 +18,28 @@ def main():
     ap.add_argument("--people", type=int, default=30000)
     ap.add_argument("--ticks", type=int, default=600)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--from-checkpoint", default=None, help="成熟した状態（checkpoint.save）から始め、足りない人数を富士から足す")
     a = ap.parse_args()
-    s = Sim(a.seed, cap=int(a.people * 1.3))
-    for _ in range(a.people):
+    if a.from_checkpoint:
+        from sim import checkpoint
+        s = checkpoint.load(a.from_checkpoint)
+    else:
+        s = Sim(a.seed, cap=int(a.people * 1.3))
+    start_alive = int(s.alive[: s.n].sum())
+    for _ in range(max(0, a.people - start_alive)):
         s.spawn_fuji()
-    t0 = time.perf_counter()
-    for _ in range(a.ticks):
+    ms, pops = [], []
+    for k in range(a.ticks):
+        t0 = time.perf_counter()
         s.step()
-    dt = time.perf_counter() - t0
-    ms = dt / a.ticks * 1000
-    out = {"people_start": a.people, "alive_end": int(s.alive[: s.n].sum()), "ticks": a.ticks, "ms_per_tick": round(ms, 1),
+        ms.append((time.perf_counter() - t0) * 1000)
+        if k % 60 == 0:
+            pops.append(int(s.alive[: s.n].sum()))
+    ms = np.array(ms)
+    out = {"from": a.from_checkpoint or "新しい世界", "alive_before": start_alive, "people_start": max(a.people, start_alive),
+           "alive_end": int(s.alive[: s.n].sum()), "pop_trace": pops, "ticks": a.ticks,
+           "ms_mean": round(float(ms.mean()), 1), "ms_p95": round(float(np.percentile(ms, 95)), 1), "ms_max": round(float(ms.max()), 1),
+           "ms_per_tick": round(float(ms.mean()), 1),
            "max_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024), "audit_bad": s.economy.audit_ok()}
     print(json.dumps(out, ensure_ascii=False, default=str))
 
