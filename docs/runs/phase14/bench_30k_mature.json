@@ -1,0 +1,1 @@
+{"from": "第2期90時間（seed 3）", "alive_before": 2188, "people_start": 30000, "alive_end": 14676, "pop_trace": [30011, 29959, 29922, 29868, 29829, 29787, 27184, 21627, 18171, 16129], "ticks": 600, "ms_mean": 36.2, "ms_p95": 41.9, "ms_max": 334.5, "max_rss_mb": 101, "audit_bad": {}}

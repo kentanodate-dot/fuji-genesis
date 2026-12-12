@@ -1,0 +1,1 @@
+{"realtime_6min": {"ticks": 36, "ms_mean": 9.9, "ms_p95": 10.7, "ms_max": 150.5, "bytes": {"state": 557670, "stats": 43465, "events": 167161, "png": 17339}}, "record_720p30": {"chrome_cpu_pct": 71.9, "ffmpeg_cpu_pct": 30.6, "frames": "600/20s"}, "record_1080p30": {"chrome_cpu_pct": 118.3, "ffmpeg_cpu_pct": 69.6, "frames": "1350/45s"}}
