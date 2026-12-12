@@ -375,16 +375,22 @@ class Live:
         _fsync_dir(self.out)
         self.last_ckpt = time.time()
         if self.last_ckpt - self.last_backup >= BACKUP_EVERY_S:
-            b = self.out / "backups"
-            b.mkdir(exist_ok=True)
-            import shutil
-            dst = b / f"state_{time.strftime('%Y%m%d%H')}.pkl.gz"
-            shutil.copy2(p, dst.with_suffix(".tmp"))
-            os.replace(dst.with_suffix(".tmp"), dst)       # 控えも原子的に
-            _fsync_dir(b)
-            for old in sorted(b.glob("state_*.pkl.gz"))[:-BACKUPS_KEEP]:
-                old.unlink()
-            self.last_backup = self.last_ckpt
+            self.backup()
+
+    def backup(self, tag: str = "") -> Path:
+        """今の保存を backups/ に控える（原子的・新しい 24 本を残す）。tag は手動の控え（管理画面）の印。"""
+        import shutil
+        p = self.out / "state.pkl.gz"
+        b = self.out / "backups"
+        b.mkdir(exist_ok=True)
+        dst = b / f"state_{time.strftime('%Y%m%d%H')}{tag}.pkl.gz"
+        shutil.copy2(p, dst.with_suffix(".tmp"))
+        os.replace(dst.with_suffix(".tmp"), dst)           # 控えも原子的に
+        _fsync_dir(b)
+        for old in sorted(b.glob("state_*.pkl.gz"))[:-BACKUPS_KEEP]:
+            old.unlink()
+        self.last_backup = self.last_ckpt
+        return dst
 
     # ---------- 進める ----------
     def tick(self):
@@ -439,6 +445,7 @@ class Live:
         save_legacy(self.out, s.season, lg)
         _crash("after_legacy")
         self.sim = Sim(s.seed, legacy=lg)
+        self.season_settings(self.sim.season)
         self.checkpoint()                                  # 次の期の世界（始まりの公開はまだ: season_seen は前の期のまま）
         _crash("after_new_season_checkpoint")
 
@@ -489,16 +496,52 @@ class Live:
                 f.write(json.dumps({"id": r["id"], "ok": ok, "why": why, "t": int(s.t)}, ensure_ascii=False) + "\n")
 
     def paused(self) -> bool:
-        """管理画面の一時停止（control.json の pause）。止めている間は保存して待つ。"""
+        """管理画面の操作（control.json）。pause: 止めている間は保存して待つ（ゲームの時間も止まる）。
+        save・backup: 番号が増えたら 1 回だけ手動で保存・控える（結果は control_done.json。再起動しても繰り返さない）。"""
         p = self.out / "control.json"
         try:
-            on = bool(json.loads(p.read_text(encoding="utf-8")).get("pause")) if p.exists() else False
+            c = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
         except (json.JSONDecodeError, OSError):
-            on = False
+            c = {}
+        on = bool(c.get("pause"))
         if on and not getattr(self, "_was_paused", False):
             self.checkpoint()
         self._was_paused = on
+        self._requests(c)
         return on
+
+    def _requests(self, c: dict):
+        dp = self.out / "control_done.json"
+        try:
+            done = json.loads(dp.read_text(encoding="utf-8")) if dp.exists() else {}
+        except (json.JSONDecodeError, OSError):
+            done = {}
+        changed = False
+        for k in ("save", "backup"):
+            n = c.get(k)
+            if not isinstance(n, int) or n <= done.get(k, 0):
+                continue
+            self.checkpoint()
+            if k == "backup":
+                done["backup_file"] = self.backup("_manual").name
+            done[k] = n
+            done[f"{k}_t"] = round(time.time(), 1)
+            changed = True
+        if changed:
+            _json(dp, done)
+
+    def season_settings(self, season: int):
+        """承認済みの次期設定（管理画面の承認の流れ）を次の期に記録する。規則（出生率など）は変えない: 表示用の title・note だけ。"""
+        p = self.out / "next_season.json"
+        try:
+            d = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        except (json.JSONDecodeError, OSError):
+            return
+        if d.get("status") != "承認済":
+            return
+        st = {k: v for k, v in (d.get("settings") or {}).items() if k in ("title", "note")}
+        _json(self.out / f"season_settings_S{season}.json", {"season": season, "settings": st, "proposal": d.get("id")})
+        _json(p, {**d, "status": "適用済", "applied_season": season})
 
     def _on_stop(self, *a):
         self.stop = True

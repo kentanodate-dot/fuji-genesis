@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>富士創世記 管理</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--fg:#2a2620;--mut:#7a7165;--line:#e2dccf;--acc:#b5482f;--ok:#2f7a4a;--warn:#b07a12;--bad:#b02e2e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#171512;--card:#211e1a;--fg:#ece6da;--mut:#a39a8c;--line:#38332c;--acc:#e0765c;--ok:#6cc08a;--warn:#e0b04a;--bad:#ef7070;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;padding:12px max(12px,env(safe-area-inset-left)) 40px max(12px,env(safe-area-inset-right))}
+h1{font-size:18px;margin:4px 0 12px}h2{font-size:14px;color:var(--mut);margin:0 0 6px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+.k{color:var(--mut);font-size:12px}.v{font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;padding:10px 12px;min-height:44px}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+input,textarea{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+#confirm{position:fixed;inset:auto 0 0 0;background:var(--card);border-top:2px solid var(--acc);padding:16px max(16px,env(safe-area-inset-left)) calc(16px + env(safe-area-inset-bottom))}
+.log{font-size:12px;color:var(--mut);max-height:240px;overflow:auto;white-space:pre-wrap}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div class="top"><h1>富士創世記 管理</h1><span id="me" class="k"></span></div>
+
+<section id="login" class="card" hidden>
+  <h2>ログイン</h2>
+  <input id="token" type="password" autocomplete="current-password" placeholder="管理の鍵">
+  <p><button class="p" id="loginBtn">ログイン</button></p>
+  <p id="loginErr" class="bad"></p>
+</section>
+
+<main id="app" hidden>
+  <section class="card"><h2>世界</h2><div class="grid" id="world"></div></section>
+  <section class="card"><h2>稼働</h2><div class="grid" id="sys"></div></section>
+  <section class="card"><h2>実況の費用</h2><div class="grid" id="cost"></div></section>
+  <section class="card"><h2>エラー</h2><div id="errs" class="log"></div></section>
+  <section class="card">
+    <h2>操作（確認してから実行・記録が残る）</h2>
+    <div class="btns">
+      <button data-a="save">手動保存</button><button data-a="backup">手動バックアップ</button>
+      <button data-a="pause">一時停止</button><button data-a="resume">再開</button>
+      <button data-a="restart_commentary">実況の再起動（モック）</button><button data-a="restart_stream">配信の再起動（モック）</button>
+    </div>
+    <p id="actMsg" class="k"></p>
+  </section>
+  <section class="card">
+    <h2>次期設定（提案 → プロデューサーの承認）</h2>
+    <div id="next" class="k"></div>
+    <p><input id="nTitle" maxlength="30" placeholder="次の期の呼び名（30 字まで）"></p>
+    <p><textarea id="nNote" maxlength="200" rows="2" placeholder="メモ（200 字まで）"></textarea></p>
+    <div class="btns"><button id="propose">提案する</button><span></span><button id="approve">承認</button><button id="reject">却下</button></div>
+    <p class="k">出生率・期の長さなどの規則はここでは変えられません。</p>
+  </section>
+  <section class="card"><h2>操作の記録</h2><div id="audit" class="log"></div></section>
+  <p><button id="logout">ログアウト</button></p>
+</main>
+
+<div id="confirm" hidden>
+  <p><b>実行しますか？</b></p><p id="cSum"></p>
+  <div class="btns"><button id="cNo">やめる</button><button class="p" id="cYes">実行する</button></div>
+</div>
+<script src="/admin.js"></script>
+</body>
+</html>
