@@ -1,0 +1,5 @@
+{"note": "実測（Xvfb＋Chromium＋FFmpeg libx264 veryfast、ファイルに保存するだけ。成熟した第2期の状態を表示）。CPU は ps の平均で 1 コア = 100%",
+ "720p30": {"frames": "900 / 30 秒", "chrome_cpu_pct": 74.1, "ffmpeg_cpu_pct": 31.5, "判定": "最低目標を満たす"},
+ "1080p60": {"frames": "1800 / 30 秒（出力のフレーム数。画面の実描画は requestAnimationFrame で 60fps を表示）", "chrome_cpu_pct": 138.5, "ffmpeg_cpu_pct": 161.4,
+             "判定": "出力はできたが CPU 約 3 コア（4 コア中）。本体と同時では余裕がない（推計）"},
+ "headless_fps": {"720p": 61, "スマホ幅": 61}}
