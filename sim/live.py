@@ -449,6 +449,10 @@ class Live:
         nxt = time.monotonic()
         k = 0
         while not self.stop and (max_ticks is None or k < max_ticks):
+            if self.paused():                              # 一時停止（管理画面）: ゲームの時間も止まる
+                time.sleep(min(1.0, period))
+                nxt = time.monotonic()
+                continue
             self.tick()
             k += 1
             nxt += period
@@ -458,6 +462,18 @@ class Live:
             else:
                 nxt = time.monotonic()                     # 遅れたら追いつこうとしない（描画と負荷を守る）
         self.checkpoint()
+
+    def paused(self) -> bool:
+        """管理画面の一時停止（control.json の pause）。止めている間は保存して待つ。"""
+        p = self.out / "control.json"
+        try:
+            on = bool(json.loads(p.read_text(encoding="utf-8")).get("pause")) if p.exists() else False
+        except (json.JSONDecodeError, OSError):
+            on = False
+        if on and not getattr(self, "_was_paused", False):
+            self.checkpoint()
+        self._was_paused = on
+        return on
 
     def _on_stop(self, *a):
         self.stop = True
