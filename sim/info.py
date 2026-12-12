@@ -179,6 +179,8 @@ class Info:
             for j in np.nonzero((d <= WORD_DIST) & (comp == comp[i]) & (d > 0))[0]:
                 b = sts[int(j)]
                 p = WORD_P * (ROAD_BONUS if (min(a["id"], b["id"]), max(a["id"], b["id"])) in roads else 1.0)
+                if a.get("livestock", 0.0) >= 5:
+                    p *= 1.3                                      # 騎乗の使者（家畜のいる集落）は早く伝える
                 if s.rng.random() < p:
                     self._pass(a, b, WORD_ACC, "口伝", "word")
 

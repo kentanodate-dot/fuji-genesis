@@ -58,7 +58,7 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
 
 # 欄を広げる・足す時に -1（なし）で埋める人の欄
 NEG_FIELDS = ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere", "died_t", "lang2",
-              "friend", "rival", "spouse")
+              "friend", "rival", "spouse", "variant", "native")
 # 事件の種類（記録したモジュール）と、種類ごとの重要度の初期値（1 普通・2 大事・3 歴史的）。明示した level が優先
 EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家", "sim.economy": "経済", "sim.firms": "経済", "sim.logistics": "物流",
               "sim.tech": "技術", "sim.magic": "魔法", "sim.ecology": "生態", "sim.monsters": "魔物", "sim.combat": "戦闘",
@@ -87,7 +87,8 @@ class Sim:
               "ug": np.int32, "ug_lv": np.int8,  # 地下にいる所（坑道の地域の番号 + 1、0 は地上）・階層
               "friend": np.int64, "rival": np.int64, "spouse": np.int64,  # 人間関係（-1 なし）
               "trauma": np.float32, "jealousy": np.float32, "goal_met": bool,
-              "crimes": np.int16, "jailed": np.int64, "exiled": bool}  # 罪の数・牢屋を出る時刻（0 なし）・追放された
+              "crimes": np.int16, "jailed": np.int64, "exiled": bool,  # 罪の数・牢屋を出る時刻（0 なし）・追放された
+              "variant": np.int16, "native": np.int32, "gen_local": np.int16}  # 環境の系統（-1 なし）・生まれた集落・土地での世代
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32), "blood": (7, np.float32), "desire": (4, np.float32)}  # 欲望（金銭・支配・名誉・知識）  # 血の割合（基本の 7 種族）
 
@@ -160,6 +161,8 @@ class Sim:
         self.law = Law(self)
         from .climate import Climate
         self.climate = Climate(self)
+        from .lineage import Lineage
+        self.lineage = Lineage(self)
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -190,8 +193,9 @@ class Sim:
         from .life import Life
         from .law import Law
         from .climate import Climate
+        from .lineage import Lineage
         for name, cls in (("underground", Underground), ("transport", Transport), ("info", Info), ("orgs", Orgs),
-                          ("lifeai", Life), ("law", Law), ("climate", Climate)):
+                          ("lifeai", Life), ("law", Law), ("climate", Climate), ("lineage", Lineage)):
             if not hasattr(self, name):
                 setattr(self, name, cls(self))
                 if name == "lifeai":
@@ -235,6 +239,12 @@ class Sim:
         self.ug[i] = 0
         self.goal_met[i] = False
         self.crimes[i] = 0; self.jailed[i] = 0; self.exiled[i] = False
+        self.variant[i] = -1; self.native[i] = -1; self.gen_local[i] = 0
+        lin = getattr(self, "lineage", None)
+        if lin is not None and mother >= 0:
+            lin.born(i, mother)                            # 環境の系統を受け継ぐ
+            same = self.native[mother] >= 0 and self.native[mother] == self.native[i]
+            self.gen_local[i] = (self.gen_local[mother] + 1) if same else 1
         self.age[i] = age_years * YEAR
         self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
         self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
@@ -364,6 +374,7 @@ class Sim:
             self.orgs.step()
             self.lifeai.step()
             self.law.step()
+            self.lineage.step()
             if self.ticks % (CHECK_TICKS * 10) == 0:
                 self.lifeai.check_goals()
             self.language.step()
@@ -420,7 +431,7 @@ class Sim:
 
     def _act(self, idx: np.ndarray, dt: int):
         w = self.world
-        self.hunger[idx] += PARAMS["hunger_per_tick"]
+        self.hunger[idx] += PARAMS["hunger_per_tick"] * (self.lineage.hunger_mult(idx) if self.lineage.variants else 1.0)   # 土地に適応した系統
         self.hunger[idx[self.species[idx] == 6]] = 0.0   # 不死族は食べ物で生きない（魔力で生きる: peoples.py）
         self.age[idx] += dt
         everyone = idx
@@ -542,7 +553,7 @@ class Sim:
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
                 "underground": self.underground.summary(), "deaths_cave": self.underground.stats["deaths_cave"],
-                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "law": self.law.summary(), "climate": self.climate.summary(),
+                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "law": self.law.summary(), "climate": self.climate.summary(), "lineage": self.lineage.summary(),
                 "deaths_murder": self.law.stats["deaths_murder"], "deaths_executed": self.law.stats["deaths_executed"],
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

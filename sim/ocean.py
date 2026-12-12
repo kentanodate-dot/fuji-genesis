@@ -314,6 +314,15 @@ class Ocean:
             return
         here = s.comp[st["y"], st["x"]]
         others = [p for p in self._ports() if p is not st and s.comp[p["y"], p["x"]] != here]
+        if not others:                                             # 沿岸航路: 同じ陸地でも、海路が陸路よりずっと近い港へ
+            for p in self._ports():
+                if p is st or s.comp[p["y"], p["x"]] != here:
+                    continue
+                path = self.route(self.pt(st), self.pt(p))
+                if path is not None and len(path) * NAV < 0.7 * (abs(p["x"] - st["x"]) + abs(p["y"] - st["y"])) + 40:
+                    others.append(p)
+            if others:
+                self.stats["coastal"] = self.stats.get("coastal", 0) + 1
         if not others:
             return
         dst = others[int(s.rng.integers(len(others)))]
