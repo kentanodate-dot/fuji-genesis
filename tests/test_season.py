@@ -43,7 +43,7 @@ class TestSeason(unittest.TestCase):
         sn = s.snapshot()
         born = sn["fuji_births"] + sn["natural_births"]
         dead = (sn["deaths_starve"] + sn["deaths_age"] + sn["deaths_war"] + sn["deaths_disease"] + sn["deaths_magic"]
-                + sn["deaths_monster"] + sn["deaths_disaster"] + sn["deaths_mana"] + sn["deaths_sea"] + sn["deaths_cave"])
+                + sn["deaths_monster"] + sn["deaths_disaster"] + sn["deaths_mana"] + sn["deaths_sea"] + sn["deaths_cave"] + sn["deaths_murder"] + sn["deaths_executed"])
         return born - dead - sn["pop"]
 
     def test_everyone_dies_with_recorded_causes(self):

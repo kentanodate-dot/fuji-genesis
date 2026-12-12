@@ -62,7 +62,7 @@ EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家
               "sim.equipment": "装備", "sim.dungeon": "ダンジョン", "sim.legend": "伝説", "sim.religion": "宗教", "sim.season": "終焉",
               "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通"}
 EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, "種族": 2}
-DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤"}
+DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤", 11: "殺人", 12: "刑死"}
 
 
 class Sim:
@@ -83,7 +83,8 @@ class Sim:
               "aboard": bool,  # 船の上（航海中）
               "ug": np.int32, "ug_lv": np.int8,  # 地下にいる所（坑道の地域の番号 + 1、0 は地上）・階層
               "friend": np.int64, "rival": np.int64, "spouse": np.int64,  # 人間関係（-1 なし）
-              "trauma": np.float32, "jealousy": np.float32, "goal_met": bool}
+              "trauma": np.float32, "jealousy": np.float32, "goal_met": bool,
+              "crimes": np.int16, "jailed": np.int64, "exiled": bool}  # 罪の数・牢屋を出る時刻（0 なし）・追放された
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32), "blood": (7, np.float32), "desire": (4, np.float32)}  # 欲望（金銭・支配・名誉・知識）  # 血の割合（基本の 7 種族）
 
@@ -152,6 +153,8 @@ class Sim:
         self.orgs = Orgs(self)
         from .life import Life
         self.lifeai = Life(self)                           # 生活 AI（self.life は寿命の配列）
+        from .law import Law
+        self.law = Law(self)
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -201,6 +204,7 @@ class Sim:
         self.aboard[i] = False
         self.ug[i] = 0
         self.goal_met[i] = False
+        self.crimes[i] = 0; self.jailed[i] = 0; self.exiled[i] = False
         self.age[i] = age_years * YEAR
         self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
         self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
@@ -328,6 +332,7 @@ class Sim:
             self.info.step()
             self.orgs.step()
             self.lifeai.step()
+            self.law.step()
             if self.ticks % (CHECK_TICKS * 10) == 0:
                 self.lifeai.check_goals()
             self.language.step()
@@ -506,6 +511,7 @@ class Sim:
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
                 "underground": self.underground.summary(), "deaths_cave": self.underground.stats["deaths_cave"],
-                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(),
+                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "law": self.law.summary(),
+                "deaths_murder": self.law.stats["deaths_murder"], "deaths_executed": self.law.stats["deaths_executed"],
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}
