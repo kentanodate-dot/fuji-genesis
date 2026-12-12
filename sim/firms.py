@@ -219,6 +219,8 @@ class Firms:
             return
         due = sh["qty"] * dst["price"][sh["good"]] * 0.95
         rev = self.e.pay(("m", dst), ("m", src), o["cur"], due)
+        if due - rev > 1e-9:                                       # 着いた港の市場のお金が足りず払えなかった分（記録）
+            self.stats["port_unpaid"] = self.stats.get("port_unpaid", 0.0) + due - rev
         tax = self._sales_tax(dst, ("m", src), rev)
         s.ocean.stats["trade_paid"] += rev - tax
         self.stats["port_trade"] = self.stats.get("port_trade", 0.0) + rev

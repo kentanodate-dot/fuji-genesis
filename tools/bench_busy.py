@@ -28,7 +28,11 @@ def arrange(s):
     def open_sea(st):
         g = oc._nav_start(*oc.pt(st))
         return g is not None and lab[g] == main
-    a = next((st for st in sts if open_sea(st)), None)
+    def has_cur(st):
+        nid = st.get("nation", -1)
+        return nid >= 0 and s.nations.list[nid].get("cur") is not None and st.get("price")
+    opens = [st for st in sts if open_sea(st)]
+    a = next((st for st in opens if has_cur(st)), opens[0] if opens else None)   # 通貨のある国の港を優先
     notes = []
     if a is not None:
         here = s.comp[a["y"], a["x"]]
@@ -38,6 +42,15 @@ def arrange(s):
             if oc.route(oc.pt(a), (int(x), int(y))) is not None:
                 mem = np.nonzero((s.settle.home[: s.n] == a["id"]) & s.alive[: s.n])[0]
                 b = s.settle.found_at(int(x), int(y), mem[s.adults(mem)][-10:], why="試験の準備")
+                nid = a.get("nation", -1)
+                if nid >= 0 and s.nations.list[nid].get("cur") is not None:   # 同じ国・同じ通貨の港にする（海の交易の代金が払えるように）
+                    n = s.nations.list[nid]
+                    n["settlements"].append(b["id"])
+                    b["nation"] = nid
+                    b["cur"], b["econ"] = n["cur"], max(2, b.get("econ", 0))
+                    b["price"] = dict(a["price"])
+                    b["mcash"] = b.get("mcash", 0.0)
+                    notes.append("島の港を本土と同じ国・通貨に（準備）")
                 for st in (a, b):
                     st["known"] = int(st.get("known", 0)) | int(BIT[23]) | int(BIT[24]) | int(BIT[11])
                     for _ in range(3):
@@ -60,9 +73,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from-checkpoint", required=True)
     ap.add_argument("--ticks", type=int, default=600)
+    ap.add_argument("--people", type=int, default=0, help="この人数まで富士から足す（成熟した世界の負荷）")
     a = ap.parse_args()
     s = checkpoint.load(a.from_checkpoint)
     notes = arrange(s)
+    alive0 = int(s.alive[: s.n].sum())
+    for _ in range(max(0, a.people - alive0)):
+        s.spawn_fuji()
+    if a.people:
+        notes.append(f"富士から {max(0, a.people - alive0)} 人を足した（準備）")
+    def counts():
+        return {"航海": s.ocean.stats["voyages"], "着いた航海": s.ocean.stats["arrived"], "海の交易の代金": round(s.ocean.stats["trade_paid"], 2),
+                "戦い": s.combat.stats["battles"], "戦死": s.nations.stats["deaths_war"], "掘った体積": round(s.underground.stats["dug"], 1),
+                "魔力を使った": round(s.magic.stats["p_used"], 1), "交易の荷（着いた食料）": round(s.economy.log.stats["arrived_food"], 1),
+                "情報": s.info.stats["items"], "犯罪": s.law.stats["theft"] + s.law.stats["robbery"]}
+    c0 = counts()
+    cpu0 = time.process_time()
+    wall0 = time.perf_counter()
     v0, ug0 = s.ocean.stats["voyages"], s.underground.stats["dug"]
     ms, bad, bal = [], [], []
     for k in range(a.ticks):
@@ -78,8 +105,12 @@ def main():
                                    "deaths_disaster", "deaths_mana", "deaths_sea", "deaths_cave", "deaths_murder", "deaths_executed"))
             bal.append(r["fuji_births"] + r["natural_births"] - d - r["pop"])
     ms = np.array(ms)
+    c1 = counts()
     wars = sum(1 for r in s.nations.rel.values() if r["war"])
-    print(json.dumps({"準備": notes, "ticks": a.ticks, "ms_mean": round(float(ms.mean()), 1), "ms_p95": round(float(np.percentile(ms, 95)), 1),
+    print(json.dumps({"準備": notes, "人数（始め→終わり）": [alive0 if not a.people else max(a.people, alive0), int(s.alive[: s.n].sum())],
+                      "期間": f"{a.ticks} ティック（ゲーム内 {a.ticks * 10 / 3600:.1f} 時間）", "実時間_秒": round(time.perf_counter() - wall0, 1),
+                      "CPU_秒": round(time.process_time() - cpu0, 1),
+                      "この間の増え方": {k: round(c1[k] - c0[k], 2) for k in c0}, "ticks": a.ticks, "ms_mean": round(float(ms.mean()), 1), "ms_p95": round(float(np.percentile(ms, 95)), 1),
                       "ms_max": round(float(ms.max()), 1), "max_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),
                       "検算のずれ": bad, "人口収支": sorted(set(bal)), "航海": s.ocean.stats["voyages"] - v0, "海の交易の代金": round(s.ocean.stats["trade_paid"], 2),
                       "戦争中": wars, "戦い": s.combat.stats["battles"], "掘った体積": round(s.underground.stats["dug"] - ug0, 1),
