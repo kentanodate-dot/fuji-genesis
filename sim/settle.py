@@ -205,7 +205,7 @@ class Settlements:
         n_mine = min(workers.size - n_build - n_farm - n_res - n_mer, workers.size // 12) if mine_ok else 0  # 採掘を知り鉱脈があれば鉱夫
         # 適性 = 能力 + 才能（能力が同じなら才能の高い人）
         prod = s.ability[workers, G.F_PROD] + s.ranks[workers, G.F_PROD] * 2
-        res = s.ability[workers, G.F_RESEARCH] + s.ranks[workers, G.F_RESEARCH] * 2
+        res = s.ability[workers, G.F_RESEARCH] + s.ranks[workers, G.F_RESEARCH] * 2 + s.desire[workers, 3] * 10   # 知識欲
         order = list(np.argsort(-prod))
         brave = 0.35 if st.get("policy") == "軍備" else 0.5  # 軍備の国は狩人（兵）が増える
         jobs = np.where(s.bravery[workers] > brave, G.J_HUNTER, G.J_GATHER).astype(np.int8)
@@ -235,7 +235,7 @@ class Settlements:
                 break
             if not taken[i]:
                 jobs[i] = G.J_MINER; taken[i] = True; k += 1
-        trade = s.ability[workers, G.F_TRADE] + s.ranks[workers, G.F_TRADE] * 2
+        trade = s.ability[workers, G.F_TRADE] + s.ranks[workers, G.F_TRADE] * 2 + s.desire[workers, 0] * 10   # 金銭欲
         k = 0
         for i in np.argsort(-trade):
             if k >= n_mer:
@@ -434,6 +434,9 @@ class Settlements:
             same_sp = fathers[s.species[fathers] == s.species[mother]]
             pool = same_sp if (same_sp.size and s.rng.random() < 0.85) else fathers   # 同じ種族が多いが、別の種族とも結ばれる（混血）
             father = int(pool[s.rng.integers(0, pool.size)])
+            sp_ = int(s.spouse[mother])
+            if sp_ >= 0 and s.alive[sp_] and sp_ in set(fathers.tolist()):
+                father = sp_                                    # 結婚した夫婦は互いを選ぶ（家族愛）
             gm = int(s.mother[mother])
             grand = s.ranks[gm] if gm >= 0 else None
             ranks = G.inherit_ranks(s.rng, s.ranks[mother], s.ranks[father], grand)
