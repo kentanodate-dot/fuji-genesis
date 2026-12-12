@@ -50,7 +50,8 @@ def arrange(s):
                     b["cur"], b["econ"] = n["cur"], max(2, b.get("econ", 0))
                     b["price"] = dict(a["price"])
                     b["mcash"] = b.get("mcash", 0.0)
-                    notes.append("島の港を本土と同じ国・通貨に（準備）")
+                    s.economy.mint(n["cur"], ("m", b), 500.0)          # 島の市場にお金を置く（準備・発行として記録）: 代金が払えるように
+                    notes.append("島の港を本土と同じ国・通貨にし、島の市場に 500 を発行（準備）")
                 for st in (a, b):
                     st["known"] = int(st.get("known", 0)) | int(BIT[23]) | int(BIT[24]) | int(BIT[11])
                     for _ in range(3):
@@ -91,7 +92,7 @@ def main():
     cpu0 = time.process_time()
     wall0 = time.perf_counter()
     v0, ug0 = s.ocean.stats["voyages"], s.underground.stats["dug"]
-    ms, bad, bal = [], [], []
+    ms, bad, bal, trace = [], [], [], []
     for k in range(a.ticks):
         t0 = time.perf_counter()
         s.step()
@@ -104,15 +105,18 @@ def main():
             d = sum(r[x] for x in ("deaths_age", "deaths_starve", "deaths_disease", "deaths_war", "deaths_magic", "deaths_monster",
                                    "deaths_disaster", "deaths_mana", "deaths_sea", "deaths_cave", "deaths_murder", "deaths_executed"))
             bal.append(r["fuji_births"] + r["natural_births"] - d - r["pop"])
+            trace.append(r["pop"])
     ms = np.array(ms)
     c1 = counts()
     wars = sum(1 for r in s.nations.rel.values() if r["war"])
+    pops_all = pops if "pops" in dir() else []
     print(json.dumps({"準備": notes, "人数（始め→終わり）": [alive0 if not a.people else max(a.people, alive0), int(s.alive[: s.n].sum())],
                       "期間": f"{a.ticks} ティック（ゲーム内 {a.ticks * 10 / 3600:.1f} 時間）", "実時間_秒": round(time.perf_counter() - wall0, 1),
                       "CPU_秒": round(time.process_time() - cpu0, 1),
                       "この間の増え方": {k: round(c1[k] - c0[k], 2) for k in c0}, "ticks": a.ticks, "ms_mean": round(float(ms.mean()), 1), "ms_p95": round(float(np.percentile(ms, 95)), 1),
                       "ms_max": round(float(ms.max()), 1), "max_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),
-                      "検算のずれ": bad, "人口収支": sorted(set(bal)), "航海": s.ocean.stats["voyages"] - v0, "海の交易の代金": round(s.ocean.stats["trade_paid"], 2),
+                      "検算のずれ": bad, "人口収支": sorted(set(bal)), "人口の推移（10分ごと）": trace,
+                      "海の交易で払えなかった額": round(s.economy.firms.stats.get("port_unpaid", 0.0), 2), "航海": s.ocean.stats["voyages"] - v0, "海の交易の代金": round(s.ocean.stats["trade_paid"], 2),
                       "戦争中": wars, "戦い": s.combat.stats["battles"], "掘った体積": round(s.underground.stats["dug"] - ug0, 1),
                       "地下にいる人": s.underground.summary_people(), "魔法の発明": sum(1 for k in s.tech.first if k in (14, 15, 16, 17, 18, 21, 31, 41)),
                       "交易の荷": {g: round(s.economy.log.stats[f"arrived_{g}"], 1) for g in ("food", "wood", "tools")},

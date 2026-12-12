@@ -28,6 +28,7 @@
   #ticker .e { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.9; }
   #ticker .e.l3 { color:var(--accent); font-weight:600; } #ticker .e.l2 { color:#ffe9b0; }
   #ticker .tag { display:inline-block; min-width:4.5em; color:var(--dim); font-size:12px; }
+  #sub { position:absolute; left:50%; bottom:118px; transform:translateX(-50%); max-width:90%; padding:6px 14px; border-radius:6px; background:#000b; color:#fff; font-size:18px; display:none; text-align:center; }
   #fps { position:absolute; right:14px; top:34px; font-size:11px; color:var(--dim); }
   #banner { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); max-width:86%; padding:14px 22px; border-radius:8px; background:#000c; border:1px solid var(--accent); color:var(--accent); font-size:22px; display:none; text-align:center; }
   #stale { position:absolute; left:12px; top:56px; font-size:12px; color:var(--war); display:none; }
@@ -72,6 +73,7 @@
 <button id="toggleSide">集計</button>
 <div id="fps"></div>
 <div id="banner"></div>
+<div id="sub"></div>
 <div id="ticker"></div>
 <script>
 "use strict";
@@ -117,6 +119,15 @@ async function pollStats() {
   const s = await getJSON("/data/stats.json"); if (s) { stats = s; updateSide(); }
   const se = await getJSON("/data/series.json"); if (se) { series = se; drawChart(); }
   territory = await img("/data/territory.png");
+}
+let lastLine = null;
+async function pollTalk() {                                      // ひまりの実況（字幕と画面の切り替え）
+  const c = await getJSON("/data/commentary.json");
+  if (!c || !c.line || (lastLine && lastLine.t === c.line.t)) return;
+  lastLine = c.line;
+  const s = $("sub"); s.textContent = "ひまり「" + c.line.text + "」"; s.style.display = "block";
+  setTimeout(() => (s.style.display = "none"), 8000);
+  if ($("tAuto").checked && c.line.focus) { target = c.line.focus; targetUntil = performance.now() + 10000; }
 }
 async function pollLayers() { const l = await getJSON("/data/layers.json"); if (l) { layers = l; drawLayer(); } }
 async function pollEvents() {
@@ -278,7 +289,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
 (async () => {
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
-  setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000);
+  setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(pollTalk, 2000);
   requestAnimationFrame(frame);
 })();
 </script>
