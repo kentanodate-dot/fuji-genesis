@@ -208,6 +208,8 @@ def write_history(out: Path, sim):
             if st.get("airport_id"):
                 put({"kind": "facility", "type": "空港", "id": st["airport_id"], "x": st["x"], "y": st["y"], "t": st.get("airport_t"),
                      "by": f"S{N}-ST{st['id']}"})
+        for r in s.fantasy.records():                           # 称号・魔物の里
+            put(r)
         for v in s.lineage.tree():                              # 種族の系譜（環境の系統・混血の新種族）
             put({"kind": "lineage", **v})
         for o in s.orgs.records():                              # 組織（商会・銀行・ギルド・傭兵団・研究機関・宗教団体）

@@ -58,7 +58,7 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
 
 # 欄を広げる・足す時に -1（なし）で埋める人の欄
 NEG_FIELDS = ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere", "died_t", "lang2",
-              "friend", "rival", "spouse", "variant", "native")
+              "friend", "rival", "spouse", "variant", "native", "revenge")
 # 事件の種類（記録したモジュール）と、種類ごとの重要度の初期値（1 普通・2 大事・3 歴史的）。明示した level が優先
 EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家", "sim.economy": "経済", "sim.firms": "経済", "sim.logistics": "物流",
               "sim.tech": "技術", "sim.magic": "魔法", "sim.ecology": "生態", "sim.monsters": "魔物", "sim.combat": "戦闘",
@@ -88,7 +88,8 @@ class Sim:
               "friend": np.int64, "rival": np.int64, "spouse": np.int64,  # 人間関係（-1 なし）
               "trauma": np.float32, "jealousy": np.float32, "goal_met": bool,
               "crimes": np.int16, "jailed": np.int64, "exiled": bool,  # 罪の数・牢屋を出る時刻（0 なし）・追放された
-              "variant": np.int16, "native": np.int32, "gen_local": np.int16}  # 環境の系統（-1 なし）・生まれた集落・土地での世代
+              "variant": np.int16, "native": np.int32, "gen_local": np.int16,
+              "revenge": np.int64}  # 復讐の相手（-1 なし）  # 環境の系統（-1 なし）・生まれた集落・土地での世代
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
               "job_exp": (len(G.JOBS), np.float32), "blood": (7, np.float32), "desire": (4, np.float32)}  # 欲望（金銭・支配・名誉・知識）  # 血の割合（基本の 7 種族）
 
@@ -163,6 +164,8 @@ class Sim:
         self.climate = Climate(self)
         from .lineage import Lineage
         self.lineage = Lineage(self)
+        from .fantasy import Fantasy
+        self.fantasy = Fantasy(self)
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -194,8 +197,9 @@ class Sim:
         from .law import Law
         from .climate import Climate
         from .lineage import Lineage
+        from .fantasy import Fantasy
         for name, cls in (("underground", Underground), ("transport", Transport), ("info", Info), ("orgs", Orgs),
-                          ("lifeai", Life), ("law", Law), ("climate", Climate), ("lineage", Lineage)):
+                          ("lifeai", Life), ("law", Law), ("climate", Climate), ("lineage", Lineage), ("fantasy", Fantasy)):
             if not hasattr(self, name):
                 setattr(self, name, cls(self))
                 if name == "lifeai":
@@ -239,7 +243,7 @@ class Sim:
         self.ug[i] = 0
         self.goal_met[i] = False
         self.crimes[i] = 0; self.jailed[i] = 0; self.exiled[i] = False
-        self.variant[i] = -1; self.native[i] = -1; self.gen_local[i] = 0
+        self.variant[i] = -1; self.native[i] = -1; self.gen_local[i] = 0; self.revenge[i] = -1
         lin = getattr(self, "lineage", None)
         if lin is not None and mother >= 0:
             lin.born(i, mother)                            # 環境の系統を受け継ぐ
@@ -375,6 +379,7 @@ class Sim:
             self.lifeai.step()
             self.law.step()
             self.lineage.step()
+            self.fantasy.step()
             if self.ticks % (CHECK_TICKS * 10) == 0:
                 self.lifeai.check_goals()
             self.language.step()
@@ -553,7 +558,7 @@ class Sim:
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
                 "underground": self.underground.summary(), "deaths_cave": self.underground.stats["deaths_cave"],
-                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "law": self.law.summary(), "climate": self.climate.summary(), "lineage": self.lineage.summary(),
+                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "law": self.law.summary(), "climate": self.climate.summary(), "lineage": self.lineage.summary(), "fantasy": self.fantasy.summary(),
                 "deaths_murder": self.law.stats["deaths_murder"], "deaths_executed": self.law.stats["deaths_executed"],
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

@@ -233,9 +233,12 @@ class Monsters:
                     continue
                 if st.get("nation", -1) in m.get("pacts", []):            # 争わない取り決めのある国の集落は襲わない
                     continue
-                p = KINDS[m["kind"]]["aggr"] * (2.0 if m["hungry"] else 1.0)
+                fan = getattr(s, "fantasy", None)
+                p = KINDS[m["kind"]]["aggr"] * (2.0 if m["hungry"] else 1.0) * (fan.aggr_mult(m) if fan else 1.0)   # 魔王軍は荒い
                 if s.rng.random() < p:
                     self._fight(m, st, raid=True)
+                    if fan:
+                        fan.on_raid(m, st)
                 elif st.get("raided_t", -1e9) > s.t - 6 * 600 and s.rng.random() < 0.3:
                     self._fight(m, st, raid=False)
                 break

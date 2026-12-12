@@ -76,7 +76,9 @@ class Law:
     def _crime(self, i):
         s = self.sim
         r = self.rng.random()
-        if s.jealousy[i] > 0.7 and s.rival[i] >= 0 and s.alive[s.rival[i]] and r < 0.02:
+        if s.revenge[i] >= 0 and s.alive[s.revenge[i]] and r < 0.05:
+            kind, v = "殺人", int(s.revenge[i])                 # 復讐（家族・友を殺した相手）
+        elif s.jealousy[i] > 0.7 and s.rival[i] >= 0 and s.alive[s.rival[i]] and r < 0.02:
             kind, v = "殺人", int(s.rival[i])
         else:
             v = self._victim(i)
@@ -87,11 +89,18 @@ class Law:
         if kind == "殺人" and abs(int(s.x[v]) - int(s.x[i])) + abs(int(s.y[v]) - int(s.y[i])) > NEAR:
             return                                                # 相手が近くにいなければ起きない
         if kind == "殺人":
+            why = "復讐" if s.revenge[i] == v else "嫉妬"
             s.alive[v] = False
             s.mark_dead(np.array([v]), 11)
             self.stats["murder"] += 1
             self.stats["deaths_murder"] += 1
-            s.event(f"{i} が {v} を殺した（嫉妬）", person=i, level=2)
+            if why == "復讐":
+                s.revenge[i] = -1
+                self.stats["revenge"] = self.stats.get("revenge", 0) + 1
+            for k in (s.spouse[v], s.friend[v]):                 # 残された家族・友は復讐を誓うことがある
+                if k >= 0 and s.alive[k] and s.revenge[k] < 0 and s.bravery[k] > 0.5:
+                    s.revenge[k] = i
+            s.event(f"{i} が {v} を殺した（{why}）", person=i, level=2)
         else:
             if s.cur[v] >= 0 and s.cash[v] > 1e-6 and (s.cur[i] == s.cur[v] or s.cash[i] <= 1e-9):
                 stolen = s.economy.pay(("p", v), ("p", i), int(s.cur[v]), float(s.cash[v]) * 0.3)
@@ -228,6 +237,27 @@ class Law:
         s.economy.firms.arrive(sh)
         self.stats["bandit_raids"] += 1
         o["history"].append((s.t, f"荷を襲った（{sh['good']} {sh['qty']:.1f}）"))
+        if sh["good"] == "food":
+            self._black_market(o, sh["qty"])
+
+    def _black_market(self, o, qty):
+        """闇市場（GPT_TASK:011。値は暫定）: 盗んだ食料を、近くのお金のある集落の市場に半値で売る。
+        食料はその集落の倉に入り（倉に入った量として記録）、代金は盗賊団の財布へ。"""
+        s = self.sim
+        base = s.settle.list[o["base"]]
+        buyers = [st for st in s.settle.list if st["alive"] and st.get("econ", 0) >= 2 and st.get("price")
+                  and abs(st["x"] - base["x"]) + abs(st["y"] - base["y"]) <= 60]
+        if not buyers:
+            return
+        b = buyers[int(self.rng.integers(len(buyers)))]
+        price = qty * b["price"]["food"] * 0.5
+        paid = s.economy.pay(("m", b), ("o", o), b["cur"], price)
+        if paid <= 0:
+            return
+        b["store"] += qty
+        s.settle.stats["stored"] += qty
+        self.stats["black_market"] = self.stats.get("black_market", 0.0) + qty
+        o["history"].append((s.t, f"闇市場で{b['name']}に食料 {qty:.1f} を売った"))
 
     def _bounty(self, o, m):
         """賞金首: 拠点の国が頭に賞金をかけ、冒険者が討伐する。"""

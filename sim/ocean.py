@@ -52,6 +52,7 @@ class Ocean:
         self.ships: list[dict] = []
         self.voyages: list[dict] = []
         self.voyage_log: list[dict] = []                           # 終わった航海の記録（歴史ファイルへ）
+        self.sailor_returns: dict[int, int] = {}
         self.ships_built = 0
         self.stats = {"fish_born": 0.0, "fish_caught": 0.0, "fish_eaten": 0.0, "fish_lost": 0.0, "ships_lost": 0, "storms": 0,
                       "sea_attacks": 0, "voyages": 0, "arrived": 0, "colonies": 0, "colonists": 0, "drowned": 0, "ports": 0,
@@ -559,6 +560,9 @@ class Ocean:
         ship["at"] = st["id"]
         ship["x"], ship["y"] = st["x"], st["y"]
         self._land(crew, st["id"], st["x"], st["y"])
+        sr = self.__dict__.setdefault("sailor_returns", {})        # （古い保存にはない）
+        for i in crew.tolist():                                    # 生きて帰った船乗り（称号「海の覇者」に使う）
+            sr[i] = sr.get(i, 0) + 1
         left = v["supplies"]
         st["store"] += left
         s.settle.stats["shared"] -= left                         # 食べなかった備えを戻す（食料の収支）
