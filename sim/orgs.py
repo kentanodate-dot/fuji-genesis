@@ -309,6 +309,7 @@ class Orgs:
         """買収: a が b の株主に代金（b の財布の半分）を払い、b の資産と取引先を引き継ぐ。"""
         s, e = self.sim, self.sim.economy
         cur = a["cur"]
+        s.finance.redeem_all(("c", b))                           # 買われる商会の商会券は先に払い戻す
         price = 0.5 * b["wallet"].get(cur, 0.0)
         for holder, frac in list(b["shares"].items()):
             if holder < s.n and (s.cur[holder] == cur or s.cash[holder] <= 1e-9):

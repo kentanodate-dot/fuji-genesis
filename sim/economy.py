@@ -445,8 +445,13 @@ class Economy:
         have = self.bal(("t", n), c)
         if have < need and n["fiscal"] == "通貨発行":  # 発行は 1 回あたり流通量の 0.5% まで
             cap_m = 0.005 * (self.cur[c]["minted"] - self.cur[c]["burned"])
+            fin = getattr(s, "finance", None)
+            if fin is not None:
+                cap_m *= fin.mint_share(n)                    # 共通通貨は加盟国が人口の割合で発行を分担する
             add = min(need - have, cap_m)
             self.mint(c, ("t", n), add)
+            if fin is not None:
+                fin.minted_by(n, add)
             self.fin(n, "minted", add)
             have += add
         if have < need and getattr(s, "finance", None) is not None:   # 足りなければ借りる（銀行・他国・組織から。借りを記録）

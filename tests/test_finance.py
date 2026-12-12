@@ -32,6 +32,9 @@ class TestFinance(unittest.TestCase):
         self.s = copy.deepcopy(self.base)
         self.e, self.f = self.s.economy, self.s.finance
 
+    def tearDown(self):
+        del self.s, self.e, self.f                                      # 複製を残さない（テストを全部回す時のメモリ）
+
     def ok(self):
         self.assertEqual(self.e.audit_ok(), {})
 
@@ -235,17 +238,135 @@ class TestFinance(unittest.TestCase):
         e.cur[buyer["cur"]]["hyper"] = True
         e.mint(buyer["cur"], ("t", buyer), 100.0)
         self.fixed(0.0)
-        f._note_buyers(b, nc)
+        f._note_buyers(("b", b), nc)
         self.assertGreater(e.bal(("t", buyer), nc), 0)                  # 物価の上がる国が価値の保てる銀行券を買う
         self.ok()
         for n in s.nations.list:
             if n["alive"] and n.get("cur") is not None:
-                e.mint(nc, ("t", n), 50.0)
+                e.mint(nc, ("t", n), 50.0)                              # 各国が買った分（裏付けも同じだけ増える）
+                b["backing"] += 50.0
         f._key_currency()
         self.assertEqual(f.key_cur, nc)                                 # 3 か国以上の国庫が持つ → 基軸通貨
         F._fail(b, "試験で")
         self.assertEqual(e.bal(("t", buyer), nc), 0.0)                  # つぶれる前に準備金から払い戻す
         self.assertGreater(f.stats["note_redeemed"], 0)
+        self.ok()
+
+    # ---------- GPT_REVIEW:013-FINANCE の補足 ----------
+    def test_company_currency_issued_backed_and_redeemed_on_close(self):
+        s, e, f, F = self.s, self.e, self.f, self.e.firms
+        c = next(x for x in F.companies if x["alive"])
+        c["history"] = [1.0, 1.0, 1.0]                                 # 黒字が続いている商会
+        e.mint(c["cur"], ("c", c), FN.NOTE_RESERVE * F.unit(s.settle.list[c["home"]]) * 2)
+        f._notes()
+        nc = c.get("note_cur")
+        self.assertIsNotNone(nc)                                        # 商会の独自通貨（商会券）
+        self.assertEqual(e.cur[nc]["issuer"], ("c", c["id"]))
+        home_n = s.settle.list[c["home"]].get("nation", -1)
+        buyer = next(n for n in s.nations.list if n["alive"] and n.get("cur") is not None and n["id"] != home_n)
+        e.cur[buyer["cur"]]["hyper"] = True
+        e.mint(buyer["cur"], ("t", buyer), 100.0)
+        self.fixed(0.0)
+        f._note_buyers(("c", c), nc)
+        held = e.bal(("t", buyer), nc)
+        self.assertGreater(held, 0)
+        self.assertAlmostEqual(c["backing"], e.cur[nc]["minted"] - e.cur[nc]["burned"], places=9)   # 裏付けの記録 = 流通量
+        self.ok()
+        F._close(c, "試験で")
+        self.assertEqual(e.bal(("t", buyer), nc), 0.0)                  # 閉じる前に払い戻す
+        self.assertAlmostEqual(c["backing"], 0.0, places=9)
+        self.ok()
+
+    def test_union_mint_share_and_exit_keeps_cash_deposits_loans_debts(self):
+        s, e, f, F, NT = self.s, self.e, self.f, self.e.firms, self.s.nations
+        a, b = self.nat(0), self.nat(1)
+        u = f.union_of(a)
+        sa, sb = f.mint_share(a), f.mint_share(b)
+        self.assertAlmostEqual(sa + sb, 1.0, places=9)                  # 発行は人口の割合で分担
+        self.assertGreater(sa, 0)
+        bank = next(x for x in F.banks if x["alive"] and x["nation"] == 0)
+        other_c = next((c for c in F.companies if c["alive"] and s.settle.list[c["home"]].get("nation") == 1), None)
+        if other_c is not None:                                         # 国をまたぐ貸出（加盟国 0 の銀行 → 加盟国 1 の商会）
+            bank["loans"].append({"company": other_c["id"], "principal": 5.0, "size": 5.0, "rate": 0.01, "missed": 0, "t": s.t})
+            e.pay(("b", bank), ("c", other_c), u["cur"], 0.0)
+        st1 = self.market(b)
+        d = f.owe("海の交易", ("m", st1["id"]), ("m", self.market(a)["id"]), u["cur"], 3.0)
+        dep0 = float(s.deposit[: s.n].sum())
+        NT.key(0, 1)["war"] = True
+        f._exits()
+        self.assertFalse(u["alive"])
+        self.assertNotEqual(a["cur"], b["cur"])
+        self.assertTrue(all(int(s.cur[i]) in (a["cur"], b["cur"]) or s.cash[i] <= 1e-9 or s.settle.home[i] not in a["settlements"] + b["settlements"]
+                            for i in range(s.n) if s.alive[i]))       # 現金は新しい通貨へ
+        self.assertAlmostEqual(float(s.deposit[: s.n].sum()), sum(sum(x["deposits"].values()) for x in F.banks), places=6)   # 預金の台帳
+        self.assertEqual(d["cur"], b["cur"])                            # 借り手の国の通貨に替わる
+        if other_c is not None:
+            self.assertFalse(any(l["company"] == other_c["id"] for l in bank["loans"]))
+            self.assertTrue(any(x["kind"] == "銀行の貸出" and x["debtor"] == ("c", other_c["id"]) for x in f.debts))
+        self.assertTrue(all(abs(v) < 1e-6 for k, v in f.audit().items()))   # 通貨ごとの借り・独自通貨の検算
+        self.assertGreaterEqual(dep0, 0)
+        self.ok()
+
+    def test_cross_currency_repayment_clears_through_treasury(self):
+        s, e, f = self.s, self.e, self.f
+        a = self.nat(0)
+        c = next(n for n in s.nations.list if n["alive"] and n.get("cur") is not None and n["cur"] != a["cur"])
+        creditor, debtor = self.market(c), self.market(a)
+        d = f.owe("海の交易", ("m", debtor["id"]), ("m", creditor["id"]), a["cur"], 4.0)   # 受け取る市場は別の通貨しか持てない
+        e.mint(a["cur"], ("m", debtor), 100.0)
+        e.mint(c["cur"], ("t", c), 100.0)
+        m0 = e.bal(("m", creditor), c["cur"])
+        f._repay()
+        self.assertGreater(e.bal(("m", creditor), c["cur"]), m0)       # 国庫で両替して渡した
+        self.assertGreater(f.stats["cleared"], 0)
+        self.assertGreater(e.bal(("t", c), a["cur"]), 0)                # 国庫は借りの通貨を受け取った
+        self.assertLess(d["amt"], 4.0)
+        self.ok()
+
+    def test_branch_trades_on_its_own_and_books_profit(self):
+        s, e, f, F = self.s, self.e, self.f, self.e.firms
+        c = next(x for x in F.companies if x["alive"])
+        home_n = s.settle.list[c["home"]].get("nation", -1)
+        other = next(n for n in s.nations.list if n["alive"] and n.get("cur") is not None and n["id"] != home_n
+                     and sum(1 for st in s.nations.sts(n) if st.get("econ", 0) >= 2 and st.get("cur") == n["cur"]) >= 2)
+        cheap, dear = self.market(other), self.market(other, other=True)
+        cheap["price"]["food"], dear["price"]["food"] = 1.0, 2.0
+        add = max(0.0, 500.0 - cheap["store"])
+        cheap["store"] += add
+        s.settle.stats["stored"] += add                                 # 倉に入った量として記録（食料の台帳を合わせる）
+        c["multinational"], c["branches"] = True, [other["id"]]
+        e.mint(other["cur"], ("c", c), 200.0)
+        f.book_branch(c, dear, 100.0)
+        br = c["branch_acc"][str(other["id"])]
+        f._branch_trade(c, br, other)
+        self.assertEqual(f.stats["branch_trips"], 1)                    # 支部が自分のお金で仕入れて送る
+        sh = next(x for x in e.log.ships if x["owner"].get("kind") == "branch")
+        e.mint(other["cur"], ("m", dear), 500.0)
+        e.log.ships.remove(sh)
+        e.log.stats["arrived_food"] += sh["qty"]
+        dear["store"] += sh["qty"]
+        F.arrive(sh)
+        self.assertGreater(f.stats["branch_sales"], 0)
+        self.assertGreater(br["profit"], 0)                             # 値の差の分の利益
+        self.ok()
+
+    def test_credit_overdue_bankruptcy_and_writeoff_are_consistent(self):
+        s, e, f, F = self.s, self.e, self.f, self.e.firms
+        b = next(x for x in F.banks if x["alive"])
+        n = self.nat(b["nation"])
+        d = self._state_debt(n, ("b", b["id"]), 30.0)
+        d["missed"] = 0
+        s.t = d["due"] + 1
+        c0 = f.score(("t", n["id"]))
+        for _ in range(3):
+            f._repay()
+        self.assertLess(f.score(("t", n["id"])), c0)                    # 延滞で信用が下がる
+        self.assertEqual(f.stats["overdue"], 1)                         # 延滞は借り 1 件につき 1 回
+        n0 = len(b["losses"])
+        f._close_debt(d, "lost")
+        self.assertEqual(len(b["losses"]), n0 + 1)                      # 貸倒れは銀行の損として取り付けの判定に入る
+        f.debts = [x for x in f.debts if x["amt"] > 0]
+        self.assertTrue(all(abs(v) < 1e-6 for k, v in f.audit().items()))
         self.ok()
 
     # ---------- 再起動 ----------

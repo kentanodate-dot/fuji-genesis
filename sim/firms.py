@@ -144,6 +144,8 @@ class Firms:
             return
         if o["kind"] == "port":
             return self._port_arrive(sh)
+        if o["kind"] == "branch":
+            return self.sim.finance.branch_arrive(sh)         # 国外支部の自前の交易
         sl, s = self.sim.settle.list, self.sim
         dst, src = sl[sh["dst"]], sl[sh["src"]]
         if o["kind"] == "merchant":
@@ -339,6 +341,7 @@ class Firms:
 
     def _close(self, c, why, bankrupt=False):
         s = self.sim
+        s.finance.redeem_all(("c", c))                           # 商会券は手元のお金から先に払い戻す
         c["alive"] = False
         c["closed_t"] = s.t
         for b in self.banks:  # 残ったお金は貸した銀行へ。返せなかった分は貸倒れ
@@ -486,7 +489,7 @@ class Firms:
 
     def _fail(self, b, why):
         s = self.sim
-        s.finance.redeem_all(b)                                  # 銀行券は準備金から先に払い戻す
+        s.finance.redeem_all(("b", b))                           # 銀行券は準備金から先に払い戻す
         b["alive"] = False
         lost = sum(b["deposits"].values())
         for i, d in b["deposits"].items():

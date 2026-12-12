@@ -58,8 +58,11 @@ class Run:
         self.log = open(self.out / "longrun.log", "a", encoding="utf-8")
 
     def note(self, msg):
-        self.log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")
-        self.log.flush()
+        try:
+            self.log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")
+            self.log.flush()
+        except OSError:
+            pass                                                           # 書けなくても監督は止めない
 
     def start(self, name, cmd, **kw):
         self.procs[name] = subprocess.Popen(cmd, cwd=ROOT, stdout=open(self.out / f"{name}.out", "a"), stderr=subprocess.STDOUT,
@@ -189,7 +192,14 @@ class Run:
                                    capture_output=True, text=True)
                 self.note(f"博物館の同期 code={r.returncode} {r.stdout.strip()[:120]} {r.stderr.strip()[-200:]}")
                 next_museum = time.time() + 1800
-            self.metric()
+            try:
+                self.metric()
+            except OSError as ex:                                          # ディスク満杯などでも監督は止まらない（記録して続ける）
+                self.disk_errors = getattr(self, "disk_errors", 0) + 1
+                try:
+                    self.note(f"監視の記録に失敗（{ex.strerror}）。続ける")
+                except OSError:
+                    pass
             time.sleep(60)
         self.note("終了")
         for name, p in self.procs.items():
