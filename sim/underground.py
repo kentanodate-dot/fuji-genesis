@@ -151,6 +151,38 @@ class Underground:
             self._city(st, sv)
         self._upkeep()
         self._place_people()
+        self._depths()
+
+    def _depths(self):
+        """地下の魔物とダンジョン（GPT_TASK:011。値は暫定）: いちばん深い層まで掘った坑道は、
+        近くのダンジョンにつながることがあり（記録）、まれに地下の魔力から魔物が生まれて出てくる（土地の魔力を使う）。"""
+        s = self.sim
+        from .monsters import KINDS
+        for r, sv in self.sites.items():
+            if self.dug[r][LEVELS - 1] < REACH_VOL:
+                continue
+            owner = s.settle.list[sv["st"]] if 0 <= sv["st"] < len(s.settle.list) else None
+            if owner is None or not owner["alive"]:
+                continue
+            if sv.get("dungeon") is None:
+                for d in s.dungeons.list:
+                    if d["alive"] and abs(d["x"] - owner["x"]) + abs(d["y"] - owner["y"]) <= 16:
+                        sv["dungeon"] = d["id"]
+                        self.stats["dungeon_links"] = self.stats.get("dungeon_links", 0) + 1
+                        s.event(f"{owner['name']}の坑道が{d['name']}につながった", settlement=owner["id"], level=2)
+                        break
+            if s.rng.random() < 0.01:
+                need = KINDS["ゴブリン"]["mana"]
+                got = s.magic.use_land(owner, need)
+                if got >= need - 1e-9:
+                    s.monsters.stats["spawn_mana"] += got
+                    m = s.monsters.new("ゴブリン", owner["x"], owner["y"])
+                    m["comp"] = int(s.comp[owner["y"], owner["x"]])
+                    m["from_depths"] = True
+                    s.monsters.stats["spawned"] += 1
+                    self.stats["depth_monsters"] = self.stats.get("depth_monsters", 0) + 1
+                    s.event(f"{owner['name']}の坑道の奥から魔物が出てきた", settlement=owner["id"], monster=m["id"])
+
 
     def _dig(self, st, sv, miners):
         r = self.region(st)

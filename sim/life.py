@@ -135,6 +135,11 @@ class Life:
         r = s.rival[has]
         above = (s.ability[r].max(axis=1) > s.ability[has].max(axis=1)) | (s.cash[r] > s.cash[has] * 1.5 + 1)
         s.jealousy[has] = np.clip(s.jealousy[has] * 0.98 + np.where(above, 0.05, -0.02), 0, 1)
+        fr = s.friend[has]
+        traitor = has[(s.jealousy[has] > 0.8) & (fr >= 0) & (fr == s.rival[has])]   # 友が競争相手でもあり、嫉妬が強い: 裏切る
+        if traitor.size:
+            s.friend[traitor] = -1
+            self.stats["betrayals"] = self.stats.get("betrayals", 0) + int(traitor.size)
         self.stats["jealousy"] = int((s.jealousy[a] > 0.5).sum())
 
     def check_goals(self):

@@ -52,6 +52,7 @@ class Ocean:
         self.ships: list[dict] = []
         self.voyages: list[dict] = []
         self.voyage_log: list[dict] = []                           # 終わった航海の記録（歴史ファイルへ）
+        self.sailor_returns: dict[int, int] = {}
         self.ships_built = 0
         self.stats = {"fish_born": 0.0, "fish_caught": 0.0, "fish_eaten": 0.0, "fish_lost": 0.0, "ships_lost": 0, "storms": 0,
                       "sea_attacks": 0, "voyages": 0, "arrived": 0, "colonies": 0, "colonists": 0, "drowned": 0, "ports": 0,
@@ -314,6 +315,15 @@ class Ocean:
             return
         here = s.comp[st["y"], st["x"]]
         others = [p for p in self._ports() if p is not st and s.comp[p["y"], p["x"]] != here]
+        if not others:                                             # 沿岸航路: 同じ陸地でも、海路が陸路よりずっと近い港へ
+            for p in self._ports():
+                if p is st or s.comp[p["y"], p["x"]] != here:
+                    continue
+                path = self.route(self.pt(st), self.pt(p))
+                if path is not None and len(path) * NAV < 0.7 * (abs(p["x"] - st["x"]) + abs(p["y"] - st["y"])) + 40:
+                    others.append(p)
+            if others:
+                self.stats["coastal"] = self.stats.get("coastal", 0) + 1
         if not others:
             return
         dst = others[int(s.rng.integers(len(others)))]
@@ -550,6 +560,9 @@ class Ocean:
         ship["at"] = st["id"]
         ship["x"], ship["y"] = st["x"], st["y"]
         self._land(crew, st["id"], st["x"], st["y"])
+        sr = self.__dict__.setdefault("sailor_returns", {})        # （古い保存にはない）
+        for i in crew.tolist():                                    # 生きて帰った船乗り（称号「海の覇者」に使う）
+            sr[i] = sr.get(i, 0) + 1
         left = v["supplies"]
         st["store"] += left
         s.settle.stats["shared"] -= left                         # 食べなかった備えを戻す（食料の収支）

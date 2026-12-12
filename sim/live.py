@@ -236,7 +236,8 @@ class Live:
         return {"schema_version": SCHEMA, "world": self.world_id(), "season": N, "seq": self.seq, "t": int(s.t),
                 "year": round(s.t / 360.0, 1), "wall": round(time.time(), 3), "phase": s.endtimes.phase, "cause": s.endtimes.cause,
                 "pop": int(a.size), "density_grid": DENSITY, "density": dens.ravel().tolist(), "people": people, "settlements": sts,
-                "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"]}
+                "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
+                "season_of_year": s.climate.season(), "daylight": round(s.climate.daylight(time.time()), 3)}   # 昼夜は演出
 
     def stats(self) -> dict:
         s, N = self.sim, self.sim.season

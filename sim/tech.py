@@ -451,7 +451,8 @@ class Tech:
                     self.person_years[key] = self.person_years.get(key, 0.0) + float(k.sum()) * CHECK_YEARS
         sick = s.sick[idx] > 0
         # 発症（うつらない病気）
-        p_on = 1 - (1 - base * ONSET_K) ** CHECK_YEARS
+        clim = getattr(s, "climate", None)
+        p_on = 1 - (1 - base * ONSET_K * (clim.disease_mult() if clim else 1.0)) ** CHECK_YEARS   # 冬は病気にかかりやすい
         on = ~sick & (s.rng.random(idx.size) < p_on)
         s.sick[idx[on]] = 1
         self.stats["onsets"] = self.stats.get("onsets", 0) + int(on.sum())

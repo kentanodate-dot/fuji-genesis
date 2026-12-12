@@ -75,6 +75,7 @@ class Orgs:
     def step(self):
         s = self.sim
         self.tick = getattr(self, "tick", 0) + 1
+        self._adventurer_guilds()
         self._members()
         self._guilds()
         self._mercs()
@@ -124,6 +125,21 @@ class Orgs:
             n["god"] = o.get("god")
         self.stats["splits"] += 1
         s.event(f"{o['name']}で権力争いが起き、{n['name']}が分かれた", settlement=o["base"], org=n["id"])
+
+    # ---------- 冒険者ギルド（dungeon のギルドを組織の一覧に統合） ----------
+    def _adventurer_guilds(self):
+        s = self.sim
+        have = {o["base"] for o in self.list if o["type"] == "冒険者ギルド"}
+        for st in s.settle.list:
+            if st.get("guild") and st["id"] not in have and st["alive"]:
+                adv = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] == G.J_ADVENTURER))[0]
+                head = int(adv[np.argmax(s.ability[adv, G.F_COMBAT])]) if adv.size else int(st.get("leader", -1)) if st.get("leader") is not None else -1
+                if head < 0:
+                    continue
+                self._new("冒険者ギルド", f"{st['name']}冒険者ギルド", head, st, adv.tolist(), st.get("nation", -1))
+        for o in self.alive("冒険者ギルド"):
+            st = s.settle.list[o["base"]]
+            o["members"] = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] == G.J_ADVENTURER))[0].tolist()
 
     # ---------- 商業ギルド ----------
     def _guilds(self):

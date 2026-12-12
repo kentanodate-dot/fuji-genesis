@@ -35,8 +35,10 @@ CAR_ORE, MAX_CARS, CAR_CAP, CAR_FUEL_ORE = 5.0, 5, 40.0, 0.01
 AIRPORT_WOOD, AIRPORT_ORE, AIR_CAP, AIR_FUEL_ORE, AIR_MIN_DIST = 40.0, 30.0, 30.0, 0.05, 40
 TELEPORT_MANA = 0.2
 ACCIDENT = {"鉄道": 0.002, "自動車": 0.005, "航空": 0.01}
+# 家畜・騎乗（GPT_TASK:011。値は暫定）: 牧畜の家畜が 5 頭以上いる集落は、家畜に荷を運ばせる
+PACK_MIN, PACK_CAP, PACK_FEED = 5.0, 10.0, 0.01            # 1 頭 10 分に 10 まで・荷 1 につき飼い葉（食料）0.01
 
-MODES = {"陸路": (1.0, 1.0), "橋": (1.2, 0.8), "鉄道": (4.0, 0.2), "自動車": (2.0, 0.5)}
+MODES = {"陸路": (1.0, 1.0), "橋": (1.2, 0.8), "鉄道": (4.0, 0.2), "自動車": (2.0, 0.5), "家畜": (1.5, 0.7)}
 
 
 class Transport:
@@ -175,6 +177,15 @@ class Transport:
             if self._ore_fuel(src, qty * CAR_FUEL_ORE, "car_fuel_ore"):
                 self._take(("car", src["id"]), qty)
                 return self._use("自動車", qty, *MODES["自動車"], False)
+        herd = float(src.get("livestock", 0.0))
+        if herd >= PACK_MIN and self._fits(("pack", src["id"]), qty, PACK_CAP * herd):
+            feed = qty * PACK_FEED
+            if src["store"] >= feed:                               # 飼い葉を先に確かめてから容量を使う
+                src["store"] -= feed
+                s.settle.stats["shared"] += feed
+                self.stats["pack_feed"] = self.stats.get("pack_feed", 0.0) + feed
+                self._take(("pack", src["id"]), qty)
+                return self._use("家畜", qty, *MODES["家畜"], False)
         if road and key in self.bridges:
             return self._use("橋", qty, *MODES["橋"], False)
         return self._use("陸路", qty, *MODES["陸路"], False)

@@ -70,6 +70,7 @@ class World:
         self.wood_cap = self.wood.copy()
         self.owner = np.full((h, w), -1, np.int32)
 
-    def tick(self):
-        self.food = np.minimum(self.food_cap, self.food + self.regen)
+    def tick(self, factor=None):
+        """factor: 季節・気候による回復の倍率（climate）。"""
+        self.food = np.minimum(self.food_cap, self.food + (self.regen if factor is None else self.regen * factor))
         self.wood = np.minimum(self.wood_cap, self.wood + self.wood_cap * 0.0002)

@@ -95,15 +95,23 @@ class Equipment:
         s = self.sim
         from .tech import BIT
         mages = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & ((s.know[: s.n] & BIT[16]) != 0) & (s.mana[: s.n] >= 20))[0]
-        plain = [it for it in self.armory(st) if it["enchant"] is None and it["kind"] != "鎧"]
+        plain = [it for it in self.armory(st) if it["enchant"] is None]          # 武器にも鎧にも付与する（GPT_TASK:011）
         if mages.size == 0 or not plain or s.rng.random() > 0.2:
             return
-        m = int(mages[0])
+        from . import growth as G
+        m = int(mages[np.argmax(s.ability[mages, G.F_MAGIC])])                  # 魔法の能力の高い術者が付与する
         s.magic.spend(np.array([m]), 20.0)
         it = plain[0]
         it["enchant"] = int(s.affinity[m])
-        it["history"].append((s.t, f"{m} が魔法を付与した"))
+        ab = float(s.ability[m, G.F_MAGIC])
+        it["enchant_lv"] = 1 + int(ab >= 40) + int(ab >= 70)                    # 付与の段階（術者の腕で決まる。値は暫定）
+        it["enchanter"] = m
+        it["history"].append((s.t, f"{m} が魔法を付与した（段階 {it['enchant_lv']}）"))
+        s.gain(np.array([m]), G.F_MAGIC, 2.0)
         self.stats["enchanted"] += 1
+        fan = getattr(s, "fantasy", None)
+        if fan is not None:
+            fan.on_enchant(m)
 
     # ---------- 持たせる・戦いの後 ----------
     def held(self, i, slot):
@@ -142,11 +150,11 @@ class Equipment:
         elem = None
         if w:
             base = KINDS[w["kind"]]
-            atk = base[0] * MATERIAL[w["mat"]] * QMULT[w["q"]]
+            atk = base[0] * MATERIAL[w["mat"]] * QMULT[w["q"]] * (1 + 0.1 * w.get("enchant_lv", 0)) * (1.2 if w.get("sacred") else 1.0)
             rng = base[2]
             elem = w["enchant"]
         if a:
-            dfn = KINDS["鎧"][1] * MATERIAL[a["mat"]] * QMULT[a["q"]]
+            dfn = KINDS["鎧"][1] * MATERIAL[a["mat"]] * QMULT[a["q"]] * (1 + 0.1 * a.get("enchant_lv", 0)) * (1.2 if a.get("sacred") else 1.0)
         return atk, dfn, rng, elem, (w["kind"] if w else None)
 
     def wear(self, i, hits_taken, killed):
