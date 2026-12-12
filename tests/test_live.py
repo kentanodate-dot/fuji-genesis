@@ -161,3 +161,144 @@ class TestLive(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRecoveryP0(unittest.TestCase):
+    """GPT_REVIEW:010 の P0（GPT_TASK:011-1）。"""
+    @classmethod
+    def setUpClass(cls):
+        s = Sim(1)
+        while s.t < 6 * 3600:
+            s.step()
+        cls.base = s
+
+    def make(self, ticks=3):
+        d = Path(tempfile.mkdtemp(dir="/tmp"))
+        lv = Live(copy.deepcopy(self.base), d, speed=1e6)
+        lv.run(ticks)
+        return lv, d
+
+    def api(self, d):
+        import sys
+        import threading
+        from http.server import ThreadingHTTPServer
+        from urllib.request import urlopen
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "viewer"))
+        import serve
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), serve.make_handler(d))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            port = srv.server_address[1]
+            got, nxt = [], 0
+            while True:
+                r = json.loads(urlopen(f"http://127.0.0.1:{port}/api/events?after={nxt}").read())
+                if not r["events"]:
+                    return got, r["broken"]
+                got += r["events"]
+                nxt = r["next"]
+        finally:
+            srv.shutdown()
+
+    def test_partial_line_resume_new_events_api(self):
+        lv, d = self.make()
+        with open(d / "events.jsonl", "a", encoding="utf-8") as f:
+            f.write('{"eseq": 99999, "id": "書きか')                   # SIGKILL で残った書きかけ
+        lv2 = resume(d / "state.pkl.gz", d, 1e6)
+        for _ in range(30):
+            lv2.tick()
+        rows = [json.loads(l) for l in (d / "events.jsonl").read_text(encoding="utf-8").splitlines()]   # どの行も読める
+        es = [e["eseq"] for e in rows]
+        self.assertEqual(es, list(range(1, len(es) + 1)))                # 1 ずつ増える（書きかけと新しい行が連結しない）
+        got, broken = self.api(d)
+        self.assertIsNone(broken)
+        self.assertEqual([e["eseq"] for e in got], es)                   # API で全部取れる
+
+    def test_middle_corruption_stops_without_erasing(self):
+        lv, d = self.make()
+        p = d / "events.jsonl"
+        lines = p.read_text(encoding="utf-8").splitlines(keepends=True)
+        lines[1] = '{"壊れた行\n'
+        p.write_text("".join(lines), encoding="utf-8")
+        size = p.stat().st_size
+        with self.assertRaises(RecoveryError):
+            resume(d / "state.pkl.gz", d, 1e6)                           # 止めて知らせる
+        self.assertEqual(p.stat().st_size, size)                         # 履歴は消さない
+        got, broken = self.api(d)
+        self.assertIsNotNone(broken)                                     # 画面のサーバーも壊れていると知らせる
+        self.assertEqual(len(got), 1)
+
+    def test_replayed_event_must_match_published(self):
+        lv, d = self.make(2)
+        saved = (d / "state.pkl.gz").read_bytes()
+        e0 = lv.eseq
+        for _ in range(2000):                                            # 事件が起きるまで進める
+            lv.tick()
+            if lv.eseq > e0:
+                break
+        self.assertGreater(lv.eseq, e0)
+        n_ticks = lv.seq
+        p = d / "events.jsonl"
+        rows = p.read_text(encoding="utf-8").splitlines()
+        k = next(i for i, l in enumerate(rows) if json.loads(l)["eseq"] > e0)
+        r = json.loads(rows[k]); r["text"] = "改ざんされた文"
+        rows[k] = json.dumps(r, ensure_ascii=False)
+        p.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        (d / "state.pkl.gz").write_bytes(saved)                          # 古い保存から
+        lv2 = resume(d / "state.pkl.gz", d, 1e6)
+        with self.assertRaises(RecoveryError):                           # 番号だけで飛ばさずに止める
+            for _ in range(n_ticks + 2):
+                lv2.tick()
+
+    def test_other_world_detected_before_first_state(self):
+        d = Path(tempfile.mkdtemp(dir="/tmp"))
+        (d / "world.json").write_text(json.dumps({"world": "seed1-ffffffff"}), encoding="utf-8")
+        lv = Live(copy.deepcopy(self.base), d, speed=1e6)
+        lv.checkpoint()
+        with self.assertRaises(RecoveryError):                           # state.json が無くても別の世界を混ぜない
+            resume(d / "state.pkl.gz", d, 1e6)
+        with self.assertRaises(RecoveryError):
+            lv.run(1)
+
+    def test_trusted_path_boundary(self):
+        from sim.live import _load
+        with self.assertRaises(PermissionError):
+            _load(Path("/tmpevil/state.pkl.gz"))                        # /tmp の前方一致では通さない
+
+    def test_upgraded_replay_is_deterministic(self):
+        a = copy.deepcopy(self.base)
+        for f in ("goal_met", "crimes", "desire"):
+            delattr(a, f)
+        for m in ("lifeai", "law"):
+            delattr(a, m)
+        b = copy.deepcopy(a)
+        a.upgrade(); b.upgrade()
+        for _ in range(60):
+            a.step(); b.step()
+        self.assertEqual([e["text"] for e in a.events], [e["text"] for e in b.events])
+
+    def test_kill_at_every_season_switch_stage(self):
+        import os
+        import subprocess
+        import sys
+        root = str(Path(__file__).resolve().parent.parent)
+        for stage in ("after_finalize", "after_history", "after_legacy", "after_new_season_checkpoint", "season_start_mid"):
+            lv, d = self.make(2)
+            extinct(lv.sim)
+            lv.checkpoint()
+            code = ("from pathlib import Path; from sim.live import resume; "
+                    f"lv = resume(Path('{d}') / 'state.pkl.gz', Path('{d}'), 1e6); lv.run(3)")
+            r = subprocess.run([sys.executable, "-c", code], cwd=root, env={**os.environ, "FG_CRASH_AT": stage}, timeout=600)
+            self.assertEqual(r.returncode, 9, stage)                     # 実際のプロセスがその段階で強制終了
+            lv2 = resume(d / "state.pkl.gz", d, 1e6)
+            for _ in range(3):
+                lv2.tick()
+            self.assertEqual(lv2.sim.season, 2, stage)
+            st = json.loads((d / "state.json").read_text(encoding="utf-8"))
+            self.assertEqual(st["season"], 2, stage)                     # 状態・地図・引き継ぎ・歴史の世代がそろう
+            self.assertTrue((d / "map_S2_start.json").exists(), stage)
+            self.assertTrue((d / "legacy_S1.pkl.gz").exists(), stage)
+            self.assertTrue((d / "history_S1.jsonl").exists(), stage)
+            rows = [json.loads(l) for l in (d / "events.jsonl").read_text(encoding="utf-8").splitlines()]
+            es = [e["eseq"] for e in rows]
+            self.assertEqual(es, list(range(1, len(es) + 1)), stage)     # 事件は重複も欠けもない
+            self.assertEqual(st["eseq"], es[-1], stage)
