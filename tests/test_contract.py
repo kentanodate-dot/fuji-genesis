@@ -63,5 +63,24 @@ class TestContract(unittest.TestCase):
         self.assertFalse(list(d.glob("*.tmp")))                          # 一時ファイルは残らない
 
 
+class TestUpgrade(unittest.TestCase):
+    def test_old_save_gets_missing_fields_and_modules(self):
+        s = Sim(1)
+        for _ in range(360):
+            s.step()
+        for f in ("goal_met", "crimes", "friend", "desire"):          # 古い保存（欄がない）
+            delattr(s, f)
+        for m in ("info", "orgs", "lifeai", "law"):
+            delattr(s, m)
+        s.upgrade()
+        self.assertTrue((s.friend[: s.n] == -1).all())                   # 関係は「なし」から
+        self.assertTrue(hasattr(s, "law") and hasattr(s, "lifeai"))
+        a = np.nonzero(s.alive[: s.n])[0]
+        self.assertTrue((s.desire[a].sum(axis=1) > 0).all())             # 生きている人の欲望を補う
+        for _ in range(60):
+            s.step()                                                     # そのまま進められる
+        self.assertEqual(s.economy.audit_ok(), {})
+
+
 if __name__ == "__main__":
     unittest.main()

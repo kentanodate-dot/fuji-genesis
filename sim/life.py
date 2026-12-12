@@ -30,6 +30,9 @@ class Life:
         self.stats = {"friends": 0, "marriages": 0, "rivals": 0, "widowed": 0, "trauma": 0, "overcame": 0, "goals_met": 0,
                       "jealousy": 0, "changed": 0}
 
+    def desire_only(self, i):
+        self.born(i)
+
     def born(self, i):
         """生まれ持った欲望（性格から）。"""
         s = self.sim

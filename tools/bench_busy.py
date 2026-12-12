@@ -1,0 +1,92 @@
+"""航海・戦争・交易・地下・魔法が同時に動く fixture で、収支と負荷を測る（GPT_TASK:010-3）。
+  .venv/bin/python -m tools.bench_busy --from-checkpoint /tmp/fg_mature_s2_90h.pkl.gz --ticks 600
+ゲームのルールは変えない。fixture の準備として、試験の状態だけを整える:
+- 別の陸地の海岸に、本物の住民で港の集落を作る（実際の建造で港と船）。両方の港に食料（収支に記録して置く）
+- 国が 2 つ以上あれば、実際の宣戦の処理で戦争を始める
+- 地下（坑道と地下都市）と魔法（研究）は、成熟状態に自然にあるものを使う
+その後は本体を普通に進める（航海を出すかどうかも本体が決める）。10 分ごとに検算・人口の収支を確かめる。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import resource
+import time
+
+import numpy as np
+
+from sim import checkpoint
+from sim.tech import BIT
+
+
+def arrange(s):
+    oc = s.ocean
+    from sim.sim import land_components
+    lab = land_components(oc.nav)
+    main = np.bincount(lab[oc.nav]).argmax()
+    sts = [st for st in s.settle.list if st["alive"] and oc.coastal(st) is not None]
+    def open_sea(st):
+        g = oc._nav_start(*oc.pt(st))
+        return g is not None and lab[g] == main
+    a = next((st for st in sts if open_sea(st)), None)
+    notes = []
+    if a is not None:
+        here = s.comp[a["y"], a["x"]]
+        pts = np.argwhere(oc._coast & (s.comp != here) & (s.world.owner < 0))
+        cy, cx = oc.coastal(a)
+        for y, x in pts[np.argsort(np.abs(pts[:, 0] - cy) + np.abs(pts[:, 1] - cx))][:400]:
+            if oc.route(oc.pt(a), (int(x), int(y))) is not None:
+                mem = np.nonzero((s.settle.home[: s.n] == a["id"]) & s.alive[: s.n])[0]
+                b = s.settle.found_at(int(x), int(y), mem[s.adults(mem)][-10:], why="試験の準備")
+                for st in (a, b):
+                    st["known"] = int(st.get("known", 0)) | int(BIT[23]) | int(BIT[24]) | int(BIT[11])
+                    for _ in range(3):
+                        s.settle.stats["wood_cut"] += max(0.0, 80.0 - st["wood"])
+                        st["wood"] = max(st["wood"], 80.0)
+                        oc._shipyard(st)
+                    s.settle.stats["stored"] += 2000.0
+                    st["store"] += 2000.0
+                notes.append(f"港: {a['name']} と {b['name']}（別の陸地）")
+                break
+    alive = [n for n in s.nations.list if n["alive"]]
+    if len(alive) >= 2:
+        x, y = alive[0], alive[1]
+        s.nations._start_war(s.nations.key(x["id"], y["id"]), x["id"])
+        notes.append(f"戦争: {x['name']} 対 {y['name']}")
+    return notes
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--from-checkpoint", required=True)
+    ap.add_argument("--ticks", type=int, default=600)
+    a = ap.parse_args()
+    s = checkpoint.load(a.from_checkpoint)
+    notes = arrange(s)
+    v0, ug0 = s.ocean.stats["voyages"], s.underground.stats["dug"]
+    ms, bad, bal = [], [], []
+    for k in range(a.ticks):
+        t0 = time.perf_counter()
+        s.step()
+        ms.append((time.perf_counter() - t0) * 1000)
+        if k % 60 == 59:
+            au = s.economy.audit_ok()
+            if au:
+                bad.append({"tick": k, "audit": au})
+            r = s.snapshot()
+            d = sum(r[x] for x in ("deaths_age", "deaths_starve", "deaths_disease", "deaths_war", "deaths_magic", "deaths_monster",
+                                   "deaths_disaster", "deaths_mana", "deaths_sea", "deaths_cave", "deaths_murder", "deaths_executed"))
+            bal.append(r["fuji_births"] + r["natural_births"] - d - r["pop"])
+    ms = np.array(ms)
+    wars = sum(1 for r in s.nations.rel.values() if r["war"])
+    print(json.dumps({"準備": notes, "ticks": a.ticks, "ms_mean": round(float(ms.mean()), 1), "ms_p95": round(float(np.percentile(ms, 95)), 1),
+                      "ms_max": round(float(ms.max()), 1), "max_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024),
+                      "検算のずれ": bad, "人口収支": sorted(set(bal)), "航海": s.ocean.stats["voyages"] - v0, "海の交易の代金": round(s.ocean.stats["trade_paid"], 2),
+                      "戦争中": wars, "戦い": s.combat.stats["battles"], "掘った体積": round(s.underground.stats["dug"] - ug0, 1),
+                      "地下にいる人": s.underground.summary_people(), "魔法の発明": sum(1 for k in s.tech.first if k in (14, 15, 16, 17, 18, 21, 31, 41)),
+                      "交易の荷": {g: round(s.economy.log.stats[f"arrived_{g}"], 1) for g in ("food", "wood", "tools")},
+                      "情報": s.info.summary()["情報"], "組織": s.orgs.summary()["組織"], "犯罪": s.law.summary()["盗み"]}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

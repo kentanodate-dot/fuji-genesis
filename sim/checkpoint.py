@@ -34,4 +34,4 @@ def load(path: str | Path):
         d = pickle.load(f)
     if d.get("version") != VERSION:
         raise ValueError(f"保存の形式が違う（{d.get('version')}）")
-    return d["sim"]
+    return d["sim"].upgrade()                              # 古い保存は足りない欄・モジュールを補う

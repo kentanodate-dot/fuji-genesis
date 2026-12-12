@@ -56,6 +56,9 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
     return lab
 
 
+# 欄を広げる・足す時に -1（なし）で埋める人の欄
+NEG_FIELDS = ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere", "died_t", "lang2",
+              "friend", "rival", "spouse")
 # 事件の種類（記録したモジュール）と、種類ごとの重要度の初期値（1 普通・2 大事・3 歴史的）。明示した level が優先
 EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家", "sim.economy": "経済", "sim.firms": "経済", "sim.logistics": "物流",
               "sim.tech": "技術", "sim.magic": "魔法", "sim.ecology": "生態", "sim.monsters": "魔物", "sim.combat": "戦闘",
@@ -170,12 +173,36 @@ class Sim:
             apply_legacy(self, legacy)
             self.settle.base_cap, self.settle.base_regen = self.world.food_cap.copy(), self.world.regen.copy()
 
+    def upgrade(self):
+        """古い保存を今の形にする: 足りない人の欄・モジュールを既定の値で足す（今ある中身は変えない）。"""
+        for f, dt in self.FIELDS.items():
+            if not hasattr(self, f):
+                setattr(self, f, np.full(self.cap, -1 if f in NEG_FIELDS else 0, dt))
+        for f, (k, dt) in self.MATRIX.items():
+            if not hasattr(self, f):
+                setattr(self, f, np.zeros((self.cap, k), dt))
+        from .underground import Underground
+        from .transport import Transport
+        from .info import Info
+        from .orgs import Orgs
+        from .life import Life
+        from .law import Law
+        for name, cls in (("underground", Underground), ("transport", Transport), ("info", Info), ("orgs", Orgs),
+                          ("lifeai", Life), ("law", Law)):
+            if not hasattr(self, name):
+                setattr(self, name, cls(self))
+                if name == "lifeai":
+                    a = np.nonzero(self.alive[: self.n])[0]
+                    for i in a:
+                        self.lifeai.desire_only(int(i))          # 生きている人の欲望だけ（関係は無いところから）
+        return self
+
     # ---- 配列 ----
     def _grow(self, new_cap: int):
         """配列を広げる（ID は配列の番号のまま。中身はそのまま移す）。"""
         for f, dt in self.FIELDS.items():
             old = getattr(self, f)
-            fill = -1 if f in ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere", "died_t", "lang2") else 0
+            fill = -1 if f in NEG_FIELDS else 0
             a = np.full(new_cap, fill, dt)
             a[: old.size] = old
             setattr(self, f, a)
