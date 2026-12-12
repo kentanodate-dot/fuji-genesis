@@ -37,10 +37,7 @@ class TestLaw(unittest.TestCase):
     def test_law_depends_on_government(self):
         lw, n = self.s.law, self.n
         n["gov"] = {**n["gov"], "power": 0.9, "voice": 0.1}
-        self.assertFalse(lw.law(n)["death_penalty"])                    # 死刑は承認待ちなので既定で無効
-        LW.DEATH_PENALTY_ENABLED = True
-        self.addCleanup(setattr, LW, "DEATH_PENALTY_ENABLED", False)
-        n["law_key"] = None
+        self.assertTrue(LW.DEATH_PENALTY_ENABLED)                       # 死刑はプロデューサー承認済み
         hard = dict(lw.law(n))
         n["gov"] = {**n["gov"], "power": 0.2, "voice": 0.9}
         soft = dict(lw.law(n))
@@ -86,8 +83,6 @@ class TestLaw(unittest.TestCase):
         s.jealousy[a] = 1.0
         s.rival[a] = b
         self.guards(len(self.ad))
-        LW.DEATH_PENALTY_ENABLED = True                                 # （実装の確認のため有効にする。既定は無効）
-        self.addCleanup(setattr, LW, "DEATH_PENALTY_ENABLED", False)
         self.n["law_key"] = None
         self.n["gov"] = {**self.n["gov"], "power": 0.9, "voice": 0.1}  # 死刑のある国
         s.x[b], s.y[b] = s.x[a], s.y[a]                                  # 相手が近くにいる
@@ -99,6 +94,12 @@ class TestLaw(unittest.TestCase):
         self.assertEqual(int(s.cause[b]), 11)                           # 死因「殺人」
         if not s.alive[a]:
             self.assertEqual(int(s.cause[a]), 12)                       # 捕まれば死刑（死因「刑死」）
+            ev = [e["text"] for e in s.events if e.get("person") == a]
+            k1 = next(k for k, x in enumerate(ev) if "を殺した" in x)
+            k2 = next(k for k, x in enumerate(ev) if "裁かれた" in x)
+            k3 = next(k for k, x in enumerate(ev) if "死刑" in x)
+            self.assertTrue(k1 < k2 < k3)                               # 罪 → 裁判 → 判決と執行（因果の順）
+            self.assertEqual(sum("死刑" in x for x in ev), 1)           # 二重に執行しない
         self.balance()
         self.ok()
 

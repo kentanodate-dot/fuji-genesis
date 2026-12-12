@@ -71,6 +71,8 @@
   <h2>神（信仰の多い順）</h2><table id="gods"></table>
   <h2>文明</h2><table id="civ"></table>
   <h2>注目の人物</h2><div id="people"></div>
+  <h2>終焉の生存者（名簿）</h2><div id="roster"></div>
+  <h2>転生した生存者</h2><div id="reborn"></div>
   <div id="card"></div>
 </div>
 <div id="fps"></div>
@@ -148,6 +150,8 @@ function updateSide() {
   rows("nations", stats.nations.slice(0, 8).map((n) => [`${n.name}（${n.gov || "?"}）`, n.pop.toLocaleString()]));
   rows("species", Object.entries(stats.species).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => [k, v.toLocaleString()]));
   rows("gods", stats.gods.slice(0, 5).map((g) => [g.name + (g.state !== "活動" ? `（${g.state}）` : ""), g.faith]));
+  $("roster").innerHTML = (stats.end_roster || []).length ? stats.end_roster.slice(0, 12).map((r) => `<div>${esc(r.name)}（${esc(r.species)}）</div>`).join("") : '<div class="k">まだ決まっていない</div>';
+  $("reborn").innerHTML = (stats.reborn || []).length ? stats.reborn.slice(0, 12).map((r) => `<div>★ ${esc(r.name)}</div>`).join("") : '<div class="k">いない</div>';
   rows("civ", [["発明", stats.tech.inventions], ["船", stats.ocean["船"]], ["地下都市", stats.underground["地下都市"]], ["鉄道", stats.transport["鉄道（開通/工事中）"]]]);
 }
 function drawDensity(st) {
