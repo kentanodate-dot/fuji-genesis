@@ -158,6 +158,8 @@ class Sim:
         self.lifeai = Life(self)                           # 生活 AI（self.life は寿命の配列）
         from .law import Law
         self.law = Law(self)
+        from .climate import Climate
+        self.climate = Climate(self)
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -187,8 +189,9 @@ class Sim:
         from .orgs import Orgs
         from .life import Life
         from .law import Law
+        from .climate import Climate
         for name, cls in (("underground", Underground), ("transport", Transport), ("info", Info), ("orgs", Orgs),
-                          ("lifeai", Life), ("law", Law)):
+                          ("lifeai", Life), ("law", Law), ("climate", Climate)):
             if not hasattr(self, name):
                 setattr(self, name, cls(self))
                 if name == "lifeai":
@@ -339,7 +342,8 @@ class Sim:
             self.spawn_fuji()
             self.next_birth += FIXED["fuji_birth_interval_s"]
         w = self.world
-        w.tick()
+        self.climate.step()
+        w.tick(self.climate.factor)                       # 四季と気候で植物の回復が変わる
         if self._scent is None or self.ticks % 30 == 0:
             self._scent = box_blur(w.food, PARAMS["sight"])
         idx = np.nonzero(self.alive[: self.n])[0]
@@ -538,7 +542,7 @@ class Sim:
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
                 "underground": self.underground.summary(), "deaths_cave": self.underground.stats["deaths_cave"],
-                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "law": self.law.summary(),
+                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "law": self.law.summary(), "climate": self.climate.summary(),
                 "deaths_murder": self.law.stats["deaths_murder"], "deaths_executed": self.law.stats["deaths_executed"],
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}
