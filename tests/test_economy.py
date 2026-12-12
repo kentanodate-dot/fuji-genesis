@@ -121,7 +121,7 @@ class TestEconomy(unittest.TestCase):
         dsts = s.economy.firms._routes(st, same_cur=False)
         if not dsts:
             self.skipTest("取引相手がいない")
-        vals = {(b["id"], g): -5.0 for b in dsts for g in ("food", "wood", "tools")}
+        vals = {(b["id"], g): -1e6 for b in dsts for g in ("food", "wood", "tools")}   # どの道筋も大きく損をした記憶
         F.EPS, eps = 0.0, F.EPS
         try:
             self.assertIsNone(s.economy.firms._pick(st, dsts, vals))     # 損をした道筋しかなければ商売しない（撤退）

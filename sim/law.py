@@ -25,7 +25,7 @@ BANDIT_STATE = 15
 BOUNTY = 20.0                   # 賞金（食料の値段 × この値）
 NEAR = 6                        # 被害者は犯人の近く（このマス数以内）にいる人だけ
 GANG_DIST = 30                  # 盗賊団になるのは、互いに近くにいる追放者だけ
-DEATH_PENALTY_ENABLED = False   # 死刑は明示の承認がまだないので既定で無効（ユーザーの判断待ち）。実装とテストは残す
+DEATH_PENALTY_ENABLED = True    # 死刑はプロデューサー承認済み（GPT_DECISION:011-DEATH-PENALTY、2026-12-12）。国の法で有無が違う（一律ではない）
 
 
 class Law:
@@ -133,11 +133,13 @@ class Law:
             s.event(f"{n['name']}で {i} が{kind}の罪で裁かれた", person=i, nation=nid)
         if kind == "殺人":
             if L["death_penalty"]:
+                if not s.alive[i]:
+                    return                                      # 二重の刑の執行はしない
                 s.alive[i] = False
                 s.mark_dead(np.array([i]), 12)
                 self.stats["executed"] += 1
                 self.stats["deaths_executed"] += 1
-                s.event(f"{n['name']}で殺人の罪で {i} が死刑になった", person=i, nation=nid, level=2)
+                s.event(f"{n['name']}で殺人の罪で {i} が死刑になった（判決と執行）", person=i, nation=nid, level=2)
                 return
             return self._jail(i, L["violence"] * 3)
         sev = L["violence"] if kind == "強盗" else L["theft"]

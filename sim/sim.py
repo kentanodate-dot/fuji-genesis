@@ -166,6 +166,9 @@ class Sim:
         self.lineage = Lineage(self)
         from .fantasy import Fantasy
         self.fantasy = Fantasy(self)
+        from .survivors import Survivors
+        self.survivors = Survivors(self)
+        self.display_names: dict[int, str] = {}           # 転生した人の表示名（終焉の生存者の名前）
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -198,8 +201,12 @@ class Sim:
         from .climate import Climate
         from .lineage import Lineage
         from .fantasy import Fantasy
+        from .survivors import Survivors
+        if not hasattr(self, "display_names"):
+            self.display_names = {}
         for name, cls in (("underground", Underground), ("transport", Transport), ("info", Info), ("orgs", Orgs),
-                          ("lifeai", Life), ("law", Law), ("climate", Climate), ("lineage", Lineage), ("fantasy", Fantasy)):
+                          ("lifeai", Life), ("law", Law), ("climate", Climate), ("lineage", Lineage), ("fantasy", Fantasy),
+                          ("survivors", Survivors)):
             if not hasattr(self, name):
                 setattr(self, name, cls(self))
                 if name == "lifeai":

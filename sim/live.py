@@ -259,6 +259,9 @@ class Live:
                 "tech": {"inventions": s.tech.stats["inventions"]}, "births_fuji": int(s.stats["fuji_births"]),
                 "births_natural": int(s.settle.stats["natural_births"]), "ocean": s.ocean.summary(), "underground": s.underground.summary(),
                 "transport": s.transport.summary(), "endtimes": s.endtimes.summary(),
+                "end_roster": [{"soul": r["soul"], "name": r["name"] or r["default_name"], "species": r["species"]}
+                               for r in s.survivors.roster],                       # この期の終焉の生存者（判定の後）
+                "reborn": [{"person": f"S{N}-P{i}", "name": nm} for i, nm in s.display_names.items() if s.alive[i]],   # 確定転生した人
                 "roads": [[int(sl[a]["x"]), int(sl[a]["y"]), int(sl[b]["x"]), int(sl[b]["y"])] for a, b in s.economy.log.roads
                           if sl[a]["alive"] and sl[b]["alive"]],
                 "ruins": [{"id": r["id"], "kind": r["kind"], "x": int(r["x"]), "y": int(r["y"])} for r in getattr(s, "ruins", [])][:300]}
@@ -363,6 +366,8 @@ class Live:
         self.events()                                      # 締めの処理が足した事件も公開してから
         _crash("after_finalize")
         write_history(self.out, s)
+        from .seasons import write_roster
+        write_roster(self.out, s)
         maps.write(self.out, s, "end")
         _crash("after_history")
         trim_histories(s)
