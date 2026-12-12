@@ -287,7 +287,7 @@ class Nations:
             return self._set_gov(n, ng, "革命が起きた", int(pop))
         brave = adults[(s.bravery[adults] > 0.8) & (adults != n["leader"])]
         if u > 0.45 and g["power"] >= 0.5 and brave.size and r < 0.15:
-            usurper = int(brave[np.argmax(s.ability[brave, G.F_COMBAT] + s.rng.random(brave.size))])
+            usurper = int(brave[np.argmax(s.ability[brave, G.F_COMBAT] + s.desire[brave, 1] * 30 + s.rng.random(brave.size))])   # 支配欲の強い人
             self.stats["coups"] += 1
             n["legit"] = 0.3
             return self._set_gov(n, {"select": "実力", "power": 0.8, "voice": round(max(0.0, g["voice"] - 0.2), 1)}, "クーデターが起きた", usurper)

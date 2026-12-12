@@ -81,9 +81,11 @@ class Sim:
               "gen": np.int16,  # 混血の世代（純血 0）
               "lang": np.int16, "lang2": np.int16,  # 主な言葉・2 つ目の言葉（-1 なし）
               "aboard": bool,  # 船の上（航海中）
-              "ug": np.int32, "ug_lv": np.int8}  # 地下にいる所（坑道の地域の番号 + 1、0 は地上）・階層
+              "ug": np.int32, "ug_lv": np.int8,  # 地下にいる所（坑道の地域の番号 + 1、0 は地上）・階層
+              "friend": np.int64, "rival": np.int64, "spouse": np.int64,  # 人間関係（-1 なし）
+              "trauma": np.float32, "jealousy": np.float32, "goal_met": bool}
     MATRIX = {"ranks": (len(G.FIELDS), np.int8), "exp": (len(G.FIELDS), np.float32), "ability": (len(G.FIELDS), np.float32),
-              "job_exp": (len(G.JOBS), np.float32), "blood": (7, np.float32)}  # 血の割合（基本の 7 種族）
+              "job_exp": (len(G.JOBS), np.float32), "blood": (7, np.float32), "desire": (4, np.float32)}  # 欲望（金銭・支配・名誉・知識）  # 血の割合（基本の 7 種族）
 
     def __init__(self, seed: int, cap: int = 20000, legacy: dict | None = None):
         """legacy を渡すと、前のシーズンの世界を引き継いだ新しいシーズン（人口 0・原始時代）になる。"""
@@ -148,6 +150,8 @@ class Sim:
         self.info = Info(self)
         from .orgs import Orgs
         self.orgs = Orgs(self)
+        from .life import Life
+        self.lifeai = Life(self)                           # 生活 AI（self.life は寿命の配列）
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -196,9 +200,14 @@ class Sim:
         self.language.born(i, mother)
         self.aboard[i] = False
         self.ug[i] = 0
+        self.goal_met[i] = False
         self.age[i] = age_years * YEAR
         self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
         self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
+        self.friend[i] = self.rival[i] = self.spouse[i] = -1
+        lifeai = getattr(self, "lifeai", None)
+        if lifeai is not None:
+            lifeai.born(i)                                   # 欲望（性格から。生活 AI の乱数は本体と別）
         self.talent[i] = self.rng.integers(0, 6)  # （旧）0 狩り 1 採集 2 農 3 建築 4 研究 5 統率
         self.mother[i], self.father[i] = mother, father
         self.born_t[i] = self.t
@@ -318,6 +327,9 @@ class Sim:
             self.transport.step()
             self.info.step()
             self.orgs.step()
+            self.lifeai.step()
+            if self.ticks % (CHECK_TICKS * 10) == 0:
+                self.lifeai.check_goals()
             self.language.step()
             self.ecology.step()
             self.monsters.step()
@@ -494,6 +506,6 @@ class Sim:
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
                 "underground": self.underground.summary(), "deaths_cave": self.underground.stats["deaths_cave"],
-                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(),
+                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(),
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

@@ -174,7 +174,10 @@ def write_history(out: Path, sim):
                  "mother": f"S{N}-P{s.mother[i]}" if s.mother[i] >= 0 else None, "father": f"S{N}-P{s.father[i]}" if s.father[i] >= 0 else None,
                  "settlement": f"S{N}-ST{h}" if st else None, "nation": f"S{N}-N{st['nation']}" if st and st.get("nation", -1) >= 0 else None,
                  "weapon": f"I{int(s.weapon[i])}" if s.weapon[i] >= 0 else None, "kills": int(s.kills[i]),
-                 "hero": i in s.legends.heroes, "job": int(s.job[i])})
+                 "hero": i in s.legends.heroes, "job": int(s.job[i]),
+                 "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i]),                    # 人生の目標（生活 AI）
+                 "spouse": f"S{N}-P{s.spouse[i]}" if s.spouse[i] >= 0 else None,
+                 "friend": f"S{N}-P{s.friend[i]}" if s.friend[i] >= 0 else None})
         for it in s.equipment.items:                            # 装備と魔物の全履歴（引き継ぎでは最近の分だけになる）
             put({"kind": "item", "id": f"I{it['id']}", "name": it.get("name"), "kind_of": it["kind"], "mat": it["mat"], "q": it["q"],
                  "alive": it["alive"], "where": list(it["where"]), "history": it["history"]})
