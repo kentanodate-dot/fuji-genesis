@@ -59,8 +59,9 @@ def _read(p: Path) -> dict:
 
 
 class Admin:
-    def __init__(self, live: Path, state: Path, himari: Path | None = None, logs: list[Path] | None = None, tests: Path | None = None, clock=time.time):
-        self.live, self.state, self.himari = live, state, himari
+    def __init__(self, live: Path, state: Path, himari: Path | None = None, logs: list[Path] | None = None, tests: Path | None = None, clock=time.time,
+                 alerts: Path | None = None):
+        self.live, self.state, self.himari, self.alerts = live, state, himari, alerts
         self.logs, self.tests = logs or [], tests
         state.mkdir(parents=True, exist_ok=True)
         self.auth = Auth(state, clock)
@@ -137,7 +138,7 @@ class Admin:
         return new
 
     def status(self) -> dict:
-        d = ST.collect(self.live, self.himari, self.logs, self.tests)
+        d = ST.collect(self.live, self.himari, self.logs, self.tests, self.alerts)
         d["next_season"] = _read(self.live / "next_season.json") or None
         return d
 
@@ -255,6 +256,7 @@ def main():
     ap.add_argument("--state", default="data/admin")
     ap.add_argument("--log", action="append", default=[])
     ap.add_argument("--tests", default=None)
+    ap.add_argument("--alerts", default=None, help="録画の監視の通知（alerts.jsonl）")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8850)
     ap.add_argument("--add-token", choices=["viewer", "operator", "producer"])
@@ -266,7 +268,7 @@ def main():
     if not ipaddress.ip_address(a.host).is_loopback:
         raise SystemExit("管理画面は 127.0.0.1 だけで動かす（外から見るときは SSH のトンネルなどで）")
     adm = Admin(Path(a.live).resolve(), Path(a.state).resolve(), Path(a.himari).resolve() if a.himari else None,
-                [Path(x) for x in a.log], Path(a.tests) if a.tests else None)
+                [Path(x) for x in a.log], Path(a.tests) if a.tests else None, alerts=Path(a.alerts) if a.alerts else None)
     srv = ThreadingHTTPServer((a.host, a.port), make_handler(adm))
     print(f"http://{a.host}:{a.port}/")
     srv.serve_forever()

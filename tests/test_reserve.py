@@ -96,7 +96,6 @@ class TestReserve(unittest.TestCase):
         f, e, c, F = self.f, self.e, self.c, self.F
         bank = next(b for b in F.banks if b["alive"])
         e.mint(self.nc, ("b", bank), 20.0)                              # 銀行も券を持っている（買った分として裏付けも増やす）
-        c["backing"] += 20.0
         self.drain(0.0)
         f.credit[f.key(("c", c["id"]))] = 0.2                           # 信用が低い
         losses0 = len(bank["losses"])
@@ -145,6 +144,101 @@ class TestReserve(unittest.TestCase):
         e.pay(self.acc, ("t", n), c["cur"], sp)
         self.assertGreaterEqual(f.reserve_ratio(self.acc), RS.MIN_RESERVE - 1e-9)   # 使っても最低の準備率は保つ
         self.ok()
+
+    def test_repeated_low_ratio_is_not_improved_by_the_falling_note(self):
+        f, e, c = self.f, self.e, self.c
+        self.drain(0.1)
+        r0 = f.reserve_ratio(self.acc)
+        f.reserve_step(self.acc)
+        idx1 = e.cur[self.nc]["index"]
+        f.reserve_step(self.acc)                                        # 2 回目の判定
+        self.assertAlmostEqual(f.reserve_ratio(self.acc), r0, places=9)   # 券の価値が下がっても準備率はよく見えない（額面で数える）
+        self.assertTrue(c["note_halt"])
+        self.assertLess(e.cur[self.nc]["index"], e.cur[c["cur"]]["index"])
+        self.assertAlmostEqual(e.cur[self.nc]["index"], idx1, places=9)   # 額面に勝手に戻らない
+        self.ok()
+
+    def test_insufficient_rescue_then_run(self):
+        f, e, c = self.f, self.e, self.c
+        n = f.issuer_nation(self.acc)
+        self.assertIsNotNone(n)
+        n["fiscal"] = "据え置き"
+        n.pop("bankrupt_t", None)
+        self.drain(0.0)                                                 # 準備資産を使い切った後で
+        e.burn(n["cur"], ("t", n), e.bal(("t", n), n["cur"]))
+        e.mint(n["cur"], ("t", n), 1.0)                                 # 国庫がほとんどない
+        f.credit[f.key(("c", c["id"]))] = 0.2
+        self.s.rng = Rng(self.s.rng, 0.0)
+        f.reserve_step(self.acc)
+        self.assertEqual(f.stats.get("rescue_short"), 1)                # 救済しきれない
+        self.assertGreaterEqual(f.stats["note_runs"], 1)                # そのまま取り付けへ
+        self.ok()
+
+    def test_run_pays_all_holders_pro_rata_and_covers_every_account(self):
+        f, e, c, F = self.f, self.e, self.c, self.F
+        bank = next(b for b in F.banks if b["alive"])
+        g = next(o for o in self.s.orgs.list if o["alive"])
+        for acc, v in ((("b", bank), 30.0), (("o", g), 10.0)):
+            e.mint(self.nc, acc, v)
+        holders = [h for h in f.note_holders() if e.bal(h, self.nc) > 1e-9]
+        self.assertAlmostEqual(sum(e.bal(h, self.nc) for h in holders), e.money_total(self.nc), places=6)   # 全口座を払い戻しの対象に
+        self.drain(0.1)
+        before = {id(h[1]): e.bal(h, self.nc) for h in holders}
+        paid0 = {id(h[1]): sum(e.bal(h, cur) * e.fx(cur, c["cur"]) for cur in list(h[1].get("wallet", {})) if cur != self.nc and f.convertible(cur)) for h in holders}
+        f.redeem_everyone(self.acc)
+        shares = []
+        for h in holders:
+            got = sum(e.bal(h, cur) * e.fx(cur, c["cur"]) for cur in list(h[1].get("wallet", {})) if cur != self.nc and f.convertible(cur)) - paid0[id(h[1])]
+            shares.append(got / before[id(h[1])])
+        self.assertLess(max(shares) - min(shares), 1e-6)                # 按分: 全員が同じ割合
+        self.assertLess(max(shares), 1.0)
+        self.assertEqual(e.money_total(self.nc), 0.0)
+        self.ok()
+
+    def test_regulated_dividend_and_branch_transfer_keep_the_ratio(self):
+        f, e, c, F = self.f, self.e, self.c, self.F
+        n = f.issuer_nation(self.acc)
+        n["fin_reg"] = True
+        self.drain(0.25)
+        F._dividend(c, 1e9)                                             # 配当で使い切ろうとしても
+        self.assertGreaterEqual(f.reserve_ratio(self.acc), RS.MIN_RESERVE - 1e-9)
+        other = next(m for m in self.s.nations.list if m["alive"] and m.get("cur") is not None and m["id"] != n["id"])
+        dst = next(st for st in self.s.nations.sts(other) if st.get("econ", 0) >= 2)
+        c["multinational"], c["branches"] = True, [other["id"]]
+        f.book_branch(c, dst, 1e9)                                      # 国外支部への振り替えでも
+        self.assertGreaterEqual(f.reserve_ratio(self.acc), RS.MIN_RESERVE - 1e-9)
+        self.ok()
+
+    def test_chain_bank_loss_can_trigger_a_bank_run(self):
+        f, e, c, F = self.f, self.e, self.c, self.F
+        bank = next(b for b in F.banks if b["alive"] and sum(b["deposits"].values()) > 0)
+        deps = sum(bank["deposits"].values())
+        e.mint(self.nc, ("b", bank), deps)                              # 預金と同じだけ券を持つ銀行
+        self.drain(0.0)
+        f.credit[f.key(("c", c["id"]))] = 0.2
+        self.s.rng = Rng(self.s.rng, 0.99)
+        runs0 = F.stats["bank_runs"]
+        f.reserve_step(self.acc)
+        self.assertGreaterEqual(f.stats.get("chain_bank_losses", 0), 1)
+        F._run_check(bank)                                              # 損が預金の 3 割を超えれば、その銀行にも取り付け
+        self.assertEqual(F.stats["bank_runs"], runs0 + 1)
+        self.ok()
+
+    def test_failure_then_save_restore(self):
+        f, c = self.f, self.c
+        self.drain(0.0)
+        f.credit[f.key(("c", c["id"]))] = 0.2
+        self.s.rng = Rng(self.s.rng, 0.99)
+        f.reserve_step(self.acc)
+        self.assertFalse(c["alive"])
+        self.s.rng = self.s.rng.rng
+        b = pickle.loads(pickle.dumps(self.s))                          # 破綻の後の保存と復元
+        self.assertFalse(b.economy.firms.companies[c["id"]]["alive"])
+        for _ in range(120):
+            self.s.step()
+            b.step()
+        self.assertEqual(self.s.finance.stats, b.finance.stats)
+        self.assertEqual(b.economy.audit_ok(), {})
 
     def test_save_restore_same_result_with_active_notes(self):
         a = self.s

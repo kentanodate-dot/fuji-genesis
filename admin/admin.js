@@ -37,6 +37,7 @@ async function refresh() {
     $("cost").innerHTML = kv([["月", c.month], ["使った額", c.spent_yen == null ? "—" : `${Number(c.spent_yen).toFixed(2)} 円`], ["上限", `${c.cap_yen} 円（${c.stop_at_yen} 円で定型へ）`],
       ["接続", c.mode], ["記録", c.broken ? "壊れている（有料停止）" : "正常", c.broken ? "bad" : "ok"]]);
     $("errs").textContent = `${d.errors.count} 件\n` + d.errors.last.join("\n");
+    $("alerts").textContent = (d.alerts || []).map((r) => `${new Date(r.t * 1000).toLocaleString("ja-JP")} ${r.msg}`).join("\n") || "なし";
     const n = d.next_season; nextId = n && n.status === "提案中" ? n.id : null;
     $("next").textContent = n ? `${n.status}: ${JSON.stringify(n.settings)}（提案 ${n.by}${n.decided_by ? "・判断 " + n.decided_by : ""}）` : "提案なし";
     $("approve").hidden = $("reject").hidden = role !== "producer" || !nextId;

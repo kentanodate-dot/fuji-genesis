@@ -107,10 +107,23 @@ def control(live: Path) -> dict:
             "backup_req": c.get("backup", 0), "backup_done": d.get("backup", 0), "backup_file": d.get("backup_file")}
 
 
-def collect(live: Path, himari: Path | None, logs: list[Path], tests: Path | None) -> dict:
+def alerts(path: Path | None, n: int = 10) -> list[dict]:
+    """録画の監視などからの通知（新しい順に n 件）。"""
+    if not path or not path.exists():
+        return []
+    rows = []
+    for ln in path.read_text(encoding="utf-8").splitlines()[-n:]:
+        try:
+            rows.append(json.loads(ln))
+        except json.JSONDecodeError:
+            continue
+    return rows[::-1]
+
+
+def collect(live: Path, himari: Path | None, logs: list[Path], tests: Path | None, alerts_path: Path | None = None) -> dict:
     out = {"t": round(time.time(), 1), "system": system(live), "data_mb": du_mb(live),
            "live": proc(f"--out {live.parent}") or proc(str(live)), "himari_proc": proc("tools.himari_loop") or proc("himari"),
-           "world": world(live), "cost": cost(himari), "errors": errors(logs), "control": control(live)}
+           "world": world(live), "cost": cost(himari), "errors": errors(logs), "control": control(live), "alerts": alerts(alerts_path)}
     if tests and tests.exists():
         out["tests"] = _read(tests)
     return out

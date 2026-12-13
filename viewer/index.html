@@ -97,7 +97,22 @@ addEventListener("resize", fit); fit();
 if (innerWidth <= 720) $("side").classList.add("closed");          // スマホでは集計を閉じておく（重ならない）
 $("toggleSide").onclick = () => $("side").classList.toggle("closed");
 
-function img(url) { return new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url + "?t=" + Date.now(); }); }
+// 画像は毎回読み捨てる（同じ URL・キャッシュなし・前の画像は close で手放す。長時間でブラウザに溜めない）
+async function img(url, old) {
+  try {
+    const r = await fetch(url, { cache: "no-store" }); if (!r.ok) return old || null;
+    const b = await createImageBitmap(await r.blob());
+    if (old && old.close) old.close();
+    return b;
+  } catch { return old || null; }
+}
+// 監視用の心拍（?hb=1 の時だけ）: 描いた回数・描いた世界の seq・JS のメモリ・DOM の数をタイトルに出す（監督が読む。公開には影響しない）
+const HB = new URLSearchParams(location.search).has("hb");
+let drawn = 0;
+if (HB) setInterval(() => {
+  const heap = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e5) / 10 : -1;
+  document.title = `hb|${drawn}|${lastSeq}|${heap}|${document.getElementsByTagName("*").length}|${Date.now()}`;
+}, 2000);
 async function getJSON(url) {
   try { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) return null; offline = 0; return await r.json(); }
   catch { offline++; return null; }                         // 再接続: 次の回にまた読む
@@ -107,7 +122,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 async function pollState() {
   const st = await getJSON("/data/state.json");
   if (st && st.seq !== lastSeq) {
-    if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png"); prev = null; follow = null; banner(`第${st.season}期が始まった`); }
+    if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png", terrain); prev = null; follow = null; banner(`第${st.season}期が始まった`); }
     prev = cur; cur = st; curAt = performance.now(); lastSeq = st.seq; lastWall = st.wall;
     drawDensity(st); updateBar(); updatePeople();
   }
@@ -118,7 +133,7 @@ async function pollState() {
 async function pollStats() {
   const s = await getJSON("/data/stats.json"); if (s) { stats = s; updateSide(); }
   const se = await getJSON("/data/series.json"); if (se) { series = se; drawChart(); }
-  territory = await img("/data/territory.png");
+  territory = await img("/data/territory.png", territory);
 }
 let lastLine = null;
 async function pollTalk() {                                      // ひまりの実況（字幕と画面の切り替え）
@@ -225,7 +240,7 @@ function lerpPos(id, b, key) {
 }
 let frames = 0, fpsAt = performance.now(), autoPick = 0;
 function frame() {
-  frames++;
+  frames++; drawn++;
   const now = performance.now();
   if (now - fpsAt > 1000) { $("fps").textContent = `${frames} fps`; frames = 0; fpsAt = now; }
   ctx.fillStyle = "#0b1016"; ctx.fillRect(0, 0, cv.width, cv.height);

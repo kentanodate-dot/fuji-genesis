@@ -28,7 +28,14 @@ PERSONA = Path.home() / "services/td-stream/memory/himari.md"     # 既存の人
 VOICE = {"engine": "aivis", "speaker": 1878365376, "pitch": -0.15}   # 既存の声（コハク・少し低め。boei3 と同じ）
 MONTH_YEN = 3000.0
 STOP_AT = 0.95
-PRICE = {"in_usd_per_1k": 0.00015, "out_usd_per_1k": 0.0006, "fx_yen_per_usd": 160.0}   # 契約の単価（暫定。実際の値は API 次第）
+# 文章の生成のモデル（GPT_DECISION:014-COMMENTARY-MODEL: 防衛王3の実況で実際に使っていたモデルをそのまま使う）
+# 確認元（読み取りのみ）: boei3/ctl/gpt.py の CHEAP = "gpt-6-luna"（OpenAI の Responses API・reasoning の effort は none）。
+#   12/10〜12/12 の配信で実況の文（雑談の候補・コメント返し）を作った呼び出しが data/learn.sqlite の api の記録にある（最後 12/12 05:47）。
+#   12/09 の版（ctl/host.py）は gpt-6.1-terra で実況の文を作っていた（報告に記載）。声（AivisSpeech）とは別
+MODEL = {"provider": "openai", "api": "responses", "model": "gpt-6-luna", "reasoning_effort": "none", "max_output_tokens": 120}
+# 単価は防衛王3の設定（ctl/common.py の PRICES、100 万トークンあたり 入力 0.05・出力 0.25・キャッシュ 0.005 ドル）を 1000 あたりに直した値。
+# 公式の料金とは照合していない（暫定）。為替も暫定
+PRICE = {"in_usd_per_1k": 0.00005, "out_usd_per_1k": 0.00025, "cache_usd_per_1k": 0.000005, "fx_yen_per_usd": 160.0}
 RESERVE_TOKENS = (600, 80)          # 呼ぶ前の見積もり（入力・出力のトークン数）
 CALL_TIMEOUT_S = 10.0
 DEDUPE_S = 60
@@ -55,7 +62,8 @@ def _atomic(path: Path, obj):
 
 
 def yen(usage: dict) -> float:
-    return (usage.get("in", 0) / 1000 * PRICE["in_usd_per_1k"] + usage.get("out", 0) / 1000 * PRICE["out_usd_per_1k"]) * PRICE["fx_yen_per_usd"]
+    return (usage.get("in", 0) / 1000 * PRICE["in_usd_per_1k"] + usage.get("cached", 0) / 1000 * PRICE.get("cache_usd_per_1k", 0.0)
+            + usage.get("out", 0) / 1000 * PRICE["out_usd_per_1k"]) * PRICE["fx_yen_per_usd"]
 
 
 class Budget:
@@ -91,6 +99,26 @@ class Budget:
             m = self.month()
             self.data[m] = round(self.data.get(m, 0.0) + actual, 4)
             _atomic(self.path, self.data)
+
+
+def openai_llm(client=None):
+    """実接続の文章の生成（MODEL の設定で呼ぶ）。プロデューサーの承認と FG_HIMARI_REAL=1 が揃うまで実際には呼ばない。
+    鍵は環境変数で渡す（リポジトリ・報告には書かない）。client は試験用の模擬（Responses API と同じ形）。"""
+    def call(system: str, user: str, timeout: float) -> tuple[str, dict]:
+        c = client if client is not None else _real_client()
+        r = c.responses.create(model=MODEL["model"], instructions=system, input=user, max_output_tokens=MODEL["max_output_tokens"],
+                               reasoning={"effort": MODEL["reasoning_effort"]}, timeout=timeout)
+        u = r.usage
+        cached = getattr(getattr(u, "input_tokens_details", None), "cached_tokens", 0) or 0
+        return (r.output_text or "").strip(), {"in": u.input_tokens - cached, "cached": cached, "out": u.output_tokens}
+    return call
+
+
+def _real_client():
+    if os.environ.get("FG_HIMARI_REAL") != "1":
+        raise RuntimeError("実接続は承認まで使わない（FG_HIMARI_REAL=1 が必要）")
+    from openai import OpenAI                                             # 承認後に入れる（今の環境には入っていない）
+    return OpenAI()
 
 
 def mock_llm(system: str, user: str, timeout: float) -> tuple[str, dict]:

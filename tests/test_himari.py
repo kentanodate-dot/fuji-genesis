@@ -1,5 +1,6 @@
 """ひまりの実況のテスト（GPT_TASK:012-4・013-2）。外部 API はモック。skip しない。"""
 import json
+import os
 import shutil
 import tempfile
 import time
@@ -110,6 +111,35 @@ class TestHimari(unittest.TestCase):
         self.assertNotIn("やまだ", audit)                                  # 名前は残さない
         self.assertEqual(h.who("やまだ太郎"), self.make().who("やまだ太郎"))   # 安定した識別子（鍵はファイル・非公開）
         self.assertEqual((self.d / ".himari_key").stat().st_mode & 0o777, 0o600)
+
+    def test_commentary_model_from_defense3_with_fake_client_and_no_real_call(self):
+        sent = []
+
+        class Usage:
+            input_tokens, output_tokens = 700, 30
+            input_tokens_details = type("D", (), {"cached_tokens": 200})()
+
+        class Client:
+            class responses:
+                @staticmethod
+                def create(**kw):
+                    sent.append(kw)
+                    return type("R", (), {"output_text": "模擬の実況", "usage": Usage()})()
+        self.assertEqual((HC.MODEL["provider"], HC.MODEL["model"], HC.MODEL["reasoning_effort"]), ("openai", "gpt-6-luna", "none"))
+        h = self.make(llm=HC.openai_llm(Client()))
+        h.feed([ev(1, "国ができた", nation=1)], now=1.0)
+        line = h.speak()
+        self.assertEqual(sent[0]["model"], "gpt-6-luna")                   # 防衛王3と同じモデル・同じ呼び方
+        self.assertEqual(sent[0]["reasoning"], {"effort": "none"})
+        self.assertEqual(line["mode"], "実接続")
+        want = HC.yen({"in": 500, "cached": 200, "out": 30})
+        self.assertEqual(line["cost_yen"], round(want, 4))                 # 実際のトークン数（キャッシュを分けて）× 単価 × 為替（4 桁で記録）
+        h2 = self.make(llm=HC.openai_llm())                                 # 承認と FG_HIMARI_REAL=1 が無いので実際には呼ばない
+        os.environ.pop("FG_HIMARI_REAL", None)
+        spent0 = h2.budget.spent()
+        h2.feed([ev(2, "国が滅んだ", nation=2)], now=2.0)
+        self.assertIn("生成に失敗", h2.speak()["how"])                      # 無料の定型へ
+        self.assertEqual(h2.budget.spent(), spent0)                        # 費用は増えない
 
     def test_existing_settings_are_reused_not_changed(self):
         self.assertEqual(HC.VOICE["speaker"], 1878365376)

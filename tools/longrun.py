@@ -1,11 +1,13 @@
-"""統合の長時間試験の監督（GPT_TASK:013-5。隔離した作業コピーで動かす。VPS のサービス・配信・公開には触れない）。
+"""統合の長時間試験の監督（GPT_TASK:013-5・014。隔離した作業コピーで動かす。VPS のサービス・配信・公開には触れない）。
 
 同時に動かすもの（どれも 127.0.0.1・ファイルだけ）:
 - 本体（sim.live、実時間）… 落ちたら --resume で自動で再開（障害注入: 決めた時刻に SIGKILL）
-- 観戦画面のサーバー（viewer/serve.py）と録画（Xvfb＋Chromium＋FFmpeg、720p30、10 分ごとに区切り、最近の 3 本だけ残す）
-- 博物館の同期（30 分ごと museum.build）
-- ひまり（モック。15 秒ごとに事件を読んで話す。時計をずらして月跨ぎを起こす）
-- 監視（60 秒ごと: 各プロセスの CPU・メモリ、ディスク、状態の新しさ、seq・eseq の進み、事件の重複・欠落、エラーの数）→ metrics.jsonl
+- 観戦画面のサーバーと録画（Xvfb＋Chromium＋FFmpeg、720p30、10 分ごとに区切り、最近の 3 本と 1 時間ごとの静止画を残す）
+- 録画の監視と自動復旧（tools/watchdog.py、5 秒ごと。ページの心拍・Chromium・FFmpeg・世界の新しさ・ディスク）
+- 博物館の同期（30 分ごと）・ひまり（モック。時計をずらして月跨ぎ）
+- 監視の記録（60 秒ごと）→ metrics.jsonl（本体・Chromium のプロセスごとの RSS/PSS・JS のメモリ・DOM・システムのメモリ・
+  ディスク・状態の新しさ・事件の重複と欠落・録画・監視の状態）
+障害注入（意図したもの）は kills / page_crashes に記録し、予期しない停止（restarts・監視の検知）と分けて数える。
   .venv/bin/python -m tools.longrun --checkpoint /tmp/fg_s1_119h.pkl.gz --out /tmp/fg_long --hours 24
 """
 from __future__ import annotations
@@ -19,12 +21,13 @@ import sys
 import time
 from pathlib import Path
 
+from tools import watchdog as WD
+
 ROOT = Path(__file__).resolve().parent.parent
 PY = str(ROOT / ".venv/bin/python")
 CHROME = sorted(Path.home().glob(".cache/ms-playwright/chromium-*/chrome-linux64/chrome"))
-PORT = 8831
-DISP = ":94"
 SEG_S = 600
+WATCH_S = 5
 
 
 def ps(pid):
@@ -45,6 +48,13 @@ def tree_cpu(pattern):
     return round(c, 1), round(r)
 
 
+def mem_avail_mb():
+    for ln in Path("/proc/meminfo").read_text().splitlines():
+        if ln.startswith("MemAvailable"):
+            return int(ln.split()[1]) // 1024
+    return None
+
+
 class Run:
     def __init__(self, a):
         self.a = a
@@ -53,9 +63,17 @@ class Run:
         self.live_dir = self.out / "live" / f"seed{a.seed}"
         self.procs: dict[str, subprocess.Popen] = {}
         self.t0 = time.time()
-        self.kills = []
+        self.kills, self.page_crashes = [], []
         self.restarts = 0
+        self.disp, self.port, self.dbg = a.display, a.port, a.debug_port
+        self.url = f"http://127.0.0.1:{self.port}/?hb=1"
         self.log = open(self.out / "longrun.log", "a", encoding="utf-8")
+        self.alerts = self.out / "alerts.jsonl"
+        self.recording = True
+        self.judge = WD.Judge()
+        self.rec = WD.Recovery(self)
+        self.last_view = None
+        self.last_hb = None
 
     def note(self, msg):
         try:
@@ -69,6 +87,23 @@ class Run:
                                             start_new_session=True, **kw)
         self.note(f"起動 {name} pid={self.procs[name].pid}")
 
+    def stop(self, name):
+        p = self.procs.get(name)
+        if p is None:
+            return
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+
+    def alive(self, name):
+        p = self.procs.get(name)
+        return p is not None and p.poll() is None
+
     def start_live(self, resume=False):
         if resume:
             cmd = [PY, "-m", "sim.live", "--seed", str(self.a.seed), "--out", str(self.out / "live"), "--resume", str(self.live_dir / "state.pkl.gz")]
@@ -76,25 +111,107 @@ class Run:
             cmd = [PY, "-m", "sim.live", "--seed", str(self.a.seed), "--out", str(self.out / "live"), "--from-checkpoint", self.a.checkpoint]
         self.start("live", cmd)
 
-    def start_record(self):
-        subprocess.Popen(["Xvfb", DISP, "-screen", "0", "1280x720x24", "-nolisten", "tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
+    # ---------- 録画（Xvfb・Chromium・FFmpeg） ----------
+    def start_xvfb(self):
+        self.procs["xvfb"] = subprocess.Popen(["Xvfb", self.disp, "-screen", "0", "1280x720x24", "-nolisten", "tcp"], stdout=subprocess.DEVNULL,
+                                              stderr=subprocess.DEVNULL, start_new_session=True)
         time.sleep(1)
-        prof = self.out / "chrome"
-        env = {**os.environ, "DISPLAY": DISP}
-        self.start("chrome", [str(CHROME[-1]), "--no-sandbox", "--kiosk", "--window-size=1280,720", "--window-position=0,0",
-                              f"--user-data-dir={prof}", "--disable-dev-shm-usage", "--no-first-run", "--enable-unsafe-swiftshader", "--test-type",
-                              "--disable-infobars", "--lang=ja", "--disable-translate", "--disable-features=Translate,TranslateUI",
-                              f"http://127.0.0.1:{PORT}/"], env=env)
-        time.sleep(5)
+
+    def start_chrome(self):
+        env = {**os.environ, "DISPLAY": self.disp}
+        self.start("chrome", [self.a.chrome or str(CHROME[-1]), "--no-sandbox", "--kiosk", "--window-size=1280,720", "--window-position=0,0",
+                              f"--user-data-dir={self.out / 'chrome'}", "--disable-dev-shm-usage", "--no-first-run", "--enable-unsafe-swiftshader",
+                              "--test-type", "--disable-infobars", "--lang=ja", "--disable-translate", "--disable-features=Translate,TranslateUI",
+                              f"--remote-debugging-port={self.dbg}", "--remote-debugging-address=127.0.0.1", self.url], env=env)
+
+    def start_ffmpeg(self):
         rec = self.out / "rec"
         rec.mkdir(exist_ok=True)
+        nums = [int(p.stem.split("_")[1]) for p in rec.glob("seg_*.*") if p.stem.split("_")[1].isdigit()]
+        start = max(nums) + 1 if nums else 0                               # 起こし直しても番号を上書きしない
         self.start("ffmpeg", ["ffmpeg", "-v", "error", "-y", "-f", "x11grab", "-draw_mouse", "0", "-framerate", "30", "-video_size", "1280x720",
-                              "-i", DISP, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-r", "30", "-f", "segment",
-                              "-segment_time", str(SEG_S), "-reset_timestamps", "1", str(rec / "seg_%04d.mp4")])
+                              "-i", self.disp, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-r", "30", "-f", "segment",
+                              "-segment_time", str(SEG_S), "-segment_start_number", str(start), "-reset_timestamps", "1", str(rec / "seg_%04d.mp4")])
 
+    # 復旧の操作（watchdog.Recovery から呼ばれる）
+    def reload(self):
+        ok = WD.cdp_reload(self.dbg, self.url)
+        self.note(f"監視: ページを読み直した（{'成功' if ok else '失敗'}）")
+        return ok
+
+    def restart_chrome(self):
+        self.stop("chrome")
+        self.start_chrome()
+        self.note("監視: Chromium を起こし直した")
+        return True
+
+    def restart_ffmpeg(self):
+        if not self.recording:
+            return False
+        self.stop("ffmpeg")
+        self.start_ffmpeg()
+        self.note("監視: 録画（FFmpeg）を起こし直した")
+        return True
+
+    def stop_recording(self):
+        if self.recording:
+            self.recording = False
+            self.stop("ffmpeg")
+            self.note("監視: ディスクの空きが危険なので録画を止めた")
+        return True
+
+    def alert(self, msg):
+        WD.write_alert(self.alerts, msg)
+        self.note(f"通知: {msg}")
+
+    def free_gb(self):
+        if self.a.fake_free_gb is not None:
+            return self.a.fake_free_gb
+        st = os.statvfs(str(self.out))
+        return st.f_bavail * st.f_frsize / 1e9
+
+    def watch(self):
+        """5 秒ごと: 心拍・プロセス・世界の新しさ・ディスクを見て、必要なら復旧する。"""
+        pages = WD.cdp_pages(self.dbg, timeout=2.0)
+        hb = None
+        for t in pages or []:
+            hb = WD.parse_title(t.get("title", "")) or hb
+        self.last_hb = hb or self.last_hb
+        live_seq = None
+        try:
+            live_seq = json.loads((self.live_dir / "state.json").read_text(encoding="utf-8"))["seq"]
+        except (OSError, ValueError, KeyError):
+            pass
+        v = self.judge.observe(hb, live_seq, chrome_alive=self.alive("chrome"), ffmpeg_alive=self.alive("ffmpeg") or not self.recording,
+                               free_gb=self.free_gb())
+        n0 = len(self.rec.events)
+        self.rec.step(v)
+        self.last_view = v
+        for ev in self.rec.events[n0:]:
+            try:
+                with open(self.out / "watchdog.jsonl", "a", encoding="utf-8") as f:
+                    f.write(json.dumps({**ev, "wall": time.strftime("%Y-%m-%d %H:%M:%S"), "intended": self.intended(ev["t"])}, ensure_ascii=False) + "\n")
+            except OSError:
+                pass
+
+    def intended(self, t):
+        """意図した障害注入（本体の SIGKILL・ページの強制終了）の直後 120 秒の出来事か。"""
+        return any(0 <= t - (self.t0 + k) <= 120 for k in self.kills + self.page_crashes)
+
+    def crash_page(self):
+        """意図した障害注入: 描画しているプロセス（renderer）を強制終了する。"""
+        for pid in WD.pids_matching(str(self.out / "chrome")):
+            try:
+                if "--type=renderer" in Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace"):
+                    os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+        self.page_crashes.append(round(time.time() - self.t0))
+        self.note("障害注入: ページ（renderer）を強制終了")
+
+    # ---------- 記録 ----------
     def segments(self):
-        """区切った録画のフレーム数（fps）を測り、最近の 3 本だけ残す（ディスクを守る）。"""
+        """区切った録画のフレーム数（fps）と大きさを測り、1 時間ごとに静止画を残し、最近の 3 本だけ残す（ディスクを守る）。"""
         rec = self.out / "rec"
         segs = sorted(rec.glob("seg_*.mp4"))
         done = segs[:-1]                                   # 最後の 1 本は書きかけ
@@ -109,6 +226,10 @@ class Run:
                 except ValueError:
                     frames = 0
                 meta.write_text(json.dumps({"frames": frames, "fps": round(frames / SEG_S, 2), "bytes": p.stat().st_size}), encoding="utf-8")
+                if int(p.stem.split("_")[1]) % max(1, 3600 // SEG_S) == 0:   # 1 時間ごとに静止画（録画の見本）
+                    (self.out / "samples").mkdir(exist_ok=True)
+                    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "300", "-i", str(p), "-frames:v", "1", "-vf", "scale=640:-1",
+                                    str(self.out / "samples" / f"{time.strftime('%m%d_%H%M')}_{p.stem}.jpg")])
             res.append(json.loads(meta.read_text(encoding="utf-8")))
         for p in done[:-3]:
             p.unlink(missing_ok=True)
@@ -133,6 +254,15 @@ class Run:
                 ids.add(k)
         return {"events": n, "eseq_gaps": gap, "duplicate_ids": dup}
 
+    def chrome_mem(self):
+        by = {}
+        for x in WD.proc_mem(WD.pids_matching(str(self.out / "chrome"))):
+            t = by.setdefault(x["type"], {"n": 0, "rss_mb": 0.0, "pss_mb": 0.0})
+            t["n"] += 1
+            t["rss_mb"] = round(t["rss_mb"] + x["rss_mb"], 1)
+            t["pss_mb"] = round(t["pss_mb"] + x["pss_mb"], 1)
+        return by
+
     def metric(self):
         st = {}
         sp = self.live_dir / "state.json"
@@ -144,10 +274,13 @@ class Run:
                 st = {"state": "読めない"}
         du = subprocess.run(["du", "-sk", str(self.out)], capture_output=True, text=True).stdout.split()
         live_cpu, live_rss = ps(self.procs["live"].pid) if "live" in self.procs else (None, None)
-        m = {"t": round(time.time() - self.t0), "wall": time.strftime("%Y-%m-%d %H:%M:%S"), "live_cpu": live_cpu, "live_rss_mb": live_rss,
-             "chrome": tree_cpu(str(self.out / "chrome")), "ffmpeg": tree_cpu("x11grab"), "disk_mb": int(du[0]) // 1024 if du else None,
-             "free_gb": round(os.statvfs(str(self.out)).f_bavail * os.statvfs(str(self.out)).f_frsize / 1e9, 1),
-             "restarts": self.restarts, "kills": self.kills, **st, **self.check_events(), "record": self.segments()}
+        m = {"run_s": round(time.time() - self.t0), "wall": time.strftime("%Y-%m-%d %H:%M:%S"), "live_cpu": live_cpu, "live_rss_mb": live_rss,
+             "chrome": tree_cpu(str(self.out / "chrome")), "chrome_mem": self.chrome_mem(), "ffmpeg": tree_cpu(f"-i {self.disp}"),
+             "mem_avail_mb": mem_avail_mb(), "disk_mb": int(du[0]) // 1024 if du else None, "free_gb": round(self.free_gb(), 1),
+             "restarts": self.restarts, "kills": self.kills, "page_crashes": self.page_crashes, **st, **self.check_events(), "record": self.segments(),
+             "hb": self.last_hb, "view": {k: self.last_view[k] for k in ("state", "problems")} if self.last_view else None,
+             "recoveries": sum(1 for e in self.rec.events if e["kind"] == "操作"), "detections": sum(1 for e in self.rec.events if e["kind"] == "検知"),
+             "gave_up": self.rec.gave_up, "recording": self.recording}
         hp = self.out / "himari" / "commentary.json"
         if hp.exists():
             try:
@@ -157,25 +290,36 @@ class Run:
                 pass
         mp = self.out / "museum" / "current.json"
         if mp.exists():
-            m["museum_gen"] = json.loads(mp.read_text(encoding="utf-8")).get("gen")
+            try:
+                m["museum_gen"] = json.loads(mp.read_text(encoding="utf-8")).get("gen")
+            except (OSError, ValueError):
+                pass
         with open(self.out / "metrics.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(m, ensure_ascii=False) + "\n")
         return m
 
+    # ---------- 全体 ----------
     def run(self):
         a = self.a
+        if self.free_gb() < a.min_free_gb:
+            self.note(f"開始しない: ディスクの空き {self.free_gb():.1f}GB が {a.min_free_gb}GB 未満")
+            return 2
         self.start_live(resume=(self.live_dir / "state.pkl.gz").exists())
         time.sleep(20)
-        self.start("viewer", [PY, "viewer/serve.py", "--data", str(self.live_dir), "--port", str(PORT)])
+        self.start("viewer", [PY, "viewer/serve.py", "--data", str(self.live_dir), "--port", str(self.port)])
         time.sleep(2)
-        self.start_record()
+        self.start_xvfb()
+        self.start_chrome()
+        time.sleep(5)
+        self.start_ffmpeg()
         month_end = time.mktime((2026, 12, 31, 23, 59, 0, 0, 0, -1))
         offset = month_end - (time.time() + a.month_cross_h * 3600)        # ひまりの時計をずらして、a.month_cross_h 時間後に月が替わる
-        self.start("himari", [PY, "-m", "tools.himari_loop", "--live", str(self.live_dir), "--port", str(PORT), "--out", str(self.out / "himari"),
+        self.start("himari", [PY, "-m", "tools.himari_loop", "--live", str(self.live_dir), "--port", str(self.port), "--out", str(self.out / "himari"),
                               "--clock-offset", str(offset)])
-        next_museum = time.time() + 60
+        next_museum, next_metric = time.time() + 60, time.time() + 60
         end = self.t0 + a.hours * 3600
         kill_at = self.t0 + a.kill_after_h * 3600
+        crash_at = sorted(self.t0 + h * 3600 for h in a.page_crash_at_h)
         while time.time() < end:
             p = self.procs["live"]
             if time.time() >= kill_at and not self.kills:
@@ -183,31 +327,33 @@ class Run:
                 self.kills.append(round(time.time() - self.t0))
                 self.note("障害注入: 本体を SIGKILL")
                 time.sleep(2)
+            if crash_at and time.time() >= crash_at[0]:
+                crash_at.pop(0)
+                self.crash_page()
             if p.poll() is not None:
                 self.restarts += 1
                 self.note(f"本体が止まった（code={p.returncode}）→ --resume で再開")
                 self.start_live(resume=True)
+            try:
+                self.watch()
+            except Exception as ex:                                        # 監視の不具合で監督は止めない（記録する）
+                self.note(f"監視の例外: {type(ex).__name__}: {ex}")
             if time.time() >= next_museum:
                 r = subprocess.run([PY, "-m", "museum.build", "--src", str(self.live_dir), "--out", str(self.out / "museum")], cwd=ROOT,
                                    capture_output=True, text=True)
                 self.note(f"博物館の同期 code={r.returncode} {r.stdout.strip()[:120]} {r.stderr.strip()[-200:]}")
                 next_museum = time.time() + 1800
-            try:
-                self.metric()
-            except OSError as ex:                                          # ディスク満杯などでも監督は止まらない（記録して続ける）
-                self.disk_errors = getattr(self, "disk_errors", 0) + 1
+            if time.time() >= next_metric:
                 try:
+                    self.metric()
+                except OSError as ex:                                      # ディスク満杯などでも監督は止まらない（記録して続ける）
                     self.note(f"監視の記録に失敗（{ex.strerror}）。続ける")
-                except OSError:
-                    pass
-            time.sleep(60)
+                next_metric = time.time() + 60
+            time.sleep(WATCH_S)
         self.note("終了")
-        for name, p in self.procs.items():
-            try:
-                os.killpg(p.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-        subprocess.run(["pkill", "-f", f"Xvfb {DISP}"])
+        for name in list(self.procs):
+            self.stop(name)
+        return 0
 
 
 def main():
@@ -217,9 +363,16 @@ def main():
     ap.add_argument("--seed", type=int, default=4)
     ap.add_argument("--hours", type=float, default=24.0)
     ap.add_argument("--kill-after-h", type=float, default=6.0)
+    ap.add_argument("--page-crash-at-h", type=float, nargs="*", default=[])
     ap.add_argument("--month-cross-h", type=float, default=2.0)
+    ap.add_argument("--min-free-gb", type=float, default=30.0)
+    ap.add_argument("--display", default=":94")
+    ap.add_argument("--port", type=int, default=8831)
+    ap.add_argument("--debug-port", type=int, default=9223)
+    ap.add_argument("--chrome", default=None, help="試験用: Chromium の実行ファイル（復旧の失敗の注入に使う）")
+    ap.add_argument("--fake-free-gb", type=float, default=None, help="試験用: ディスクの空きをこの値として監視する")
     a = ap.parse_args()
-    Run(a).run()
+    sys.exit(Run(a).run())
 
 
 if __name__ == "__main__":

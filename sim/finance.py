@@ -319,7 +319,7 @@ class Finance(CurrencyMixin, ReserveMixin):
             return
         br = c.setdefault("branch_acc", {}).setdefault(str(nid), {"nation": nid, "company": c["id"], "wallet": {}, "alive": True,
                                                                   "t": s.t, "profit": 0.0, "name": f"{c['name']}の{s.nations.list[nid]['name']}支部"})
-        v = e.pay(("c", c), ("x", br), dst["cur"], net)
+        v = e.pay(("c", c), ("x", br), dst["cur"], min(net, self.spendable(("c", c), dst["cur"])))   # 規制: 準備率を保てる額まで
         br["profit"] += v
         self.stats["branch_booked"] += v
 
@@ -426,7 +426,7 @@ class Finance(CurrencyMixin, ReserveMixin):
         lenders = []
         for b in s.economy.firms.banks:
             if b["alive"] and b["cur"] == c:
-                spare = e.bal(("b", b), c) - 0.2 * sum(b["deposits"].values())
+                spare = min(e.bal(("b", b), c) - 0.2 * sum(b["deposits"].values()), self.spendable(("b", b), c))   # 規制: 準備率も保つ
                 lenders.append((spare, ("b", b["id"])))
         for m in s.nations.list:
             if m["alive"] and m is not n and m.get("cur") == c:
@@ -574,7 +574,7 @@ class Finance(CurrencyMixin, ReserveMixin):
         for acc in self.issuers():
             o = acc[1]
             if o.get("note_cur") is not None and o.get("backing", 0) > 1e-9:
-                cov[o["name"]] = round(e.bal(acc, o["cur"]) * e.fx(o["cur"], o["note_cur"]) / o["backing"], 3)
+                cov[o["name"]] = round(self.reserve_ratio(acc), 3)     # 準備率（額面の単位）
         return {"by_currency": {k: {kk: round(v, 3) for kk, v in c.items()} for k, c in self.__dict__.get("cstat", {}).items()},
                 "note_coverage": cov, "reserve_ratio": {acc[1]["name"]: acc[1].get("reserve_ratio") for acc in self.issuers()
                                                         if acc[1].get("note_cur") is not None},

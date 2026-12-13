@@ -1,0 +1,91 @@
+[
+ {
+  "phase": "正常（何もしない）",
+  "detect_s": null,
+  "recover_s": null,
+  "actions": [],
+  "state": "正常",
+  "alerts": []
+ },
+ {
+  "phase": "ページの強制終了",
+  "detect_s": 20.1,
+  "recover_s": 25.1,
+  "actions": [
+   "reload"
+  ],
+  "state": "正常",
+  "alerts": [
+   "録画の画面の異常: 描画の停止"
+  ]
+ },
+ {
+  "phase": "描画の停止（renderer の一時停止）",
+  "detect_s": 20.1,
+  "recover_s": 25.1,
+  "actions": [
+   "restart_chrome"
+  ],
+  "state": "正常",
+  "alerts": [
+   "録画の画面の異常: 描画の停止"
+  ]
+ },
+ {
+  "phase": "通信の停止（サーバーの一時停止 90 秒）",
+  "detect_s": 30.1,
+  "recover_s": 100.1,
+  "actions": [
+   "reload",
+   "restart_chrome"
+  ],
+  "state": "正常",
+  "alerts": [
+   "録画の画面の異常: 通信の停止"
+  ]
+ },
+ {
+  "phase": "正常な静止（本体の一時停止）",
+  "detect_s": null,
+  "recover_s": null,
+  "actions": [],
+  "state": "正常な静止",
+  "alerts": []
+ },
+ {
+  "phase": "復旧の失敗（Chromium が起きない）",
+  "detect_s": 0.0,
+  "recover_s": null,
+  "actions": [
+   "restart_chrome",
+   "restart_chrome",
+   "restart_chrome"
+  ],
+  "state": "Chromium の停止",
+  "alerts": [
+   "録画の画面の異常: Chromium の停止",
+   "自動の復旧に失敗（1 時間に 7 回を超えた）。人の確認が必要"
+  ]
+ },
+ {
+  "phase": "ディスクの空きが少ない（模擬 4GB）",
+  "detect_s": null,
+  "recover_s": null,
+  "actions": [],
+  "state": "正常",
+  "alerts": [
+   "ディスクの空きが 5GB 未満"
+  ]
+ },
+ {
+  "phase": "ディスクの空きが危険（模擬 0.5GB）",
+  "detect_s": null,
+  "recover_s": null,
+  "actions": [],
+  "state": "正常",
+  "alerts": [
+   "ディスクの空きが 1GB 未満。録画を止めた"
+  ],
+  "recording_after": false
+ }
+]

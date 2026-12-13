@@ -1,0 +1,225 @@
+{
+ "modules": 27,
+ "ran": 317,
+ "skipped": 0,
+ "failed_modules": [],
+ "sec": 2046,
+ "rows": [
+  {
+   "module": "test_admin",
+   "ran": 8,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 7
+  },
+  {
+   "module": "test_contract",
+   "ran": 5,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 10
+  },
+  {
+   "module": "test_ecology",
+   "ran": 18,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 147
+  },
+  {
+   "module": "test_economy",
+   "ran": 18,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 170
+  },
+  {
+   "module": "test_finance",
+   "ran": 14,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 81
+  },
+  {
+   "module": "test_fixes011",
+   "ran": 8,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 107
+  },
+  {
+   "module": "test_himari",
+   "ran": 7,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 0
+  },
+  {
+   "module": "test_info",
+   "ran": 7,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 47
+  },
+  {
+   "module": "test_law",
+   "ran": 5,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 109
+  },
+  {
+   "module": "test_legends",
+   "ran": 20,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 191
+  },
+  {
+   "module": "test_life",
+   "ran": 5,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 48
+  },
+  {
+   "module": "test_live",
+   "ran": 16,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 61
+  },
+  {
+   "module": "test_modern",
+   "ran": 8,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 49
+  },
+  {
+   "module": "test_museum",
+   "ran": 8,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 35
+  },
+  {
+   "module": "test_ocean",
+   "ran": 16,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 50
+  },
+  {
+   "module": "test_orgs",
+   "ran": 8,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 106
+  },
+  {
+   "module": "test_peoples",
+   "ran": 14,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 135
+  },
+  {
+   "module": "test_reserve",
+   "ran": 12,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 87
+  },
+  {
+   "module": "test_runtime",
+   "ran": 5,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 20
+  },
+  {
+   "module": "test_science",
+   "ran": 18,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 94
+  },
+  {
+   "module": "test_season",
+   "ran": 18,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 125
+  },
+  {
+   "module": "test_sim",
+   "ran": 35,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 147
+  },
+  {
+   "module": "test_survivors",
+   "ran": 7,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 16
+  },
+  {
+   "module": "test_transport",
+   "ran": 9,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 47
+  },
+  {
+   "module": "test_underground",
+   "ran": 11,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 49
+  },
+  {
+   "module": "test_watchdog",
+   "ran": 7,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 0
+  },
+  {
+   "module": "test_world011",
+   "ran": 10,
+   "ok": true,
+   "skipped": 0,
+   "failed": [],
+   "sec": 109
+  }
+ ]
+}
