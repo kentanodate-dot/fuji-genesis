@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from sim import maps
-from sim.sim import EVENT_TYPE, Sim
+from sim.sim import EVENT_TYPE, EXTRA_EVENT_TYPES, Sim
 
 
 class TestContract(unittest.TestCase):
@@ -23,7 +23,7 @@ class TestContract(unittest.TestCase):
         self.assertTrue(s.events)
         for i, e in enumerate(s.events):
             self.assertEqual(e["id"], f"S{s.season}-E{i}")              # 永続 ID は順番と一致
-            self.assertIn(e["type"], set(EVENT_TYPE.values()) | {"その他"})
+            self.assertIn(e["type"], set(EVENT_TYPE.values()) | EXTRA_EVENT_TYPES | {"その他"})
             self.assertIn(e["level"], (1, 2, 3))
             self.assertIsInstance(e["t"], int)
             if "x" in e:
