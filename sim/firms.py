@@ -317,6 +317,7 @@ class Firms:
         self._invest(c, home)
 
     def _dividend(self, c, amt):
+        amt = min(amt, self.sim.finance.spendable(("c", c), c["cur"]))   # 金融規制: 商会券の準備率を保てる額まで
         for pid, f in c["shares"].items():
             if self.sim.cur[pid] == c["cur"] or self.sim.cash[pid] <= 1e-9:
                 self.stats["dividends"] += self.e.pay(("c", c), ("p", pid), c["cur"], amt * f)
@@ -414,7 +415,8 @@ class Firms:
         for i in poor:  # 引き出し
             self._withdraw(b, i, 4.0 * u)
         self._repay(b)
-        if self.reserves(b) + sum(l["principal"] for l in b["loans"]) > sum(b["deposits"].values()):
+        if self.reserves(b) + sum(l["principal"] for l in b["loans"]) > sum(b["deposits"].values()) and \
+                self.sim.finance.spendable(("b", b), c) >= self.reserves(b) - 1e-9:   # 規制で準備率が足りなければ利息を払わない
             for i, d in list(b["deposits"].items())[:200]:  # 預金の利息（銀行に余裕がある時だけ）
                 v = self.e.pay(("b", b), ("p", i), c, d * DEPOSIT_RATE) if (s.cur[i] == c or s.cash[i] <= 1e-9) else 0.0
                 self.stats["interest"] -= v

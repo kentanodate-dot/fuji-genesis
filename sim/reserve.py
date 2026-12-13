@@ -3,6 +3,9 @@
 - 準備資産: 発行者（銀行・商会）の手元にある、換金できるお金（集落の貨幣・国の通貨・共通通貨。自分や他人の券は入れない）
 - 流通債務: 出した券の残り（裏付けの記録 = 流通量。検算あり）
 - 準備率 = 準備資産 ÷ 流通債務。最低 20%（MIN_RESERVE）
+- 単位: 券の額面は「発行者の通貨 1 単位」。流通債務・準備資産・救済の必要額・払い戻し・銀行の損はすべて額面（発行者の通貨）で数える。
+  券の市場の価値（下落・暴落）は表示と持ち主の評価だけに使い、準備率の計算には使わない（下落で準備率がよく見える循環をなくす）
+- 払い戻しは額面で、取り付けでは持ち主全員に按分（先に来た人だけが得をしない）
 - 準備率が最低を下回ると: 新しい発行を止める・信用が下がる・券の価値が下がる（準備率に応じて。最低で 1 割）
   信用が 0.5 を下回ると取り付け（持ち主が一斉に払い戻しを求める）。払い戻せない分は持ち主の損（銀行なら貸倒れ → 取り付けの連鎖）
   取り付けで払い戻しきれなければ破綻（銀行は破綻、商会は倒産）
@@ -31,12 +34,12 @@ class ReserveMixin:
         return self.sim.economy.cur[cur]["issuer"][0] not in ("b", "c")
 
     def reserve_assets(self, acc) -> float:
-        """換金できる手元のお金を、その発行者の券の単位で数える。"""
+        """換金できる手元のお金を、発行者の通貨（額面の単位）で数える。券の市場の価値は使わない。"""
         e, o = self.sim.economy, acc[1]
-        nc = o.get("note_cur")
-        if nc is None:
+        if o.get("note_cur") is None:
             return 0.0
-        return float(sum(amt * e.fx(c, nc) for c, amt in o["wallet"].items() if amt > 1e-12 and c != nc and self.convertible(c)))
+        base = o["cur"]
+        return float(sum(amt * e.fx(c, base) for c, amt in o["wallet"].items() if amt > 1e-12 and c != o["note_cur"] and self.convertible(c)))
 
     def reserve_ratio(self, acc) -> float:
         liab = acc[1].get("backing", 0.0)
@@ -59,13 +62,23 @@ class ReserveMixin:
         if not self.regulated(acc) or not self.convertible(cur):
             return have
         o = acc[1]
-        need = MIN_RESERVE * o["backing"]                      # 券の単位
-        spare = (self.reserve_assets(acc) - need) * e.fx(o["note_cur"], cur)
+        spare = (self.reserve_assets(acc) - MIN_RESERVE * o["backing"]) * e.fx(o["cur"], cur)   # 額面の単位 → 使う通貨
         return max(0.0, min(have, spare))
 
     # ---------- 払い戻し（一部・全部） ----------
-    def redeem_part(self, issuer, holder, h) -> float:
-        """持ち主の券 h を払い戻す。準備資産から払えるだけ払い、足りない分は持ち主の損（銀行なら貸倒れとして記録）。"""
+    def _pay_par(self, issuer, holder, amount_base) -> float:
+        """額面（発行者の通貨）で amount_base を払う。発行者の通貨から先に、足りなければ他の換金できるお金を為替で。払った額（額面）を返す。"""
+        e, o = self.sim.economy, issuer[1]
+        base, got = o["cur"], 0.0
+        for cur in sorted(o["wallet"], key=lambda c: c != base):
+            if got >= amount_base - 1e-12 or cur == o["note_cur"] or not self.convertible(cur):
+                continue
+            want_ccy = (amount_base - got) * e.fx(base, cur)
+            got += e.pay(issuer, holder, cur, min(e.bal(issuer, cur), want_ccy)) * e.fx(cur, base)
+        return got
+
+    def redeem_part(self, issuer, holder, h, share=1.0) -> float:
+        """持ち主の券 h を回収し、額面の share の割合を払う（取り付けの按分）。足りない分は持ち主の損（銀行なら貸倒れとして記録）。"""
         e, o = self.sim.economy, issuer[1]
         nc = o["note_cur"]
         h = min(h, e.bal(holder, nc))
@@ -73,17 +86,26 @@ class ReserveMixin:
             return 0.0
         e.burn(nc, holder, h)
         o["backing"] -= h
-        got = 0.0
-        for cur in list(o["wallet"]):
-            if got >= h - 1e-9 or cur == nc or not self.convertible(cur):
-                continue
-            got += e.pay(issuer, holder, cur, min(e.bal(issuer, cur), (h - got) * e.fx(nc, cur))) * e.fx(cur, nc)
+        got = self._pay_par(issuer, holder, h * share)
         lost = max(0.0, h - got)
         self.stats["note_redeemed"] += got
         self.stats["note_lost"] += lost
-        if lost > 1e-9 and holder[0] == "b":
-            holder[1]["losses"].append((self.sim.t, lost))      # 連鎖: 持っていた銀行の損 → 取り付けの判定
+        if lost > 1e-9 and holder[0] == "b":                    # 連鎖: 持っていた銀行の損（銀行の通貨に直す）→ 取り付けの判定
+            holder[1]["losses"].append((self.sim.t, lost * e.fx(o["cur"], holder[1]["cur"])))
+            self.stats["chain_bank_losses"] = self.stats.get("chain_bank_losses", 0) + 1
+            holder[1].setdefault("note_loss_t", []).append(self.sim.t)
         return got
+
+    def redeem_everyone(self, issuer) -> float:
+        """持ち主全員の券を、準備資産の範囲で按分して払い戻す。払った額（額面）を返す。"""
+        e, o = self.sim.economy, issuer[1]
+        nc = o["note_cur"]
+        holders = [(h, e.bal(h, nc)) for h in self.note_holders() if h[1] is not o and e.bal(h, nc) > 1e-9]
+        claims = sum(v for _, v in holders)
+        if claims <= 1e-9:
+            return 0.0
+        share = min(1.0, self.reserve_assets(issuer) / claims)
+        return sum(self.redeem_part(issuer, h, v, share) for h, v in holders)
 
     # ---------- 毎回（6 回ごと）の判定 ----------
     def reserve_step(self, acc):
@@ -92,7 +114,7 @@ class ReserveMixin:
         nc = o.get("note_cur")
         if nc is None or not o["alive"]:
             return
-        base = e.cur[o["cur"]]["index"]
+        base = e.cur[o["cur"]]["index"]                         # 券の額面の価値（発行者の通貨と同じ）
         if o.get("backing", 0.0) <= 1e-9:
             e.cur[nc]["index"] = base
             o["note_halt"] = False
@@ -136,10 +158,12 @@ class ReserveMixin:
         if n.get("bankrupt_t", -1e18) > s.t - 30 * 600:
             return False                                           # 破産したばかりの国は救えない
         cur = n["cur"]
-        short = (MIN_RESERVE * 1.001 * o["backing"] - self.reserve_assets(acc)) * e.fx(o["note_cur"], cur)   # 丸めで下回らないよう少しだけ多く
+        short = (MIN_RESERVE * 1.001 * o["backing"] - self.reserve_assets(acc)) * e.fx(o["cur"], cur)   # 額面の単位 → 国の通貨（丸めで下回らないよう少しだけ多く）
         v = e.pay(("t", n), acc, cur, min(short, e.bal(("t", n), cur) * RESCUE_SHARE))
         if v <= 1e-9:
             return False
+        if v < short - 1e-9:
+            self.stats["rescue_short"] = self.stats.get("rescue_short", 0) + 1   # 国庫が足りず、最低の準備率まで戻せなかった
         self.owe("救済融資", (acc[0], o["id"]), ("t", n["id"]), cur, v)
         self.stats["rescues"] = self.stats.get("rescues", 0) + 1
         self.stats["rescue_paid"] = self.stats.get("rescue_paid", 0.0) + v
@@ -153,9 +177,7 @@ class ReserveMixin:
         self.stats["note_runs"] = self.stats.get("note_runs", 0) + 1
         s.event(f"{o['name']}の券に取り付け騒ぎが起きた", **self._place(acc))
         lost0 = self.stats["note_lost"]
-        for h in self.note_holders():
-            if h[1] is not o and e.bal(h, nc) > 1e-9:
-                self.redeem_part(acc, h, e.bal(h, nc))
+        self.redeem_everyone(acc)                                  # 持ち主全員に按分
         if self.stats["note_lost"] - lost0 > 1e-9:                # 払い戻しきれなかった（持ち主に損を出した）→ 破綻
             self.stats["note_failures"] = self.stats.get("note_failures", 0) + 1
             n = self.issuer_nation(acc)

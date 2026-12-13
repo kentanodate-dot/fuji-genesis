@@ -310,7 +310,7 @@ class Orgs:
         s, e = self.sim, self.sim.economy
         cur = a["cur"]
         s.finance.redeem_all(("c", b))                           # 買われる商会の商会券は先に払い戻す
-        price = 0.5 * b["wallet"].get(cur, 0.0)
+        price = min(0.5 * b["wallet"].get(cur, 0.0), s.finance.spendable(("c", a), cur))   # 規制: 買い手の商会券の準備率を保てる額まで
         for holder, frac in list(b["shares"].items()):
             if holder < s.n and (s.cur[holder] == cur or s.cash[holder] <= 1e-9):
                 e.pay(("c", a), ("p", int(holder)), cur, price * frac)

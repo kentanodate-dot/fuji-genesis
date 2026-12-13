@@ -255,7 +255,7 @@ class CurrencyMixin:
             v = e.pay(acc, issuer, mine, e.bal(acc, mine) * NOTE_BUY)
             if v <= 1e-9:
                 continue
-            notes = v * e.fx(mine, nc)
+            notes = v * e.fx(mine, o["cur"])                     # 額面（発行者の通貨 1 単位 = 券 1 枚）
             e.mint(nc, acc, notes)
             o["backing"] = o.get("backing", 0.0) + notes
             self.stats["note_bought"] += notes
@@ -271,10 +271,7 @@ class CurrencyMixin:
         nc = o.get("note_cur")
         if nc is None or o.get("redeemed"):
             return
-        e = self.sim.economy
-        for acc in self.note_holders():
-            if acc[1] is not o and e.bal(acc, nc) > 1e-9:
-                self.redeem_part(issuer, acc, e.bal(acc, nc))      # 足りない分は持ち主の損（銀行なら貸倒れ）
+        self.redeem_everyone(issuer)                               # 準備資産の範囲で全員に按分（足りない分は持ち主の損）
         o["redeemed"] = True
 
     def _key_currency(self):
