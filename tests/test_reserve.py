@@ -96,7 +96,6 @@ class TestReserve(unittest.TestCase):
         f, e, c, F = self.f, self.e, self.c, self.F
         bank = next(b for b in F.banks if b["alive"])
         e.mint(self.nc, ("b", bank), 20.0)                              # 銀行も券を持っている（買った分として裏付けも増やす）
-        c["backing"] += 20.0
         self.drain(0.0)
         f.credit[f.key(("c", c["id"]))] = 0.2                           # 信用が低い
         losses0 = len(bank["losses"])
@@ -181,7 +180,6 @@ class TestReserve(unittest.TestCase):
         g = next(o for o in self.s.orgs.list if o["alive"])
         for acc, v in ((("b", bank), 30.0), (("o", g), 10.0)):
             e.mint(self.nc, acc, v)
-            c["backing"] += v
         holders = [h for h in f.note_holders() if e.bal(h, self.nc) > 1e-9]
         self.assertAlmostEqual(sum(e.bal(h, self.nc) for h in holders), e.money_total(self.nc), places=6)   # 全口座を払い戻しの対象に
         self.drain(0.1)
@@ -216,7 +214,6 @@ class TestReserve(unittest.TestCase):
         bank = next(b for b in F.banks if b["alive"] and sum(b["deposits"].values()) > 0)
         deps = sum(bank["deposits"].values())
         e.mint(self.nc, ("b", bank), deps)                              # 預金と同じだけ券を持つ銀行
-        c["backing"] += deps
         self.drain(0.0)
         f.credit[f.key(("c", c["id"]))] = 0.2
         self.s.rng = Rng(self.s.rng, 0.99)

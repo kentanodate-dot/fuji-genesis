@@ -256,8 +256,7 @@ class CurrencyMixin:
             if v <= 1e-9:
                 continue
             notes = v * e.fx(mine, o["cur"])                     # 額面（発行者の通貨 1 単位 = 券 1 枚）
-            e.mint(nc, acc, notes)
-            o["backing"] = o.get("backing", 0.0) + notes
+            e.mint(nc, acc, notes)                               # 流通債務は mint で増える（economy._note_liability）
             self.stats["note_bought"] += notes
 
     def note_holders(self):

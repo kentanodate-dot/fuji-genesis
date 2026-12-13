@@ -84,8 +84,7 @@ class ReserveMixin:
         h = min(h, e.bal(holder, nc))
         if h <= 1e-9:
             return 0.0
-        e.burn(nc, holder, h)
-        o["backing"] -= h
+        e.burn(nc, holder, h)                                    # 流通債務は burn で減る（economy._note_liability）
         got = self._pay_par(issuer, holder, h * share)
         lost = max(0.0, h - got)
         self.stats["note_redeemed"] += got

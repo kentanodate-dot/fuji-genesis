@@ -76,13 +76,22 @@ class Economy:
         self.cur[c]["minted"] += amt
         self.stats["minted"] += amt
         self.add(dst, c, amt)
+        self._note_liability(c, amt)
 
     def burn(self, c, src, amt):
         amt = min(amt, self.bal(src, c))
         self.add(src, c, -amt)
         self.cur[c]["burned"] += amt
         self.stats["burned"] += amt
+        self._note_liability(c, -amt)
         return amt
+
+    def _note_liability(self, c, v):
+        """銀行券・商会券は、作る・消すと発行者の流通債務（裏付けの記録）も同じだけ増減する（どの経路で消えても記録が合う）。"""
+        iss = self.cur[c]["issuer"]
+        if iss[0] in ("b", "c") and v:
+            o = (self.firms.banks if iss[0] == "b" else self.firms.companies)[iss[1]]
+            o["backing"] = o.get("backing", 0.0) + v
 
     def money_total(self, c) -> float:
         """通貨 c を持っている全員の合計（検証用）。"""

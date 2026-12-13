@@ -243,8 +243,7 @@ class TestFinance(unittest.TestCase):
         self.ok()
         for n in s.nations.list:
             if n["alive"] and n.get("cur") is not None:
-                e.mint(nc, ("t", n), 50.0)                              # 各国が買った分（裏付けも同じだけ増える）
-                b["backing"] += 50.0
+                e.mint(nc, ("t", n), 50.0)                              # 各国が買った分（裏付けは mint で同じだけ増える）
         f._key_currency()
         self.assertEqual(f.key_cur, nc)                                 # 3 か国以上の国庫が持つ → 基軸通貨
         F._fail(b, "試験で")
