@@ -200,7 +200,8 @@ def proc_mem(pids):
         except OSError:
             continue
         kv = {ln.split(":")[0]: int(ln.split()[1]) for ln in roll.splitlines()[1:] if ln.split()[1:2] and ln.split()[1].isdigit()}
-        kind = next((a.split("=", 1)[1] for a in args if a.startswith("--type=")), "browser")
+        full = " ".join(args)                                  # Chromium は自分の引数を 1 つの文字列に書き換えるので、全体から探す
+        kind = full.split("--type=", 1)[1].split()[0] if "--type=" in full else "browser"
         out.append({"pid": pid, "type": kind, "rss_mb": round(kv.get("Rss", 0) / 1024, 1), "pss_mb": round(kv.get("Pss", 0) / 1024, 1)})
     return out
 
