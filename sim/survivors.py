@@ -122,11 +122,17 @@ class Survivors:
         if ok:
             r = next(x for x in self.roster if x["soul"] == soul)
             r["name"] = nm
+            r["named_by"] = name_kind(by)                       # 命名元（視聴者・運営）。実況は名前の由来を作らずこれを見る
         return ok, why
 
     def records(self):
         return [{"kind": "end_survivor", "judge_t": self.judge_t, "rule": self.rule, **{k: v for k, v in r.items() if k != "local"}}
                 for r in self.roster]
+
+
+def name_kind(by: str) -> str:
+    """命名した人の種類（個人は残さない）: 視聴者（ひまりのコメントの HMAC の識別子）か運営か。"""
+    return "視聴者" if str(by).startswith("viewer-") else "運営"
 
 
 def reserve(souls: dict, roster: list[dict], births: int) -> dict:

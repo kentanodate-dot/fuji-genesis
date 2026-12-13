@@ -298,7 +298,8 @@ def make_legacy(sim) -> dict:
         i = r["local"]
         v = perm_souls.setdefault(key, {"lives": [r["person"]], "hero_count": 0})
         v.update(survivor=f"S{season}", ranks=s.ranks[i].copy(), exp=s.exp[i].copy(), job=int(s.job[i]), lang=int(s.lang[i]),
-                 lang2=int(s.lang2[i]), display_name=r["name"], default_name=r["default_name"])
+                 lang2=int(s.lang2[i]), display_name=r["name"], default_name=r["default_name"],
+                 name_source=r.get("named_by") if r["name"] else None)
         if v.get("deified"):
             r["conflict"] = "神格化と確定転生の競合（判断待ち）"
     roster = surv.records() if surv is not None else []
@@ -461,8 +462,11 @@ class Inheritance:
             s.ranks[i] = v["ranks"]                             # 前世の才能（＝成長率）を引き継ぐ。能力・経験は 0 から
         self.stats["reincarnated"] += 1
         if guaranteed:
-            name = v.get("display_name") or self._late_name(k) or v.get("default_name")
+            late = self._late_name(k)
+            name = v.get("display_name") or late or v.get("default_name")
+            src = v.get("name_source") if v.get("display_name") else (self._late_source(k) if late else "既定")
             s.display_names[int(i)] = name
+            s.__dict__.setdefault("name_source", {})[int(i)] = src or "運営"
             self.stats["guaranteed_born"] = self.stats.get("guaranteed_born", 0) + 1
             s.event(f"【転生速報】終焉を生き延びた魂（{k}）が「{name}」として富士山に生まれた", person=int(i), level=3)
         else:
@@ -478,12 +482,21 @@ class Inheritance:
         audit.append({"t": int(self.sim.t), "soul": soul, "name": nm, "by": by, "ok": ok, "why": why})
         if not ok:
             return ok, why
+        from .survivors import name_kind
         r = next(x for x in roster if x["soul"] == soul)
         if soul in self.assigned:
             r["later_name"] = nm
+            r["later_named_by"] = name_kind(by)
             return True, "転生の後に付いた名前として記録した"
         r["name"] = nm
+        r["named_by"] = name_kind(by)
         return True, why
+
+    def _late_source(self, k):
+        for r in getattr(self, "roster_prev", []):
+            if r["soul"] == k and r.get("name"):
+                return r.get("named_by", "運営")
+        return None
 
     def _late_name(self, k):
         """名簿の命名（前の期の名簿の名前）。転生の時に名前がなければ None（既定の名前で生まれる）。"""

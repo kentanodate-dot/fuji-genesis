@@ -36,11 +36,22 @@ MODEL = {"provider": "openai", "api": "responses", "model": "gpt-6-luna", "reaso
 # 単価は防衛王3の設定（ctl/common.py の PRICES、100 万トークンあたり 入力 0.05・出力 0.25・キャッシュ 0.005 ドル）を 1000 あたりに直した値。
 # 公式の料金とは照合していない（暫定）。為替も暫定
 PRICE = {"in_usd_per_1k": 0.00005, "out_usd_per_1k": 0.00025, "cache_usd_per_1k": 0.000005, "fx_yen_per_usd": 160.0}
-RESERVE_TOKENS = (600, 80)          # 呼ぶ前の見積もり（入力・出力のトークン数）
+RESERVE_TOKENS = (1800, 80)         # 呼ぶ前の見積もり（入力・出力のトークン数。人格の文 約 1330 字を含む）
 CALL_TIMEOUT_S = 10.0
 DEDUPE_S = 60
 QUEUE_MAX = 20
 NAME_CMD = re.compile(r"^!名前\s+(\d+)-(\d+)\s+(.{1,40})$")
+# 何を話すか（GPT_DECISION:014-COMMENTARY-BIRTH）: 富士山の出生ごと（現実 1 分に 1 人）と、大きな事件（戦争・災害・英雄の誕生など）だけ
+BIG_WORDS = re.compile(r"戦争|宣戦|開戦|講和|滅亡|建国|噴火|地震|津波|洪水|干ばつ|疫病|飢饉|大災害|英雄|勇者|魔王|神格化|神器|ドラゴン|恐慌|破産|革命|独立")
+BIRTH_FRESH_S = 180       # 出生はこの秒数より古くなったら、まとめて 1 言にする（遅れて追いかけない）
+BIRTH_BACKLOG = 3         # 出生がこれより多くたまったら、古い分はまとめる
+BLESS = {                 # 命名済み・転生の人は名前を尊重する（ボケない・由来を作らない）。生成を使わない定型
+    "視聴者": "「{name}」さんが富士山に生まれました。みんなが付けてくれた名前です。どんな人生を歩むのでしょう",
+    "運営": "「{name}」さんが富士山に生まれました。どんな人生を歩むのでしょう。栄光あれ",
+    "既定": "「{name}」が、終焉を生き延びた魂として富士山に生まれました。どんな人生を歩むのでしょう。栄光あれ",
+    "英雄の魂": "前の時代の英雄の魂を宿して「{name}」さんが生まれました。栄光あれ",
+}
+BIRTH_TEMPLATE = "「{name}」さん、富士山からいらっしゃい。{species}の新しい仲間です"   # 普通の出生の生成が使えない時（ボケなし）
 
 TEMPLATES = {
     "転生": "速報。終焉を生き延びた魂が、また生まれてきた。{text}",
@@ -151,6 +162,7 @@ class Himari:
         self.recent = {tuple(json.loads(k)): v for k, v in st.get("recent", {}).items()}
         self.seen_posts = set(st.get("seen_posts", []))
         self.lines_n = st.get("lines_n", 0)
+        self.spoken_persons = list(st.get("spoken_persons", []))    # 出生を話した人（転生速報と二重に話さない・再起動しても）
         self.lines: list[dict] = []
 
     # ---------- 永続化 ----------
@@ -173,55 +185,114 @@ class Himari:
     def save(self):
         _atomic(self.out / "himari_state.json", {"cursor": self.cursor, "queue": self.queue,
                                                  "recent": {json.dumps(list(k), ensure_ascii=False): v for k, v in self.recent.items()},
-                                                 "seen_posts": sorted(self.seen_posts)[-5000:], "lines_n": self.lines_n})
+                                                 "seen_posts": sorted(self.seen_posts)[-5000:], "lines_n": self.lines_n,
+                                                 "spoken_persons": self.spoken_persons[-2000:]})
 
     def _audit(self, rec):
         with open(self.out / "himari_audit.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
     # ---------- 事件の取り込み ----------
+    @staticmethod
+    def big(e) -> bool:
+        """大きな事件（戦争・災害・英雄の誕生など）: 重要度 3、または重要度 2 で大きな出来事の言葉を含む。"""
+        return e.get("level", 1) >= 3 or (e.get("level", 1) >= 2 and bool(BIG_WORDS.search(e.get("text", ""))))
+
     def feed(self, events: list[dict], now: float | None = None):
         now = self.clock() if now is None else now
         for e in events:
             if e.get("eseq", 0) <= self.cursor:
                 continue                               # すでに読んだ（再起動しても重複しない）
             self.cursor = max(self.cursor, e.get("eseq", 0))
-            flash = "【転生速報】" in e.get("text", "")
-            if e.get("level", 1) < 2 and not flash:
+            if e.get("type") == "出生":
+                if e.get("person") in self.spoken_persons:
+                    continue
+                self.queue.append({**e, "_flash": False, "_birth": True, "_t": now})
                 continue
+            flash = "【転生速報】" in e.get("text", "")
+            if not flash and not self.big(e):
+                continue                               # 平時の細かい事件は話さない（出生と大きな事件だけ）
             key = (e.get("type"), e.get("settlement") or e.get("nation") or e.get("person"))
             if not flash and now - self.recent.get(key, -1e9) < DEDUPE_S:
                 continue
             self.recent[key] = now
-            self.queue.append({**e, "_flash": flash, "_t": now})
-        self.queue.sort(key=lambda e: (not e["_flash"], -e.get("level", 1), -e["_t"]))
-        top = [e for e in self.queue if e["_flash"] or e.get("level", 1) >= 3]          # 重要な速報はあふれさせない
-        rest = [e for e in self.queue if not (e["_flash"] or e.get("level", 1) >= 3)]
-        self.queue = top + rest[: max(0, QUEUE_MAX - len(top))]
+            self.queue.append({**e, "_flash": flash, "_birth": False, "_t": now})
+        self._order()
         self.save()
 
+    def _order(self):
+        """速報・重要度 3 → 大きな事件 → 出生（出生は生まれた順）。速報と出生はあふれさせない。"""
+        rank = lambda e: 0 if e["_flash"] else 1 if e.get("level", 1) >= 3 else 3 if e.get("_birth") else 2
+        key = lambda e: (rank(e), e.get("eseq", 0) if e.get("_birth") else -e["_t"])
+        keep = [e for e in self.queue if rank(e) != 2]
+        mid = sorted([e for e in self.queue if rank(e) == 2], key=key)[:QUEUE_MAX]
+        self.queue = sorted(keep + mid, key=key)
+
     # ---------- 話す ----------
+    def _generate(self, prompt, fallback) -> tuple[str, str, dict, float]:
+        """有料の生成（予約 → 精算）。予算が足りない・壊れている・失敗した時は無料の定型。"""
+        est = yen({"in": RESERVE_TOKENS[0], "out": RESERVE_TOKENS[1]})
+        if not self.budget.reserve(est):
+            why = "予算の記録が壊れている" if self.budget.broken else "予算の上限の手前"
+            return fallback, f"定型（{why}）", {}, 0.0
+        try:
+            text, usage = self.llm(self.persona, prompt, CALL_TIMEOUT_S)
+            cost = yen(usage)
+            self.budget.settle(est, cost)                # 実際のトークン数で精算
+            return text, "生成", usage, cost
+        except Exception as ex:                          # 失敗・時間切れ: 予約を戻して定型文
+            self.budget.settle(est, 0.0)
+            return fallback, f"定型（生成に失敗: {type(ex).__name__}）", {}, 0.0
+
+    def _birth_line(self, e) -> tuple[str, str, dict, float]:
+        name, kind, src = e.get("name", ""), e.get("birth_kind", "通常"), e.get("name_source", "自動")
+        if kind != "通常":                               # 命名済み・転生: 名前を尊重する（ボケない・生成しない）
+            key = "英雄の魂" if kind == "英雄の魂の転生" else (src if src in BLESS else "運営")
+            return BLESS[key].format(name=name), "出生（祝福・定型）", {}, 0.0
+        prompt = (f"富士山から「{name}」（{e.get('species', '')}）が生まれた。名前の音や響きだけに軽くボケて、1 文で迎えて。"
+                  "名前の意味・由来・家族・未来の出来事は作らない。名前は変えない。")
+        return self._generate(prompt, BIRTH_TEMPLATE.format(name=name, species=e.get("species", "")))
+
+    def _pop(self):
+        """次に話すもの。たまった古い出生はまとめて 1 つにする（鮮度）。"""
+        e = self.queue.pop(0)
+        if not e.get("_birth"):
+            return e, None
+        births = [e] + [x for x in self.queue if x.get("_birth")]
+        now = self.clock()
+        stale = [x for x in births if x.get("birth_kind", "通常") == "通常" and (now - x["_t"] > BIRTH_FRESH_S)]
+        if len(births) > BIRTH_BACKLOG:
+            stale = [x for x in births[:-1] if x.get("birth_kind", "通常") == "通常"]
+        if len(stale) >= 2 and e in stale:
+            ids = {id(x) for x in stale}
+            self.queue = [x for x in self.queue if id(x) not in ids]
+            return e, stale
+        return e, None
+
     def speak(self) -> dict | None:
         if not self.queue:
             return None
-        e = self.queue.pop(0)
+        e, merged = self._pop()
         how, usage, cost = "", {}, 0.0
-        if e["_flash"]:
-            text, how = TEMPLATES["転生"].format(text=e["text"]), "速報（定型）"
-        else:
-            est = yen({"in": RESERVE_TOKENS[0], "out": RESERVE_TOKENS[1]})
-            if self.budget.reserve(est):
-                try:
-                    text, usage = self.llm(self.persona, f"事件: {e['text']}\n（この事件の文にある事実だけを使い、1 文で反応して）", CALL_TIMEOUT_S)
-                    cost = yen(usage)
-                    self.budget.settle(est, cost)        # 実際のトークン数で精算
-                    how = "生成"
-                except Exception as ex:                  # 失敗・時間切れ: 予約を戻して定型文
-                    self.budget.settle(est, 0.0)
-                    text, how = TEMPLATES.get(e.get("type"), "{text}").format(text=e["text"]), f"定型（生成に失敗: {type(ex).__name__}）"
+        if merged:
+            names = "・".join(f"「{x.get('name', '')}」" for x in merged[:5]) + ("ほか" if len(merged) > 5 else "")
+            text, how = f"この間に {len(merged)} 人が富士山から生まれました。{names}", "出生（まとめ・定型）"
+            self.spoken_persons.extend(x.get("person") for x in merged)
+        elif e.get("_birth"):
+            text, how, usage, cost = self._birth_line(e)
+            self.spoken_persons.append(e.get("person"))
+        elif e["_flash"]:
+            dup = next((x for x in self.queue if x.get("_birth") and x.get("person") == e.get("person")), None)
+            if dup is not None:                          # 転生速報と同じ人の出生 → 出生として（名前を尊重して）1 回だけ話す
+                self.queue.remove(dup)
+                text, how, usage, cost = self._birth_line(dup)
+                e = dup
             else:
-                why = "予算の記録が壊れている" if self.budget.broken else "予算の上限の手前"
-                text, how = TEMPLATES.get(e.get("type"), "{text}").format(text=e["text"]), f"定型（{why}）"
+                text, how = TEMPLATES["転生"].format(text=e["text"]), "速報（定型）"
+            self.spoken_persons.append(e.get("person"))
+        else:
+            fallback = TEMPLATES.get(e.get("type"), "{text}").format(text=e["text"])
+            text, how, usage, cost = self._generate(f"事件: {e['text']}\n（この事件の文にある事実だけを使い、1 文で反応して）", fallback)
         pcm, sr = self.voice(text)
         self.lines_n += 1
         vdir = self.out / "voice"
@@ -232,6 +303,8 @@ class Himari:
             old.unlink()                                 # 音声は最近の 20 本だけ残す
         dur = round(len(pcm) / 2 / sr, 2) if sr else 0.0
         line = {"t": self.clock(), "eseq": e.get("eseq"), "text": text, "how": how, "mode": self.mode, "source": e["text"],
+                "birth": {"no": e.get("birth_no"), "kind": e.get("birth_kind"), "name_source": e.get("name_source"), "soul": e.get("soul"),
+                          "merged": len(merged) if merged else 0} if e.get("_birth") else None,
                 "audio": str(vp.relative_to(self.out)), "duration_s": dur, "cost_yen": round(cost, 4), "usage": usage,
                 "focus": {"x": e.get("x"), "y": e.get("y")} if e.get("x") is not None else None}
         self.lines.append(line)
