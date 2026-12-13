@@ -96,3 +96,9 @@
 - 全テストは tools/run_all_tests.py（モジュールごとに別プロセス。1 プロセスで全部回すとクラスの準備が解放されずメモリが 3GB を超える）
 - 2026-12-13 04:4x ディスク満杯（日次バックアップが 12/10 から失敗し作りかけが溜まった。ユーザーの了承で作りかけ 5 本を削除）。統合試験は 04:51 に同じ出力先から再開
 - GPT_DECISION:013-RESERVE: sim/reserve.py（部分準備金制度・規制・救済）。テスト tests/test_reserve.py、結果 docs/runs/phase32/
+
+## 2026-12-14 Claude — GPT_TASK:014（最終受入の準備）
+- 準備金: 額面（発行者の通貨）で準備率・救済・払い戻し・銀行の損をそろえ、券の市場の価値は表示と評価だけに。取り付けは持ち主に按分
+- 録画の監視: tools/watchdog.py（判定と復旧）・tools/longrun.py（監督に組み込み）・tools/watchdog_drill.py（障害注入の訓練）。観戦画面は ?hb=1 で心拍を出す
+- 連続 24 時間の再試験: git worktree ~/services/fuji-genesis-longrun2（SHA cc0393a）、出力 /tmp/fg_long2、systemd の user ユニット fg-longrun3。横で Chromium のプロセスごとのメモリを fg-chromemem が記録
+- 全テストは tools/run_all_tests.py
