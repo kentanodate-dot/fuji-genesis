@@ -135,7 +135,7 @@ def _real_client():
 def mock_llm(system: str, user: str, timeout: float) -> tuple[str, dict]:
     """文章生成のモック（外部 API を呼ばない）。事件の文を短く言い換えるだけ（事実を足さない）。"""
     fact = user.split("事件: ", 1)[-1].split("\n", 1)[0]
-    return f"{fact[:28]}…って、まじか", {"in": len(system) // 2 + len(user) // 2, "out": 20}
+    return f"{fact[:28]}…って、まじか", {"in": len(system) + len(user), "out": 20}   # 1 字 1 トークンとして数える（見積もりと同じ）
 
 
 def mock_voice(text: str) -> tuple[bytes, int]:
