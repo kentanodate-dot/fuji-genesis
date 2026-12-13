@@ -11,3 +11,15 @@
 - 月額の上限 3000 円・2850 円（95%）で有料を止める。1 文の見積もり約 0.0187 円（入力 700・出力 20 トークン）→ 上限までに約 15 万文
 - 残高不足の模擬: 残りを 1 文の半分にした状態で 3 回話させると、3 回とも「定型（予算の上限の手前）」になり、生成の呼び出しは 0 回（無料の定型への切替）
 - 予算の記録が壊れた時・生成が失敗/時間切れの時も定型（tests/test_himari.py）
+
+## 実況のモデル（GPT_DECISION:014-COMMENTARY-MODEL）【読み取りで確認・有料の呼び出しなし】
+- 確認元（防衛王3・読み取りのみ・変更なし）:
+  - ctl/gpt.py: `CHEAP, SMART = "gpt-6-luna", "gpt-6.1-terra"`。実況の文（雑談の候補・コメント返し）は CHEAP（OpenAI の Responses API・reasoning の effort は none）
+  - data/learn.sqlite の api の記録: 「雑談候補づくり」gpt-6-luna 40 回（12/09〜12/12 05:47）・「コメント返し」gpt-6-luna 2 回。最後の配信の構成（boei-brain・brain.py）で使われていた
+  - ctl/host.py（12/09 の版）: `TALK_MODEL = "gpt-6.1-terra"` で実況の文を作っていた（data/cost.json の 12/09 の talk 0.0043 ドル）
+  - 声は別（AivisSpeech のコハク。voice.py には OpenAI の音声の関数もあるが、実況の文のモデルとは別）
+- 反映: himari/commentator.py の MODEL = OpenAI・Responses API・**gpt-6-luna**・reasoning の effort は none・出力の上限 120。単価は防衛王3の設定（100 万トークンあたり 入力 0.05・出力 0.25・キャッシュ 0.005 ドル）を使う（公式の料金とは未照合）
+- 模擬の検証（tests/test_himari.py）: 模擬の相手に送った要求が model=gpt-6-luna・reasoning={"effort": "none"}。費用はキャッシュを分けた実際のトークン数 × 単価 × 為替。承認と FG_HIMARI_REAL=1 が無い時は実際には呼ばず無料の定型（費用は増えない）
+- 1 文の見積もり（入力 600・出力 80）約 0.0062 円 → 月 2850 円までに約 46 万文
+- 判断をお願いしたい点: 最後の配信の構成で使っていたのは gpt-6-luna、12/09 の版は gpt-6.1-terra。今回は前者を反映した。後者がよければ MODEL を変えるだけ
+- 実接続には openai のライブラリの導入・鍵の受け渡し・承認が必要（今は入れていない）

@@ -102,3 +102,4 @@
 - 録画の監視: tools/watchdog.py（判定と復旧）・tools/longrun.py（監督に組み込み）・tools/watchdog_drill.py（障害注入の訓練）。観戦画面は ?hb=1 で心拍を出す
 - 連続 24 時間の再試験: git worktree ~/services/fuji-genesis-longrun2（SHA cc0393a）、出力 /tmp/fg_long2、systemd の user ユニット fg-longrun3。横で Chromium のプロセスごとのメモリを fg-chromemem が記録
 - 全テストは tools/run_all_tests.py
+- 実況のモデル: 防衛王3の実況の文と同じ gpt-6-luna（OpenAI・Responses API）を himari/commentator.py の MODEL に設定。実接続は FG_HIMARI_REAL=1 と承認が揃うまで呼ばない（docs/runs/phase33/CHECKS.md）
