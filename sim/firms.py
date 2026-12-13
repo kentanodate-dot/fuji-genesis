@@ -284,7 +284,7 @@ class Firms:
                 return
             _, b, g = pick
             p = home["price"][g]
-            qty = min(COMPANY_QTY, c["wallet"].get(home["cur"], 0.0) * 0.5 / p, self._spare(home, g))
+            qty = min(COMPANY_QTY, self.sim.finance.spendable(("c", c), home["cur"]) * 0.5 / p, self._spare(home, g))   # 規制: 商会券の準備率を保つ
             if qty < 1:
                 return
             cost = self.e.pay(("c", c), ("m", home), home["cur"], qty * p)
@@ -444,6 +444,8 @@ class Firms:
                 continue
             if any(l["company"] == c["id"] for l in b["loans"]) or self.reserves(b) - LOAN_SIZE * u < RESERVE_RATIO * deps:
                 continue
+            if self.sim.finance.spendable(("b", b), b["cur"]) < LOAN_SIZE * u:
+                continue                                          # 金融規制: 銀行券の準備率を保てない貸出はしない
             v = self.e.pay(("b", b), ("c", c), b["cur"], LOAN_SIZE * u)
             b["loans"].append({"company": c["id"], "principal": v, "size": v, "rate": LOAN_RATE, "missed": 0, "t": self.sim.t})
             self.stats["loans"] += 1
