@@ -1,11 +1,11 @@
-# 引き継ぎ（最新・2026-12-15 04:30 JST 更新）— Claude Code → Codex でもこのまま続けられるように
+# 引き継ぎ（最新・2026-12-15 04:35 JST 更新）— Claude Code → Codex でもこのまま続けられるように
 
 ## 1. 現在のブランチとコミット
-- 作業ブランチ: `phase34-commentary`（HEAD `91d328a`、origin に push 済み）
+- 作業ブランチ: `phase34-commentary`（HEAD は下の push のコミット。コードの最新は `91d328a`、その後は文書だけ。origin に push 済み）
 - PR は積み上げ（どれもマージしていない・自動マージ禁止）: #41 → #42 `phase29-fix13` → #43 `phase30-admin` → #44 `phase31-finance` → #45 `phase32-reserve` → #46 `phase33-final` → #47 `phase34-commentary`
 - GPT との連絡: GitHub Issue #16（GPT は `GPT_TASK` / `GPT_REVIEW` / `GPT_DECISION`、こちらは `CLAUDE_STATUS:<番号>` で報告。**最後の数件を全部読む**こと。見落としの前例あり）
 - GitHub の API は `set -a; . ~/.config/fuji-genesis/github.env; set +a` の後に curl（`gh` は入っていない）
-- 耐久試験用の作業コピー（git worktree・SHA 固定）: `~/services/fuji-genesis-longrun`（c8a76dd・1 回目）・`-longrun2`（cc0393a・中止）・`-longrun3`（091170d・2 回目）
+- 耐久試験用の作業コピー（git worktree・SHA 固定）: `~/services/fuji-genesis-longrun`（c8a76dd・1 回目）・`-longrun2`（cc0393a・中止）・`-longrun3`（091170d・2 回目）・**`-longrun4`（34c7646・3 回目・実行中）**
 
 ## 2. 実装済みの機能（主なもの）
 - 本体 sim/: 世界・人口・国家・経済・物流・海・地下・交通・組織・生活 AI・法・気候・系統・ファンタジー・終焉の生存者・命名。富士の出生ごとの「出生」の事件（命名元・魂 ID つき）
@@ -17,7 +17,7 @@
 - YouTube の配信枠の自動分割（モックのみ）: broadcast/rotation.py・broadcast/youtube.py（RealYouTube は未承認で止まる）
 
 ## 3. 未完了の作業
-- [ ] 最新の版（91d328a 以降）での連続 24 時間の統合試験（配信枠の切替 2 回・期の切替・障害注入を含む）← 次にやる
+- [ ] 最新の版（34c7646）での連続 24 時間の統合試験（配信枠の切替 2 回・期の切替・障害注入を含む）← **実行中**（12/15 04:23 → 12/16 04:23）
 - [ ] 「通信の停止」（下の 5）の原因の特定と対策
 - [ ] CLAUDE_STATUS:014 の報告（実況の修正・配信の分割・出生の負荷・24 時間の結果）を Issue #16 に投稿
 - [ ] PR #47 の本文の更新（実況の修正と配信の分割を足した）
@@ -27,7 +27,7 @@
 - 全テスト（モジュールごとに別のプロセスで一括。1 プロセスだとメモリが 3GB を超える）:
   `cd ~/services/fuji-genesis && .venv/bin/python -m tools.run_all_tests --out docs/runs/phase33/all_tests_final.json`（約 35 分）
 - 1 つのモジュール: `.venv/bin/python -m unittest tests.test_rotation`（例）
-- 直近の結果: 1ecb4a8 で 324 件 OK（27 モジュール・skip なし）。91d328a（実況の修正・配信の分割を追加）は実行中（下の 7）。追加分の単体: test_himari 20 件・test_rotation 7 件 OK
+- 直近の結果: **91d328a で 338 件 OK（28 モジュール・skip なし・失敗なし・2167 秒）**。結果 docs/runs/phase33/all_tests_final.json
 - 3 シード × 2 期（091170d）: 6 つの期の終わりの検算のずれなし（docs/runs/phase33/SEASONS.md）。再実行: `.venv/bin/python -m sim.seasons --seed 1 --seasons 2 --out /tmp/fg_seasons_1 --limit-h 400`
 - 障害注入の訓練: `.venv/bin/python -m tools.watchdog_drill --checkpoint /tmp/fg_mature_80h.pkl.gz --out /tmp/fg_drill`（結果 docs/runs/phase33/watchdog_drill.json）
 
@@ -40,8 +40,8 @@
 - 単価: 実況（gpt-6-luna）の単価は防衛王3の設定の値で、公式とは未照合
 
 ## 6. 次に実施する具体的な作業（順に）
-1. 全テスト（91d328a）の結果を確かめる: `grep -E "NG|合計|EXIT" /tmp/fg_alltests16.log`
-2. 24 時間の統合試験を始める（SHA を固定）:
+1. ~~全テスト~~（済・338 件 OK）
+2. ~~24 時間の統合試験を始める~~（済・実行中。下の 7）。やり直す時のコマンド:
    `git worktree add ~/services/fuji-genesis-longrun4 <SHA>; ln -s ~/services/fuji-genesis/.venv ~/services/fuji-genesis-longrun4/.venv`
    `cd ~/services/fuji-genesis-longrun4 && systemd-run --user --unit fg-longrun5 -p MemoryMax=6G --working-directory=$PWD $PWD/.venv/bin/python -m tools.longrun --seed 1 --checkpoint /tmp/fg_s1_end_fin.pkl.gz --out /tmp/fg_long4 --hours 24 --kill-after-h 6 --page-crash-at-h 3 15 --month-cross-h 2 --min-free-gb 30`
    （/tmp/fg_s1_end_fin.pkl.gz = 1 期の 123 時間・終焉期間・人口 18。開始前に `df -h /` で空き 30GB 以上。日次バックアップは 04:17 頃・1 本 約 11GB）
@@ -49,8 +49,9 @@
 4. 通信の停止の調査（上の 5 の次の手）
 
 ## 7. 実行中の耐久試験・長い処理と確認の仕方
-- 全テスト: systemd の user ユニット `fg-alltests16`（91d328a）。確認 `systemctl --user is-active fg-alltests16`・`tail /tmp/fg_alltests16.log`
-- 24 時間の耐久試験: 今は動いていない（2 回目 fg-longrun4 は 12/15 02:28 に完了。結果 docs/runs/phase33/LONGRUN2_24H.md）
+- **24 時間の統合試験（3 回目）: systemd の user ユニット `fg-longrun5`**（SHA 34c7646・作業コピー ~/services/fuji-genesis-longrun4・出力 /tmp/fg_long4）。12/15 04:23 → 12/16 04:23。seed 1 の 1 期 123 時間（終焉期間・人口 16）から。意図した障害注入: ページの強制終了 3 時間後（07:23）・15 時間後（19:23）、本体の SIGKILL 6 時間後（10:23）。配信枠の切替（モック）の予定 16:18 頃・翌 04:13 頃
+- 横で Chromium のプロセスごとのメモリ: ユニット `fg-chromemem3` → /tmp/fg_long4/chrome_mem.jsonl
+- 2 回目（fg-longrun4）は 12/15 02:28 に完了。結果 docs/runs/phase33/LONGRUN2_24H.md
 - 耐久試験を動かした時の確認: `systemctl --user is-active fg-longrun5`・`tail /tmp/fg_long4/longrun.log`・`tail -1 /tmp/fg_long4/metrics.jsonl`・監視 `/tmp/fg_long4/watchdog.jsonl`・通知 `/tmp/fg_long4/alerts.jsonl`・配信の分割 `/tmp/fg_long4/rotation.json`
 
 ---
