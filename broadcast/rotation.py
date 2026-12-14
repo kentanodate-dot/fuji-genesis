@@ -24,6 +24,7 @@ HARD_S = 11 * 3600 + 59 * 60
 PREPARE_S = 15 * 60
 ANNOUNCE_S = 5 * 60
 BACKOFF0, BACKOFF_MAX = 30.0, 600.0
+TITLE_EVERY_S = 3600.0    # 暫定のタイトルの更新の間隔（更新 1 回 50 単位。1 日 24 回で 1200）
 YEAR_S = 360.0                                      # 現実 6 分 = ゲームの 1 年（1 期 120 時間 = 1200 年）
 ZEN = str.maketrans("0123456789", "０１２３４５６７８９")
 BASE = "【AI】自作世界ゲーム富士創世記"
@@ -177,7 +178,7 @@ class Rotation:
             self._announce(cur)
         if el >= self.slot_s:
             self._switch(cur, force=el >= self.hard_s)
-        elif self.clock() - cur.get("title_t", 0) >= 600:   # 10 分ごとに暫定のタイトルを更新
+        elif self.clock() - cur.get("title_t", 0) >= TITLE_EVERY_S:   # 1 時間ごとに暫定のタイトルを更新（割当量を守る）
             if self._try("update:title", lambda: self.api.update(cur["bid"], title=self._provisional(cur))):
                 cur["title_t"] = self.clock()
             self.save()
