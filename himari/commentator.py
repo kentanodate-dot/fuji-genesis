@@ -239,7 +239,7 @@ class Himari:
             return
         self.announced.append(key)
         self.queue.insert(0, {"eseq": 0, "text": text, "type": "配信", "level": 3, "_flash": False, "_birth": False, "_announce": True,
-                              "_t": self.clock(), "_pid": None})
+                              "_t": self.clock()})
         self.save()
 
     @staticmethod
@@ -269,25 +269,25 @@ class Himari:
             if not flash and now - self.recent.get(key, -1e9) < DEDUPE_S:
                 continue
             self.recent[key] = now
-            self.queue.append({**e, "_flash": flash, "_birth": False, "_t": now, "_pid": pid})
+            self.queue.append({**e, "_flash": flash, "_birth": False, "_t": now})   # 普通の事件には出生の印（_bkey）を付けない
         self._order()
         self.save()
 
     def _merge_person(self, e, pid, now):
         """同じ人の出生・転生速報・最初の出生を 1 つにする。出生の情報（名前・命名元）を使い、優先は高い方に合わせる。"""
-        cur = next((x for x in self.queue if x.get("_pid") == pid), None)
+        cur = next((x for x in self.queue if x.get("_bkey") == pid), None)   # 出生に関係する事件どうしだけをまとめる
         birth = e.get("type") == "出生"
         flash = "【転生速報】" in e.get("text", "")
         first = not birth and not flash
         if cur is None:
-            cur = {**e, "_flash": flash, "_birth": birth, "_t": now, "_pid": pid, "_first": first,
+            cur = {**e, "_flash": flash, "_birth": birth, "_t": now, "_bkey": pid, "_first": first,
                    "_lvl3": (e.get("level", 1) >= 3 and not birth)}
             self.queue.append(cur)
             return
         if birth:
             keep = {k: cur[k] for k in ("_flash", "_first", "_lvl3")}
             cur.clear()
-            cur.update({**e, "_birth": True, "_t": now, "_pid": pid, **keep})
+            cur.update({**e, "_birth": True, "_t": now, "_bkey": pid, **keep})
         else:
             cur["_flash"] = cur.get("_flash") or flash
             cur["_first"] = cur.get("_first") or first
@@ -370,8 +370,10 @@ class Himari:
         if merged:
             items = merged
         line_n = self.lines_n + 1
-        self.inflight = {"items": [x for x in items], "line_n": line_n, "pids": [x.get("_pid") for x in items if x.get("_pid")]}
+        self.inflight = {"items": [x for x in items], "line_n": line_n, "pids": [x.get("_bkey") for x in items if x.get("_bkey")]}
         self.save()                                      # 話している最中（ここで止まっても、次は待ち行列の先頭に戻る）
+        # 限界: 「済み」は字幕（commentary.json）を出した時点。配信の側が音声を実際に流したかは、ここでは分からない。
+        # 字幕を出した後・音声が流れる前に配信の側が止まった場合、その 1 言は聞こえないまま済みになり得る（重複はしない）
         how, usage, cost = "", {}, 0.0
         if e.get("_announce"):
             text, how = e["text"], "配信の案内（定型）"
@@ -380,7 +382,7 @@ class Himari:
             text, how = f"この間に {len(merged)} 人が富士山から生まれました。{names}", "出生（まとめ・定型）"
         elif e.get("_late"):
             text, how = LATE_BIRTH.format(name=e.get("name", "")), "出生（古い・定型）"
-        elif e.get("_birth") or e.get("_pid"):
+        elif e.get("_birth") or e.get("_bkey"):              # 出生に関係する事件だけ（普通の事件は人物がいても下の普通の経路）
             text, how, usage, cost = self._birth_line(e)
         elif e["_flash"]:
             text, how = TEMPLATES["転生"].format(text=e["text"]), "速報（定型）"
@@ -399,7 +401,7 @@ class Himari:
         dur = round(len(pcm) / 2 / sr, 2) if sr else 0.0
         line = {"n": line_n, "t": self.clock(), "eseq": e.get("eseq"), "text": text, "how": how, "mode": self.mode, "source": e.get("text"),
                 "birth": {"no": e.get("birth_no"), "kind": e.get("birth_kind"), "name_source": e.get("name_source"), "soul": e.get("soul"),
-                          "pid": e.get("_pid"), "merged": len(merged) if merged else 0} if (e.get("_birth") or merged) else None,
+                          "pid": e.get("_bkey"), "merged": len(merged) if merged else 0} if (e.get("_birth") or merged) else None,
                 "audio": str(vp.relative_to(self.out)), "duration_s": dur, "cost_yen": round(cost, 4), "usage": usage,
                 "focus": {"x": e.get("x"), "y": e.get("y")} if e.get("x") is not None else None}
         self.lines.append(line)

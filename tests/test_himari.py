@@ -293,6 +293,24 @@ class TestHimari(unittest.TestCase):
             self.assertIn("「サタ」", line["text"])
             shutil.rmtree(self.d); self.d.mkdir()
 
+    def test_normal_events_of_same_person_stay_independent_from_birth(self):
+        h = self.make()
+        hero = lambda k: ev(k, "サタが勇者になった", level=3, typ="伝説", person=5, season=1, t=1000.0 + k)
+        h.feed([hero(1)])                                                   # 普通の重要事件 → 出生（同じ人）
+        h.feed([self.birth(2, "サタ", person=5)])
+        self.assertEqual(len(h.queue), 2)                                   # まとめない
+        a, b = h.speak(), h.speak()
+        self.assertIn("勇者", a["source"]); self.assertIsNone(a["birth"])   # 普通の経路
+        self.assertIn("サタ", b["text"]); self.assertEqual(b["birth"]["kind"], "通常")
+        self.assertEqual(h.spoken_persons, [h.pid({"person": 5, "season": 1})])   # 話した人に入るのは出生だけ
+        h.feed([hero(3)], now=h.clock() + 120)                             # 出生 → 普通の事件（同じ人）も話す（60 秒の重複除けの後）
+        self.assertIn("勇者", h.speak()["source"])
+        h2 = self.make()
+        h2.feed([ev(4, "サタが魔王を倒した", level=3, typ="伝説", person=9, season=1, t=1004.0)])
+        h2.speak()
+        h2.feed([self.birth(5, "ミナ", person=9)])                           # 普通の事件を話した人の出生も、出生として話す
+        self.assertIn("ミナ", h2.speak()["text"])
+
     def test_existing_settings_are_reused_not_changed(self):
         self.assertEqual(HC.VOICE["speaker"], 1878365376)
         if HC.PERSONA.exists():
