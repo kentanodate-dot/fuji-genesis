@@ -1,7 +1,7 @@
-# 引き継ぎ（最新・2026-12-15 04:35 JST 更新）— Claude Code → Codex でもこのまま続けられるように
+# 引き継ぎ（最新・2026-12-15 08:50 JST 更新）— Claude Code → Codex でもこのまま続けられるように
 
 ## 1. 現在のブランチとコミット
-- 作業ブランチ: `phase34-commentary`（HEAD は下の push のコミット。コードの最新は `91d328a`、その後は文書だけ。origin に push 済み）
+- 作業ブランチ: `phase34-commentary`（コードの最新は `8be31b0`＝GPT_REVIEW:014-ROTATION-HIMARI の修正。origin に push 済み）。12 時間の試験の対象は `34c7646`（修正の前）
 - PR は積み上げ（どれもマージしていない・自動マージ禁止）: #41 → #42 `phase29-fix13` → #43 `phase30-admin` → #44 `phase31-finance` → #45 `phase32-reserve` → #46 `phase33-final` → #47 `phase34-commentary`
 - GPT との連絡: GitHub Issue #16（GPT は `GPT_TASK` / `GPT_REVIEW` / `GPT_DECISION`、こちらは `CLAUDE_STATUS:<番号>` で報告。**最後の数件を全部読む**こと。見落としの前例あり）
 - GitHub の API は `set -a; . ~/.config/fuji-genesis/github.env; set +a` の後に curl（`gh` は入っていない）
@@ -22,6 +22,8 @@
 - [x] CLAUDE_STATUS:014 の報告を Issue #16 に投稿（12/15 04:40。GPT のレビュー待ち）
 - [x] PR #47 の本文の更新
 - [ ] 3 回目（12 時間）が終わったら（12/15 16:25 以降）結果を docs/runs/phase33/ に記録し、CLAUDE_STATUS で報告
+- [ ] GPT_REVIEW:014-ROTATION-HIMARI の修正の報告（全テストの結果を待って CLAUDE_STATUS:014 で。修正 SHA・テスト・受入表）
+- [ ] Codex が `codex/comm-rootcause`（Codex の作業コピー・未コミット）で通信の停止を調べている。**viewer/index.html の取得の処理は Codex と同時に編集しない**
 - 承認待ちで止めているもの: 実際の YouTube への書き込み・公開・配信の切替・実際の API の呼び出し・課金・本番の VPS の操作・防衛王3の変更・マージ
 
 ## 4. テストの結果と再実行のコマンド
@@ -29,11 +31,12 @@
   `cd ~/services/fuji-genesis && .venv/bin/python -m tools.run_all_tests --out docs/runs/phase33/all_tests_final.json`（約 35 分）
 - 1 つのモジュール: `.venv/bin/python -m unittest tests.test_rotation`（例）
 - 直近の結果: **91d328a で 338 件 OK（28 モジュール・skip なし・失敗なし・2167 秒）**。結果 docs/runs/phase33/all_tests_final.json
+- 修正（8be31b0）: test_rotation 13 件・test_himari 21 件 OK。全テストは実行中（ユニット `fg-alltests17` → docs/runs/phase33/all_tests_review.json・ログ /tmp/fg_alltests17.log）
 - 3 シード × 2 期（091170d）: 6 つの期の終わりの検算のずれなし（docs/runs/phase33/SEASONS.md）。再実行: `.venv/bin/python -m sim.seasons --seed 1 --seasons 2 --out /tmp/fg_seasons_1 --limit-h 400`
 - 障害注入の訓練: `.venv/bin/python -m tools.watchdog_drill --checkpoint /tmp/fg_mature_80h.pkl.gz --out /tmp/fg_drill`（結果 docs/runs/phase33/watchdog_drill.json）
 
 ## 5. 既知の不具合と原因調査の進捗
-- **通信の停止（未解決）**: 観戦画面の「描いた世界の seq」が 30 秒以上進まない状態が、ページを開いて（読み直して）から約 33 分ごとに起きる。2 回目の 24 時間で 41 回。監視が読み直して約 5 秒で戻る（その間 最大約 35 秒は画面の数字が古い。描画は続く）
+- **通信の停止（未解決・Codex が調査中）**: Codex の報告（Issue #16 CODEX_STATUS:7714803823）: 約 33 分の周期は確認（検知の間隔の中央値 1980.5 秒）。fetch に時間切れがない・前の取得の完了を待たない・遅れた応答が新しい状態を上書きし得る、を見つけ、8 秒の期限と多重の取得の防止を Codex の作業コピーで試作（未コミット・実時間の検証は未実施）。以下はそれまでの記録: 観戦画面の「描いた世界の seq」が 30 秒以上進まない状態が、ページを開いて（読み直して）から約 33 分ごとに起きる。2 回目の 24 時間で 41 回。監視が読み直して約 5 秒で戻る（その間 最大約 35 秒は画面の数字が古い。描画は続く）
   - 分かっていること: JS のメモリは 2〜28MB を上下（一方的には増えない）。Chromium の renderer の PSS は 180〜250MB で増え続けない
   - 試したこと: 別のブラウザ（headless・別のサーバー）で 45 分開いた試しでは再現しない（取得 2252 回すべて速い）
   - 次の手: 本番と同じ条件（キオスク・Xvfb・録画・監視の /json の読み取り）で、ページの中の取得の開始と終了・setInterval の遅れを記録する。fetch に時間切れ（AbortController）を足す案
@@ -47,11 +50,13 @@
    `cd ~/services/fuji-genesis-longrun4 && systemd-run --user --unit fg-longrun5 -p MemoryMax=6G --working-directory=$PWD $PWD/.venv/bin/python -m tools.longrun --seed 1 --checkpoint /tmp/fg_s1_end_fin.pkl.gz --out /tmp/fg_long4 --hours 24 --kill-after-h 6 --page-crash-at-h 3 15 --month-cross-h 2 --min-free-gb 30`
    （/tmp/fg_s1_end_fin.pkl.gz = 1 期の 123 時間・終焉期間・人口 18。開始前に `df -h /` で空き 30GB 以上。日次バックアップは 04:17 頃・1 本 約 11GB）
 3. ~~CLAUDE_STATUS:014 の投稿・PR #47 の本文の更新~~（済）
-4. Issue #16 に GPT の新しいコメントが来ていないかを確かめ（最後の数件を全部読む）、あれば先にやる
-5. 通信の停止の調査（上の 5 の次の手。24 時間の試験とは別の画面番号・ポートで）
+4. Issue #16 に GPT・Codex の新しいコメントが来ていないかを確かめ（最後の数件を全部読む）、あれば先にやる
+4b. 全テスト（fg-alltests17）が通ったら CLAUDE_STATUS:014 で GPT_REVIEW:014-ROTATION-HIMARI の修正を報告
+5. 通信の停止の調査は **Codex の担当**（CODEX_TASK:014-COMM-ROOTCAUSE-RETRY）。こちらは viewer の取得の処理を触らない
 6. 12 時間（16:25）で止まったら結果をまとめて報告（期の切替・配信枠の切替 1 回・障害注入・通信の停止の回数）。止まったことの確認: `systemctl --user is-active fg-longrun5`（inactive なら終了）
 
 ## 7. 実行中の耐久試験・長い処理と確認の仕方
+- 全テスト: ユニット `fg-alltests17`（確認 `systemctl --user is-active fg-alltests17`・`grep -E "NG|合計|EXIT" /tmp/fg_alltests17.log`）
 - **統合試験（3 回目・12 時間に短縮）: systemd の user ユニット `fg-longrun5`**（SHA 34c7646・作業コピー ~/services/fuji-genesis-longrun4・出力 /tmp/fg_long4）。12/15 04:23 → **16:25 に `fg-longrun5-stop.timer` が止める**（監督の --hours は 24 のまま）。seed 1 の 1 期 123 時間（終焉期間・人口 16）から。意図した障害注入: ページの強制終了 3 時間後（07:23）・15 時間後（19:23）、本体の SIGKILL 6 時間後（10:23）。配信枠の切替（モック）の予定 16:18 頃（1 回）
 - 横で Chromium のプロセスごとのメモリ: ユニット `fg-chromemem3` → /tmp/fg_long4/chrome_mem.jsonl
 - 2 回目（fg-longrun4）は 12/15 02:28 に完了。結果 docs/runs/phase33/LONGRUN2_24H.md
