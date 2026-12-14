@@ -100,7 +100,7 @@
 ## 2026-12-14 Claude — GPT_TASK:014（最終受入の準備）
 - 準備金: 額面（発行者の通貨）で準備率・救済・払い戻し・銀行の損をそろえ、券の市場の価値は表示と評価だけに。取り付けは持ち主に按分
 - 録画の監視: tools/watchdog.py（判定と復旧）・tools/longrun.py（監督に組み込み）・tools/watchdog_drill.py（障害注入の訓練）。観戦画面は ?hb=1 で心拍を出す
-- 連続 24 時間の再試験: git worktree ~/services/fuji-genesis-longrun2（SHA cc0393a）、出力 /tmp/fg_long2、systemd の user ユニット fg-longrun3。横で Chromium のプロセスごとのメモリを fg-chromemem が記録
+- 連続 24 時間の再試験: git worktree ~/services/fuji-genesis-longrun3（試験の対象 SHA 091170d）、出力 /tmp/fg_long3、systemd の user ユニット fg-longrun4（cc0393a・fg-longrun3 は中止）。横で Chromium のプロセスごとのメモリを fg-chromemem が記録
 - 全テストは tools/run_all_tests.py
 - 実況のモデル: 防衛王3の実況の文と同じ gpt-6-luna（OpenAI・Responses API）を himari/commentator.py の MODEL に設定。実接続は FG_HIMARI_REAL=1 と承認が揃うまで呼ばない（docs/runs/phase33/CHECKS.md）
 - 実況の頻度と出生: 本体が富士の出生ごとに「出生」の事件（命名元つき）を出し、ひまりは出生ごと（普通はボケ・命名済みと転生は祝福の定型）と大きな事件だけ話す（himari/commentator.py の BIG_WORDS・BLESS）。月の費用の推計は docs/runs/phase33/CHECKS.md
