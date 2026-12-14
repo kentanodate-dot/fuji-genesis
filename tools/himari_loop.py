@@ -31,7 +31,14 @@ def main():
             f.write(json.dumps({"id": rid, "season": season, "soul": soul, "name": name, "by": by}, ensure_ascii=False) + "\n")
         return True, "本体へ依頼した"
 
-    h = Himari(Path(a.out), rosters_fn=rosters, name_fn=name_fn, clock=lambda: time.time() + a.clock_offset)
+    world = ""
+    for _ in range(30):                                # 本体の world.json（世界 ID）を待つ。話した人の永続 ID に使う
+        try:
+            world = json.loads((live / "world.json").read_text(encoding="utf-8"))["world"]
+            break
+        except (OSError, ValueError, KeyError):
+            time.sleep(2)
+    h = Himari(Path(a.out), rosters_fn=rosters, name_fn=name_fn, clock=lambda: time.time() + a.clock_offset, world=world)
     k = 0
     while True:
         try:

@@ -142,9 +142,10 @@ class TestHimari(unittest.TestCase):
         self.assertEqual(h2.budget.spent(), spent0)                        # 費用は増えない
 
     # ---------- 出生ごとの実況（GPT_DECISION:014-COMMENTARY-BIRTH） ----------
-    def birth(self, eseq, name, kind="通常", src="自動", person=None, soul=None):
+    def birth(self, eseq, name, kind="通常", src="自動", person=None, soul=None, season=1, t=None):
         return {"eseq": eseq, "text": f"「{name}」が富士山から生まれた", "level": 1, "type": "出生", "person": person if person is not None else eseq,
-                "birth_no": eseq, "name": name, "species": "人間", "birth_kind": kind, "name_source": src, "soul": soul}
+                "birth_no": eseq, "name": name, "species": "人間", "birth_kind": kind, "name_source": src, "soul": soul, "season": season,
+                "t": t if t is not None else 1000.0 + eseq}
 
     def test_normal_birth_jokes_on_the_name_without_inventing_origin(self):
         prompts = []
@@ -152,7 +153,7 @@ class TestHimari(unittest.TestCase):
             prompts.append(user)
             return "サタって、ちょっと甘そう", {"in": 600, "out": 20}
         h = self.make(llm=llm)
-        h.feed([self.birth(1, "サタ")], now=1.0)
+        h.feed([self.birth(1, "サタ")])
         line = h.speak()
         self.assertEqual(line["how"], "生成")
         self.assertIn("サタ", prompts[0])
@@ -174,7 +175,7 @@ class TestHimari(unittest.TestCase):
 
     def test_flash_and_birth_of_same_person_spoken_once(self):
         h = self.make()
-        h.feed([ev(1, "【転生速報】終焉を生き延びた魂が「ハナ」として富士山に生まれた", level=3, typ="終焉", person=7),
+        h.feed([ev(1, "【転生速報】終焉を生き延びた魂が「ハナ」として富士山に生まれた", level=3, typ="終焉", person=7, season=1),
                 self.birth(2, "ハナ", "確定転生", "視聴者", person=7)], now=1.0)
         line = h.speak()
         self.assertIn("どんな人生", line["text"])                            # 名前を尊重する言い方で 1 回だけ
@@ -204,6 +205,93 @@ class TestHimari(unittest.TestCase):
         line = h.speak()
         self.assertTrue(line["how"].startswith("定型"))
         self.assertIn("名6", line["text"])
+
+    # ---------- GPT_REVIEW:014-COMMENTARY ----------
+    def test_person_ids_include_world_and_season(self):
+        h = self.make()
+        h.world = "seed1-abc"
+        h.feed([self.birth(1, "サタ", person=5, season=1)])
+        h.speak()
+        h.feed([self.birth(2, "ミナ", person=5, season=2)])                  # 次の期で同じ番号の別人
+        line = h.speak()
+        self.assertIsNotNone(line)                                           # 誤って除外しない
+        self.assertIn("ミナ", line["text"])
+        self.assertTrue(all(x.startswith("seed1-abc|S") for x in h.spoken_persons))
+
+    def test_flash_and_birth_once_across_feeds_order_and_restart(self):
+        flash = lambda k: ev(k, "【転生速報】終焉を生き延びた魂が「ハナ」として富士山に生まれた", level=3, typ="終焉", person=7, season=2, t=1000.0)
+        b = lambda k: self.birth(k, "ハナ", "確定転生", "視聴者", person=7, season=2)
+        h = self.make()
+        h.feed([b(1)]); self.assertIn("どんな人生", h.speak()["text"])     # 出生が先
+        h2 = self.make()                                                    # 再起動
+        h2.feed([flash(2)]); self.assertIsNone(h2.speak())                 # 後から来た転生速報は話さない
+        d2 = self.d / "b"; d2.mkdir()
+        h3 = Himari(d2, rosters_fn=lambda n: None, name_fn=self.name_fn)
+        h3.feed([flash(1)])                                                 # 転生速報が先（まだ話していない）
+        h4 = Himari(d2, rosters_fn=lambda n: None, name_fn=self.name_fn)   # 再起動をはさむ
+        h4.feed([b(2)])
+        line = h4.speak()
+        self.assertIn("どんな人生", line["text"])                          # 1 つにまとめて名前を尊重する言い方で
+        self.assertIsNone(h4.speak())
+
+    def test_first_birth_of_season_spoken_once(self):
+        h = self.make()
+        h.feed([ev(1, "最初の人間が富士山から生まれた", level=3, typ="人物", person=0, season=1, t=60.0), self.birth(2, "サタ", person=0, season=1, t=60.0)])
+        self.assertEqual(len(h.queue), 1)
+        line = h.speak()
+        self.assertIn("最初", line["text"]); self.assertIn("サタ", line["text"])
+        self.assertIsNone(h.speak())
+
+    def test_freshness_by_world_time_single_late_birth_and_big_event_first(self):
+        h = self.make()
+        h.feed([self.birth(1, "サタ", t=100.0), ev(2, "A国とB国の戦争が始まった", nation=3, season=1, t=500.0)])   # 世界は 400 秒先に進んでいる
+        first = h.speak()
+        self.assertIn("戦争", first["source"])                              # 大きな事件が先
+        late = h.speak()
+        self.assertEqual(late["how"], "出生（古い・定型）")                  # 1 人だけでも古い出生は遅れて追いかけない
+        self.assertIn("少し前に", late["text"])
+
+    def test_restart_backlog_is_merged(self):
+        h = self.make()
+        h.feed([self.birth(k, f"名{k}", t=100.0 + k) for k in range(1, 5)] + [ev(9, "C国が滅亡した", nation=9, season=1, t=900.0)])
+        h.speak()                                                             # 大きな事件
+        line = h.speak()
+        self.assertEqual(line["how"], "出生（まとめ・定型）")
+
+    def test_crash_during_speaking_no_loss_and_after_subtitle_no_duplicate(self):
+        def boom(text):
+            raise RuntimeError("音声で止まった")
+        h = self.make(voice=boom)
+        h.feed([self.birth(1, "サタ")])
+        with self.assertRaises(RuntimeError):
+            h.speak()
+        h2 = self.make()                                                    # 再起動: 字幕が出ていないので、もう一度話す
+        self.assertEqual(len(h2.queue), 1)
+        line = h2.speak()
+        self.assertIn("サタ", line["text"])
+        h2.feed([self.birth(2, "ミナ")])
+        orig = h2.save
+        calls = []
+        def save_then_die():
+            calls.append(1)
+            if len(calls) == 2:
+                raise RuntimeError("保存で止まった")                         # 字幕を出した後、最後の保存の前に止まった
+            orig()
+        h2.save = save_then_die
+        with self.assertRaises(RuntimeError):
+            h2.speak()
+        h3 = self.make()
+        self.assertEqual(h3.queue, [])                                       # 字幕は出ているので話し直さない（重複しない）
+        self.assertEqual(h3.lines_n, h2.lines_n)                             # 番号も進んだまま（同じ番号を使い直さない）
+
+    def test_unsafe_generated_text_falls_back(self):
+        for bad in ("サタって変な名前", "「サタコ」ちゃんだね", "あの子、名前を忘れた"):
+            h = self.make(llm=lambda s, u, t, bad=bad: (bad, {"in": 10, "out": 5}))
+            h.feed([self.birth(1, "サタ")])
+            line = h.speak()
+            self.assertEqual(line["how"], "出生（生成文が安全でないので定型）", bad)
+            self.assertIn("「サタ」", line["text"])
+            shutil.rmtree(self.d); self.d.mkdir()
 
     def test_existing_settings_are_reused_not_changed(self):
         self.assertEqual(HC.VOICE["speaker"], 1878365376)
