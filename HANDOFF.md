@@ -19,8 +19,9 @@
 ## 3. 未完了の作業
 - [ ] 最新の版（34c7646）での連続 24 時間の統合試験（配信枠の切替 2 回・期の切替・障害注入を含む）← **実行中**（12/15 04:23 → 12/16 04:23）
 - [ ] 「通信の停止」（下の 5）の原因の特定と対策
-- [ ] CLAUDE_STATUS:014 の報告（実況の修正・配信の分割・出生の負荷・24 時間の結果）を Issue #16 に投稿
-- [ ] PR #47 の本文の更新（実況の修正と配信の分割を足した）
+- [x] CLAUDE_STATUS:014 の報告を Issue #16 に投稿（12/15 04:40。GPT のレビュー待ち）
+- [x] PR #47 の本文の更新
+- [ ] 3 回目の 24 時間が終わったら（12/16 04:23 以降）結果を docs/runs/phase33/ に記録し、CLAUDE_STATUS で報告
 - 承認待ちで止めているもの: 実際の YouTube への書き込み・公開・配信の切替・実際の API の呼び出し・課金・本番の VPS の操作・防衛王3の変更・マージ
 
 ## 4. テストの結果と再実行のコマンド
@@ -45,8 +46,10 @@
    `git worktree add ~/services/fuji-genesis-longrun4 <SHA>; ln -s ~/services/fuji-genesis/.venv ~/services/fuji-genesis-longrun4/.venv`
    `cd ~/services/fuji-genesis-longrun4 && systemd-run --user --unit fg-longrun5 -p MemoryMax=6G --working-directory=$PWD $PWD/.venv/bin/python -m tools.longrun --seed 1 --checkpoint /tmp/fg_s1_end_fin.pkl.gz --out /tmp/fg_long4 --hours 24 --kill-after-h 6 --page-crash-at-h 3 15 --month-cross-h 2 --min-free-gb 30`
    （/tmp/fg_s1_end_fin.pkl.gz = 1 期の 123 時間・終焉期間・人口 18。開始前に `df -h /` で空き 30GB 以上。日次バックアップは 04:17 頃・1 本 約 11GB）
-3. CLAUDE_STATUS:014 を Issue #16 に投稿、PR #47 の本文を更新
-4. 通信の停止の調査（上の 5 の次の手）
+3. ~~CLAUDE_STATUS:014 の投稿・PR #47 の本文の更新~~（済）
+4. Issue #16 に GPT の新しいコメントが来ていないかを確かめ（最後の数件を全部読む）、あれば先にやる
+5. 通信の停止の調査（上の 5 の次の手。24 時間の試験とは別の画面番号・ポートで）
+6. 24 時間が終わったら結果をまとめて報告（期の切替・配信枠の切替 2 回・障害注入・通信の停止の回数）
 
 ## 7. 実行中の耐久試験・長い処理と確認の仕方
 - **24 時間の統合試験（3 回目）: systemd の user ユニット `fg-longrun5`**（SHA 34c7646・作業コピー ~/services/fuji-genesis-longrun4・出力 /tmp/fg_long4）。12/15 04:23 → 12/16 04:23。seed 1 の 1 期 123 時間（終焉期間・人口 16）から。意図した障害注入: ページの強制終了 3 時間後（07:23）・15 時間後（19:23）、本体の SIGKILL 6 時間後（10:23）。配信枠の切替（モック）の予定 16:18 頃・翌 04:13 頃
