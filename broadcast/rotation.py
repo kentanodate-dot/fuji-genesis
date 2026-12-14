@@ -63,20 +63,32 @@ class Rotation:
         return next((s for s in reversed(self.st["slots"]) if s["state"] == "配信中"), None)
 
     def _reconcile(self):
-        """再起動の時: 保存した枠の状態を YouTube と照合する（落ちる前に切り替わっていた・終わっていた場合に合わせる）。"""
+        """再起動の時: 保存した枠（今の枠・次の枠・終了の確認待ち）を YouTube と照合する。開始・終了の時刻は YouTube 側の実際の値を使う。
+        例: 次の枠を配信中にした直後に止まった（応答が届かなかった）→ 次の枠を配信中として扱い、前の枠は終了の確認へ"""
+        nxt = self.st.get("next")
+        if nxt and nxt.get("bid"):
+            b = self._get(nxt["bid"])
+            if b and b["status"] in ("live", "complete"):
+                cur = self.cur()
+                if cur is not None:
+                    cur["state"] = "終了（確認待ち）"
+                self._went_live(nxt, start=b.get("start"))
+            elif b and b.get("stream") and nxt["state"] == "作成済み":
+                nxt["state"] = "準備済み"
         for s in self.st["slots"]:
-            if s["state"] in ("配信中", "準備済み") and s.get("bid"):
-                try:
-                    b = self.api.get(s["bid"])
-                except YouTubeError:
-                    continue
-                if b and b["status"] == "complete" and s["state"] == "配信中":
-                    s["state"], s["end_wall"] = "終了", b.get("end") or self.clock()
-                    self._finalize(s)
-                elif b and b["status"] == "live" and s["state"] == "準備済み":
-                    s["state"], s["start_wall"] = "配信中", b.get("start") or self.clock()
-                    self.st["next"] = None
+            if s["state"] in ("配信中", "終了（確認待ち）") and s.get("bid"):
+                b = self._get(s["bid"])
+                if b and b["status"] == "complete":
+                    s["state"], s["end_wall"] = "終了", b.get("end") or s.get("end_wall") or self.clock()
+                if b and b.get("start"):
+                    s["start_wall"] = b["start"]
         self.save()
+
+    def _get(self, bid):
+        try:
+            return self.api.get(bid)
+        except YouTubeError:
+            return None
 
     # ---------- 世界の年 ----------
     def world(self):
@@ -100,14 +112,18 @@ class Rotation:
         return title(s["part"], sp)
 
     def _finalize(self, s):
-        s["title"] = title(s["part"], s["spans"])          # 終わった後に実際の年で確定
-        s["final"] = True
-        self._try("update", lambda: self.api.update(s["bid"], title=s["title"]))
+        """終わった枠のタイトルを実際の年で確定する。更新が成功した時だけ確定（final）。失敗したら次の回にやり直す。"""
+        s["title"] = title(s["part"], s["spans"])
+        if self._try(f"final:{s['part']}", lambda: self.api.update(s["bid"], title=s["title"])):
+            s["final"] = True
+        else:
+            s["final"] = False
 
     # ---------- API の呼び出し（待ち時間・通知） ----------
-    def _try(self, what, fn):
+    def _try(self, what, fn, urgent=False):
+        """urgent: 枠の終わりの後の終了・切替の操作。待ち時間を守らず毎回試す（12 時間を超えないため）。"""
         w = self.st["wait"].get(what)
-        if w and self.clock() < w["until"]:
+        if w and self.clock() < w["until"] and not urgent:
             return None
         try:
             r = fn()
@@ -118,13 +134,24 @@ class Rotation:
             self.st["wait"][what] = {"until": self.clock() + back, "back": back, "kind": ex.kind}
             msg = {"timeout": "YouTube の API が時間切れ", "quota": "YouTube の API の割当量が足りない", "auth": "YouTube の認証が切れた（人の対応が必要）"}.get(
                 ex.kind, "YouTube の API の失敗")
-            key = f"{what}:{ex.kind}"
+            key = f"{what.split(':')[0]}:{ex.kind}"
             if key not in self.st["alerted"]:
                 self.st["alerted"].append(key)
-                self.notify(f"{msg}（{what}）。{int(back)} 秒後にやり直す")
-            self.log.append({"t": self.clock(), "kind": "失敗", "what": what, "error": ex.kind, "retry_s": back})
+                self.notify(f"{msg}（{what}）。{'すぐに' if urgent else f'{int(back)} 秒後に'}やり直す")
+            self.log.append({"t": self.clock(), "kind": "失敗", "what": what, "error": ex.kind, "retry_s": 0 if urgent else back})
             self.save()
             return None
+
+    def _ensure(self, bid, status, what, urgent=False):
+        """状態の切替（live・complete）。失敗しても YouTube 側がもうその状態なら成功とみなす（応答が届かなかった場合）。"""
+        if self._try(what, lambda: self.api.transition(bid, status), urgent=urgent):
+            return True
+        b = self._get(bid)
+        order = {"created": 0, "testing": 1, "live": 2, "complete": 3}
+        if b and order.get(b["status"], -1) >= order[status]:
+            self.st["wait"].pop(what, None)
+            return True
+        return False
 
     def _new_slot(self, part):
         """枠を作る（同じ印の枠がすでにあれば、それを使う。落ちる前に作っていた枠を二重に作らない）。"""
@@ -134,115 +161,147 @@ class Rotation:
             return None
         if found is not True and found:
             b = found[0]
-            return {"part": part, "bid": b["id"], "url": b["url"], "tag": tag, "state": "準備済み", "spans": [], "reused": True}
+            return {"part": part, "bid": b["id"], "url": b["url"], "tag": tag, "state": "準備済み" if b.get("stream") else "作成済み",
+                    "spans": [], "reused": True}
         w = self.world()
-        sp = [{"season": w["season"], "y0": w["year"], "y1": w["year"]}]
-        t = title(part, sp)
+        t = title(part, [{"season": w["season"], "y0": w["year"], "y1": w["year"]}])
         bid = self._try(f"insert:{part}", lambda: self.api.insert(t, "富士創世記のライブ配信（AI が動かす世界）。", tag))
         if not bid or bid is True:
+            found = self._try(f"find:{part}", lambda: self.api.find(tag))      # 作れたのに応答が届かなかった場合
+            if found and found is not True:
+                return self._new_slot(part)
             return None
-        url = f"https://youtu.be/{bid}"
-        if not self._try(f"bind:{part}", lambda: self.api.bind(bid, self.stream_id)):
-            return {"part": part, "bid": bid, "url": url, "tag": tag, "state": "作成済み", "spans": []}
-        return {"part": part, "bid": bid, "url": url, "tag": tag, "state": "準備済み", "spans": []}
+        n = {"part": part, "bid": bid, "url": f"https://youtu.be/{bid}", "tag": tag, "state": "作成済み", "spans": []}
+        self._bind(n)
+        return n
+
+    def _bind(self, n):
+        """配信の流れに結び付ける（失敗したら作成済みのまま。次の回にやり直す）。"""
+        if self._try(f"bind:{n['part']}", lambda: self.api.bind(n["bid"], self.stream_id)):
+            n["state"] = "準備済み"
+        else:
+            b = self._get(n["bid"])
+            if b and b.get("stream"):
+                n["state"] = "準備済み"
 
     # ---------- 毎回（数秒ごと） ----------
     def step(self):
         now = self.clock()
-        for s in self.st["slots"]:                          # 終了の操作が失敗した枠: もう一度終える（YouTube 側を確かめてから）
+        for s in self.st["slots"]:                          # 終了の確認待ち: 終えられるまで毎回試す（12 時間を超えないため）
             if s["state"] == "終了（確認待ち）":
-                b = self._try(f"get:{s['part']}", lambda s=s: self.api.get(s["bid"]))
-                if b and b is not True and b["status"] == "complete":
-                    s["state"] = "終了"
+                if self._ensure(s["bid"], "complete", f"complete:{s['part']}", urgent=True):
+                    b = self._get(s["bid"])
+                    s["state"], s["end_wall"] = "終了", (b or {}).get("end") or now
                     self._finalize(s)
-                elif b and b is not True and self._try(f"complete:{s['part']}", lambda s=s: self.api.transition(s["bid"], "complete")):
-                    s["state"] = "終了"
-                    self._finalize(s)
+                    self.notify(f"Part{s['part']:02d} の終了を確かめた（{round(s['end_wall'] - s['start_wall'])} 秒）")
+            if s["state"] == "終了" and not s.get("final"):
+                self._finalize(s)                           # タイトルの確定のやり直し
         cur = self.cur()
         if cur is None:
-            return self._start_first()
+            self._start_first()
+            self.save()
+            return
         self._span_update(cur)
         el = now - cur["start_wall"]
         nxt = self.st.get("next")
-        if el >= self.slot_s - self.prepare_s and (nxt is None or nxt["state"] == "作成済み"):
-            if nxt is not None and nxt["state"] == "作成済み":
-                if self._try(f"bind:{nxt['part']}", lambda: self.api.bind(nxt["bid"], self.stream_id)):
-                    nxt["state"] = "準備済み"
-            else:
+        if el >= self.slot_s - self.prepare_s:
+            if nxt is None:
                 n = self._new_slot(cur["part"] + 1)
                 if n:
                     self.st["next"] = n
                     self.log.append({"t": now, "kind": "次の枠の準備", "part": n["part"], "state": n["state"]})
-            self.save()
-        if el >= self.slot_s - self.announce_s and not cur.get("announced"):
+            elif nxt["state"] == "作成済み":
+                self._bind(nxt)
+        if el >= self.slot_s - self.announce_s:
             self._announce(cur)
         if el >= self.slot_s:
             self._switch(cur, force=el >= self.hard_s)
         elif self.clock() - cur.get("title_t", 0) >= TITLE_EVERY_S:   # 1 時間ごとに暫定のタイトルを更新（割当量を守る）
             if self._try("update:title", lambda: self.api.update(cur["bid"], title=self._provisional(cur))):
                 cur["title_t"] = self.clock()
-            self.save()
-
-    def _start_first(self):
-        last = self.st["slots"][-1]["part"] if self.st["slots"] else 0
-        n = self.st.get("next") or self._new_slot(last + 1)
-        if not n:
-            return
-        self.st["next"] = n
-        if n["state"] == "準備済み" and self._try(f"live:{n['part']}", lambda: self.api.transition(n["bid"], "live")):
-            self._went_live(n)
         self.save()
 
-    def _went_live(self, n):
-        n["state"], n["start_wall"] = "配信中", self.clock()
+    def _start_first(self):
+        last = max([s["part"] for s in self.st["slots"]] + [0])
+        n = self.st.get("next")
+        if n is None:
+            n = self._new_slot(last + 1)
+            if not n:
+                return
+            self.st["next"] = n
+        if n["state"] == "作成済み":
+            self._bind(n)                                    # 結び付けに失敗した枠もやり直す（止まったままにしない）
+        if n["state"] == "準備済み" and self._ensure(n["bid"], "live", f"live:{n['part']}"):
+            self._went_live(n, start=(self._get(n["bid"]) or {}).get("start"))
+
+    def _went_live(self, n, start=None):
+        n["state"], n["start_wall"] = "配信中", start or self.clock()
         w = self.world()
         n["spans"] = [{"season": w["season"], "y0": w["year"], "y1": w["year"]}]
         n["title"] = self._provisional(n)
-        self._try("update:title", lambda: self.api.update(n["bid"], title=n["title"]))
-        self.st["slots"].append(n)
+        if self._try("update:title", lambda: self.api.update(n["bid"], title=n["title"])):
+            n["title_t"] = self.clock()
+        if n not in self.st["slots"]:
+            self.st["slots"].append(n)
         self.st["next"] = None
         self.log.append({"t": self.clock(), "kind": "配信開始", "part": n["part"], "bid": n["bid"]})
 
     def _announce(self, cur):
+        """振り返りと次の枠の案内。ひまり・チャット・概要欄は別々に、成功したものだけ済みにして、失敗したものは次の回にやり直す。
+        チャットは書き込む前に一覧を見て、同じ案内がもう出ていれば書かない（応答が届かなかった時の二重の書き込みを防ぐ）。"""
         nxt = self.st.get("next")
         url = nxt["url"] if nxt and nxt["state"] == "準備済み" else None
-        sp = cur["spans"]
-        look = "、".join(f"シーズン{x['season']}の創世{int(x['y0'])}年から{int(x['y1'])}年" for x in sp)
-        text = f"この配信はそろそろ区切ります。{look}まで見てくれてありがとう。" + ("続きは次の配信で、世界はそのまま続きます。" if url else "次の配信の準備をしています。")
-        self.announce(text)                                  # ひまりが話す（振り返り）
-        if url:
-            self._try("chat", lambda: self.api.chat(cur["bid"], f"続きはこちら: {url}"))
-            self._try("update:desc", lambda: self.api.update(cur["bid"], description=f"富士創世記のライブ配信。続き: {url}"))
-        cur["announced"] = True
-        self.log.append({"t": self.clock(), "kind": "案内", "part": cur["part"], "next_url": url})
-        self.save()
+        a = cur.setdefault("ann", {"himari": False, "chat": False, "desc": False})
+        if not a["himari"]:
+            look = "、".join(f"シーズン{x['season']}の創世{int(x['y0'])}年から{int(x['y1'])}年" for x in cur["spans"])
+            self.announce(f"この配信はそろそろ区切ります。{look}まで見てくれてありがとう。" +
+                          ("続きは次の配信で、世界はそのまま続きます。" if url else "次の配信の準備をしています。"))
+            a["himari"] = True
+            self.log.append({"t": self.clock(), "kind": "案内", "part": cur["part"], "next_url": url})
+        if url and not a["chat"]:
+            msg = f"続きはこちら: {url}"
+            seen = self._try(f"chat_list:{cur['part']}", lambda: self.api.chat_list(cur["bid"]))
+            if seen is not None and seen is not True and msg in seen:
+                a["chat"] = True
+            elif seen is not None and self._try(f"chat:{cur['part']}", lambda: self.api.chat(cur["bid"], msg)):
+                a["chat"] = True
+        if url and not a["desc"]:
+            if self._try(f"desc:{cur['part']}", lambda: self.api.update(cur["bid"], description=f"富士創世記のライブ配信。続き: {url}")):
+                a["desc"] = True
+        cur["announced"] = all(a.values())
 
     def _switch(self, cur, force=False):
-        """次の枠を配信中にしてから、今の枠を終える。次の準備ができず 11 時間 59 分を過ぎたら、今の枠だけでも終える（12 時間を超えない）。"""
+        """次の枠を配信中にしてから、今の枠を終える。次の準備ができず 11 時間 59 分を過ぎたら、今の枠だけでも終える。
+        終了は YouTube 側で確かめられた時だけ「終えた」とする。API が使えず終えられない時は、12 時間を超えるおそれを通知する（人の対応が必要）。"""
         nxt = self.st.get("next")
-        if nxt and nxt["state"] == "準備済み":
-            if not self._try(f"live:{nxt['part']}", lambda: self.api.transition(nxt["bid"], "live")):
-                if not force:
-                    return
-            else:
-                self._end(cur)
-                self._went_live(nxt)
-                self.save()
-                return
+        if nxt and nxt["state"] == "準備済み" and self._ensure(nxt["bid"], "live", f"live:{nxt['part']}", urgent=True):
+            ended = self._end(cur)
+            self._went_live(nxt, start=(self._get(nxt["bid"]) or {}).get("start"))
+            if not ended:
+                self.notify(f"Part{cur['part']:02d} の終了をまだ確かめられない（次の枠は始まった）。終えるまで毎回やり直す")
+            return
         if not force:
             return
-        self._end(cur)
-        self.notify(f"Part{cur['part']:02d} を 12 時間の手前で終えた（次の枠の準備ができなかった）。次の枠はやり直して始める")
-        self.log.append({"t": self.clock(), "kind": "強制終了", "part": cur["part"]})
-        self.save()
+        if cur.get("forced_t") is None:
+            cur["forced_t"] = self.clock()
+            self.log.append({"t": self.clock(), "kind": "強制終了の開始", "part": cur["part"]})
+        if self._end(cur):
+            self.notify(f"Part{cur['part']:02d} を 12 時間の手前で終えた（次の枠の準備ができなかった）。次の枠はやり直して始める")
+            self.log.append({"t": self.clock(), "kind": "強制終了", "part": cur["part"]})
+        elif "over12" not in self.st["alerted"]:
+            self.st["alerted"].append("over12")
+            self.notify(f"Part{cur['part']:02d} を終える操作が YouTube で失敗し続けている。12 時間を超えるおそれ（人の対応が必要）")
 
-    def _end(self, cur):
+    def _end(self, cur) -> bool:
+        """今の枠を終える。YouTube 側で終了を確かめた時だけ True（終了の時刻は YouTube 側の値）。失敗は確認待ちにして毎回やり直す。"""
         self._span_update(cur)
-        if self._try(f"complete:{cur['part']}", lambda: self.api.transition(cur["bid"], "complete")):
-            cur["state"], cur["end_wall"] = "終了", self.clock()
+        if self._ensure(cur["bid"], "complete", f"complete:{cur['part']}", urgent=True):
+            b = self._get(cur["bid"])
+            cur["state"], cur["end_wall"] = "終了", (b or {}).get("end") or self.clock()
             self._finalize(cur)
             self.log.append({"t": self.clock(), "kind": "配信終了", "part": cur["part"], "length_s": round(cur["end_wall"] - cur["start_wall"]),
                              "title": cur["title"]})
-        else:
-            cur["state"], cur["end_wall"] = "終了（確認待ち）", self.clock()   # 終了の操作が失敗: 照合でもう一度確かめる
-            self.notify(f"Part{cur['part']:02d} の終了の操作が失敗。YouTube 側の状態を確かめる必要がある")
+            return True
+        cur["state"] = "終了（確認待ち）"
+        cur.setdefault("end_try_t", self.clock())
+        return False

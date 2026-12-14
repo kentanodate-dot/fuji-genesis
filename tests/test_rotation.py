@@ -136,6 +136,91 @@ class TestRotation(unittest.TestCase):
         tags = [b["tag"] for b in self.api.d["broadcasts"].values()]
         self.assertEqual(len(tags), len(set(tags)))                         # 同じ Part の枠を二重に作らない
 
+    # ---------- GPT_REVIEW:014-ROTATION-HIMARI ----------
+    def test_first_slot_bind_failure_is_retried(self):
+        self.faults["bind"] = ["timeout"]
+        self.r.step()
+        self.assertEqual(self.r.st["next"]["state"], "作成済み")
+        self.run_for(30)                                                    # 待ち時間の後に結び付けをやり直して始まる
+        self.assertEqual(self.r.cur()["part"], 1)
+        self.assertEqual(len(self.api.d["broadcasts"]), 1)
+
+    def test_live_response_lost_is_treated_as_success(self):
+        self.r.step()
+        self.run_for(95)
+        self.faults["transition"] = ["lost"]                               # 次の枠は YouTube で始まったが応答が届かない
+        self.run_for(10)
+        self.assertEqual(self.r.cur()["part"], 2)
+        p2 = self.r.cur()
+        self.assertEqual(p2["start_wall"], self.api.d["broadcasts"][p2["bid"]]["start"])   # 実際の開始の時刻
+        self.assertEqual(self.r.st["slots"][0]["state"], "終了")
+
+    def test_crash_right_after_live_then_restart(self):
+        self.r.step()
+        self.run_for(90)
+        nxt = self.r.st["next"]
+        self.api.transition(nxt["bid"], "live")                             # 次の枠を始めた直後に止まった（保存の前）
+        self.c.t += 3
+        r2 = self.make()                                                    # 再起動: YouTube と照合
+        self.assertEqual(r2.cur()["part"], 2)
+        self.assertEqual(r2.cur()["start_wall"], self.api.d["broadcasts"][nxt["bid"]]["start"])
+        self.assertEqual(r2.st["slots"][0]["state"], "終了（確認待ち）")
+        self.r = r2
+        self.run_for(10)
+        self.assertEqual(self.r.st["slots"][0]["state"], "終了")            # 前の枠を終えた（重複の枠なし）
+        self.assertEqual(len(self.api.d["broadcasts"]), 2)
+
+    def test_old_slot_end_failure_then_restart(self):
+        self.r.step()
+        self.run_for(95)
+        self.faults["transition"] = [None, "auth", "auth", "auth"]         # 次の枠は始まるが、前の枠を終えられない
+        self.run_for(10)
+        old = self.r.st["slots"][0]
+        self.assertEqual(old["state"], "終了（確認待ち）")
+        self.assertFalse(any("終えた" in a and "Part01" in a for a in self.alerts))   # 終わったとは言わない
+        self.faults["transition"] = []
+        r2 = self.make()                                                    # 再起動をはさんでも
+        self.r = r2
+        self.run_for(10)
+        old = self.r.st["slots"][0]
+        self.assertEqual(old["state"], "終了")
+        self.assertEqual(old["end_wall"], self.api.d["broadcasts"][old["bid"]]["end"])   # 実際の終了の時刻
+        self.assertTrue(old["final"])
+
+    def test_hard_limit_with_auth_failure_does_not_claim_success(self):
+        self.r.step()
+        self.faults["insert"] = ["auth"] * 200                              # 次の枠を作れない
+        self.faults["transition"] = ["auth"] * 200                          # 終わらせることもできない
+        self.faults["find"] = []
+        self.run_for(120)
+        self.assertFalse(any("12 時間の手前で終えた" in a for a in self.alerts))
+        self.assertTrue(any("12 時間を超えるおそれ" in a for a in self.alerts))
+        self.faults["transition"] = []                                      # 認証が戻った
+        self.run_for(5)
+        p1 = self.r.st["slots"][0]
+        self.assertEqual(p1["state"], "終了")
+        self.assertTrue(any("終了を確かめた" in a or "12 時間の手前で終えた" in a for a in self.alerts))
+
+    def test_final_title_and_announcements_retried_without_duplicates(self):
+        self.r.step()
+        self.run_for(80)                                                    # t=80（準備は 70 から・案内は 85 から）
+        self.faults["chat"] = ["lost"]                                      # チャットは書けたが応答が届かない
+        self.faults["update"] = ["timeout"]                                 # 概要欄の更新が失敗
+        self.run_for(15)                                                    # t=95
+        p1 = self.r.cur()
+        self.assertTrue(any(x["kind"] == "失敗" and x["what"].startswith("desc") for x in self.r.log))   # 一度失敗して、やり直した
+        self.assertTrue(p1["ann"]["chat"] and p1["ann"]["desc"])
+        self.assertEqual(sum(1 for m in self.api.d["chat"] if m["bid"] == p1["bid"]), 1)   # チャットは 1 回だけ
+        self.assertEqual(len(self.said), 1)                                 # ひまりの案内も 1 回
+        self.faults["update"] = ["timeout"] * 3                             # 切替の時のタイトルの確定が失敗
+        self.run_for(5)                                                     # t=100 で切替
+        p1 = self.r.st["slots"][0]
+        self.assertEqual(p1["state"], "終了")
+        self.assertFalse(p1["final"])
+        self.run_for(40)
+        self.assertTrue(p1["final"])                                        # やり直して確定
+        self.assertEqual(self.api.d["broadcasts"][p1["bid"]]["title"], p1["title"])
+
     def test_quota_exhausted_is_reported(self):
         self.api.quota = 120                                                # 割当量がほとんどない
         self.r.step()
