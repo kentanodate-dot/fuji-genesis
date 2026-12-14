@@ -21,6 +21,8 @@ import sys
 import time
 from pathlib import Path
 
+from broadcast import rotation as RT
+from broadcast.youtube import MockYouTube
 from tools import watchdog as WD
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -74,6 +76,7 @@ class Run:
         self.rec = WD.Recovery(self)
         self.last_view = None
         self.last_hb = None
+        self.rot = None                                    # YouTube の配信枠の分割（モック。run の中で作る）
 
     def note(self, msg):
         try:
@@ -194,6 +197,27 @@ class Run:
             except OSError:
                 pass
 
+    def world_now(self):
+        try:
+            s = json.loads((self.live_dir / "state.json").read_text(encoding="utf-8"))
+            return {"season": s["season"], "year": s["year"]}
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def start_rotation(self):
+        """YouTube の配信枠の分割（モック）。案内はひまりの受け口に、通知は alerts.jsonl に。"""
+        inbox = self.out / "himari" / "himari_inbox.jsonl"
+        inbox.parent.mkdir(parents=True, exist_ok=True)
+
+        def announce(text):
+            with open(inbox, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"key": f"rot-{len(self.rot.st['slots'])}-{int(time.time())}", "text": text}, ensure_ascii=False) + "\n")
+        self.rot = RT.Rotation(MockYouTube(self.out / "youtube_mock.json"), self.out / "rotation.json", self.world_now,
+                               notify=lambda m: (WD.write_alert(self.alerts, m, source="配信の分割"), self.note(f"通知: {m}")),
+                               announce=announce, run_id=f"longrun-{int(self.t0)}", slot_s=self.a.slot_h * 3600,
+                               hard_s=min(RT.HARD_S, self.a.slot_h * 3600 + 240),
+                               prepare_s=min(RT.PREPARE_S, self.a.slot_h * 3600 * 0.3), announce_s=min(RT.ANNOUNCE_S, self.a.slot_h * 3600 * 0.15))
+
     def intended(self, t):
         """意図した障害注入（本体の SIGKILL・ページの強制終了）の直後 120 秒の出来事か。"""
         return any(0 <= t - (self.t0 + k) <= 120 for k in self.kills + self.page_crashes)
@@ -280,7 +304,9 @@ class Run:
              "restarts": self.restarts, "kills": self.kills, "page_crashes": self.page_crashes, **st, **self.check_events(), "record": self.segments(),
              "hb": self.last_hb, "view": {k: self.last_view[k] for k in ("state", "problems")} if self.last_view else None,
              "recoveries": sum(1 for e in self.rec.events if e["kind"] == "操作"), "detections": sum(1 for e in self.rec.events if e["kind"] == "検知"),
-             "gave_up": self.rec.gave_up, "recording": self.recording}
+             "gave_up": self.rec.gave_up, "recording": self.recording,
+             "rotation": {"part": (self.rot.cur() or {}).get("part"), "slots": [(x["part"], x["state"], round(x.get("end_wall", time.time()) - x["start_wall"]))
+                                                                             for x in self.rot.st["slots"]]} if self.rot else None}
         hp = self.out / "himari" / "commentary.json"
         if hp.exists():
             try:
@@ -316,6 +342,7 @@ class Run:
         offset = month_end - (time.time() + a.month_cross_h * 3600)        # ひまりの時計をずらして、a.month_cross_h 時間後に月が替わる
         self.start("himari", [PY, "-m", "tools.himari_loop", "--live", str(self.live_dir), "--port", str(self.port), "--out", str(self.out / "himari"),
                               "--clock-offset", str(offset)])
+        self.start_rotation()
         next_museum, next_metric = time.time() + 60, time.time() + 60
         end = self.t0 + a.hours * 3600
         kill_at = self.t0 + a.kill_after_h * 3600
@@ -338,6 +365,13 @@ class Run:
                 self.watch()
             except Exception as ex:                                        # 監視の不具合で監督は止めない（記録する）
                 self.note(f"監視の例外: {type(ex).__name__}: {ex}")
+            try:
+                n0 = len(self.rot.log)
+                self.rot.step()
+                for ev in self.rot.log[n0:]:
+                    self.note(f"配信の分割: {json.dumps(ev, ensure_ascii=False)}")
+            except Exception as ex:
+                self.note(f"配信の分割の例外: {type(ex).__name__}: {ex}")
             if time.time() >= next_museum:
                 r = subprocess.run([PY, "-m", "museum.build", "--src", str(self.live_dir), "--out", str(self.out / "museum")], cwd=ROOT,
                                    capture_output=True, text=True)
@@ -366,6 +400,7 @@ def main():
     ap.add_argument("--page-crash-at-h", type=float, nargs="*", default=[])
     ap.add_argument("--month-cross-h", type=float, default=2.0)
     ap.add_argument("--min-free-gb", type=float, default=30.0)
+    ap.add_argument("--slot-h", type=float, default=RT.SLOT_S / 3600, help="YouTube の 1 枠の長さ（時間。モック）")
     ap.add_argument("--display", default=":94")
     ap.add_argument("--port", type=int, default=8831)
     ap.add_argument("--debug-port", type=int, default=9223)

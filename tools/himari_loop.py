@@ -46,6 +46,14 @@ def main():
             h.feed(r["events"])
         except OSError:
             pass                                       # 画面のサーバーが止まっていても続ける（再接続）
+        inbox = Path(a.out) / "himari_inbox.jsonl"      # 配信の案内（振り返り・次の枠）
+        if inbox.exists():
+            for ln in inbox.read_text(encoding="utf-8").splitlines():
+                try:
+                    m = json.loads(ln)
+                    h.announce(m["text"], m["key"])
+                except (ValueError, KeyError):
+                    pass
         h.speak()
         k += 1
         if k % 120 == 0:                               # 30 分ごとに模擬のコメント

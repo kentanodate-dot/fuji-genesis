@@ -170,6 +170,7 @@ class Himari:
         self.spoken_persons = [x for x in st.get("spoken_persons", []) if isinstance(x, str)]   # 話した人の永続 ID（世界・期・人物）
         self.latest_t = st.get("latest_t", {})          # 期ごとに見た事件の最新の時刻（鮮度の判定）
         self.inflight = st.get("inflight")             # 話している最中の記録（途中で止まっても重複・欠落しない）
+        self.announced = list(st.get("announced", []))  # 配信の案内（同じ案内を二度しない）
         self.lines: list[dict] = []
         self._recover()
 
@@ -195,7 +196,7 @@ class Himari:
                                                  "recent": {json.dumps(list(k), ensure_ascii=False): v for k, v in self.recent.items()},
                                                  "seen_posts": sorted(self.seen_posts)[-5000:], "lines_n": self.lines_n,
                                                  "spoken_persons": self.spoken_persons[-5000:], "latest_t": self.latest_t,
-                                                 "inflight": self.inflight})
+                                                 "inflight": self.inflight, "announced": self.announced[-500:]})
 
     def _recover(self):
         """前回、話している途中で止まっていたら: 字幕まで出ていれば済んだものとし、出ていなければ待ち行列の先頭に戻す。"""
@@ -231,6 +232,15 @@ class Himari:
     def big(e) -> bool:
         """大きな事件（戦争・災害・英雄の誕生など）: 重要度 3、または重要度 2 で大きな出来事の言葉を含む。"""
         return e.get("level", 1) >= 3 or (e.get("level", 1) >= 2 and bool(BIG_WORDS.search(e.get("text", ""))))
+
+    def announce(self, text: str, key: str):
+        """配信の案内（振り返り・次の枠。broadcast/rotation.py から）。いちばん先に話す。同じ案内は 1 回だけ（再起動しても）。"""
+        if key in self.announced:
+            return
+        self.announced.append(key)
+        self.queue.insert(0, {"eseq": 0, "text": text, "type": "配信", "level": 3, "_flash": False, "_birth": False, "_announce": True,
+                              "_t": self.clock(), "_pid": None})
+        self.save()
 
     @staticmethod
     def birth_related(e) -> bool:
@@ -285,7 +295,7 @@ class Himari:
 
     def _order(self):
         """速報・重要度 3 → 大きな事件 → 出生（出生は生まれた順）。速報と出生はあふれさせない。"""
-        rank = lambda e: 0 if e["_flash"] else 1 if (e.get("_lvl3") or (e.get("level", 1) >= 3 and not e.get("_birth"))) else 3 if e.get("_birth") else 2
+        rank = lambda e: 0 if (e["_flash"] or e.get("_announce")) else 1 if (e.get("_lvl3") or (e.get("level", 1) >= 3 and not e.get("_birth"))) else 3 if e.get("_birth") else 2
         key = lambda e: (rank(e), e.get("eseq", 0) if e.get("_birth") else -e["_t"])
         keep = [e for e in self.queue if rank(e) != 2]
         mid = sorted([e for e in self.queue if rank(e) == 2], key=key)[:QUEUE_MAX]
@@ -363,7 +373,9 @@ class Himari:
         self.inflight = {"items": [x for x in items], "line_n": line_n, "pids": [x.get("_pid") for x in items if x.get("_pid")]}
         self.save()                                      # 話している最中（ここで止まっても、次は待ち行列の先頭に戻る）
         how, usage, cost = "", {}, 0.0
-        if merged:
+        if e.get("_announce"):
+            text, how = e["text"], "配信の案内（定型）"
+        elif merged:
             names = "・".join(f"「{x.get('name', '')}」" for x in merged[:5]) + ("ほか" if len(merged) > 5 else "")
             text, how = f"この間に {len(merged)} 人が富士山から生まれました。{names}", "出生（まとめ・定型）"
         elif e.get("_late"):
