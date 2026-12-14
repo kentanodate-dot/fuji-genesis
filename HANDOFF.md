@@ -104,3 +104,8 @@
 - 全テストは tools/run_all_tests.py
 - 実況のモデル: 防衛王3の実況の文と同じ gpt-6-luna（OpenAI・Responses API）を himari/commentator.py の MODEL に設定。実接続は FG_HIMARI_REAL=1 と承認が揃うまで呼ばない（docs/runs/phase33/CHECKS.md）
 - 実況の頻度と出生: 本体が富士の出生ごとに「出生」の事件（命名元つき）を出し、ひまりは出生ごと（普通はボケ・命名済みと転生は祝福の定型）と大きな事件だけ話す（himari/commentator.py の BIG_WORDS・BLESS）。月の費用の推計は docs/runs/phase33/CHECKS.md
+
+## 2026-12-15 Claude — GPT_REVIEW:014-COMMENTARY・GPT_DECISION:014-YOUTUBE-ROTATION/TITLE
+- 実況: 話した人は「世界|S期-P人物」の永続 ID。転生速報・各期の最初の出生・出生は同じ人なら 1 つにまとめる。話している最中（inflight）を保存して、途中で止まっても欠落・重複しない
+- 配信の分割: broadcast/youtube.py（MockYouTube・RealYouTube は未承認で止まる）と broadcast/rotation.py。監督（tools/longrun.py --slot-h）とひまり（himari_inbox.jsonl）につないだ
+- 見落とし: 014-YOUTUBE-ROTATION / TITLE を 12/13 に見落としていた（Issue #16 は最後の数件を全部読むこと）
