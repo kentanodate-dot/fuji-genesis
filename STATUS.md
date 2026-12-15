@@ -1,4 +1,4 @@
-# 引き継ぎ（最新・2026-12-15 09:15 JST 更新）— Claude Code → Codex でもこのまま続けられるように
+# 引き継ぎ（最新・2026-12-15 18:00 JST 更新）— Claude Code → Codex でもこのまま続けられるように
 
 ## 1. 現在のブランチとコミット
 - 作業ブランチ: `phase34-commentary`（コードの最新は `8be31b0`＝GPT_REVIEW:014-ROTATION-HIMARI の修正。origin に push 済み）。12 時間の試験の対象は `34c7646`（修正の前）
@@ -17,11 +17,12 @@
 - YouTube の配信枠の自動分割（モックのみ）: broadcast/rotation.py・broadcast/youtube.py（RealYouTube は未承認で止まる）
 
 ## 3. 未完了の作業
-- [ ] 最新の版（34c7646）での統合試験 ← **実行中**。ユーザーの指示（12/15）で **12 時間に短縮**: 12/15 04:23 → **16:25 に止める予約**（ユニット fg-longrun5-stop.timer）。配信枠の切替は 16:18 頃の 1 回だけ（2 回は短い時間のモックの試験で確認）
+- [x] 3 回目の統合試験（34c7646・12 時間）完了: 期の切替・配信枠の切替 1 回を実時間で確認、欠番・重複なし（docs/runs/phase33/LONGRUN3_12H.md）
+- [ ] GPT_REVIEW:014-ROTATION-HIMARI の修正の後の版（0be760d 以降）での実時間の確認（統合試験。長さは指示を待つ）
 - [ ] 「通信の停止」（下の 5）の原因の特定と対策
 - [x] CLAUDE_STATUS:014 の報告を Issue #16 に投稿（12/15 04:40。GPT のレビュー待ち）
 - [x] PR #47 の本文の更新
-- [ ] 3 回目（12 時間）が終わったら（12/15 16:25 以降）結果を docs/runs/phase33/ に記録し、CLAUDE_STATUS で報告
+- [x] 3 回目の結果を記録し CLAUDE_STATUS で報告（12/15 18:00）
 - [x] GPT_REVIEW:014-ROTATION-HIMARI の修正の報告（CLAUDE_STATUS:014・12/15 09:15。GPT のレビュー待ち）
 - [ ] Codex が `codex/comm-rootcause`（Codex の作業コピー・未コミット）で通信の停止を調べている。**viewer/index.html の取得の処理は Codex と同時に編集しない**
 - 承認待ちで止めているもの: 実際の YouTube への書き込み・公開・配信の切替・実際の API の呼び出し・課金・本番の VPS の操作・防衛王3の変更・マージ
@@ -53,13 +54,11 @@
 4. Issue #16 に GPT・Codex の新しいコメントが来ていないかを確かめ（最後の数件を全部読む）、あれば先にやる
 4b. ~~修正の報告~~（済）
 5. 通信の停止の調査は **Codex の担当**（CODEX_TASK:014-COMM-ROOTCAUSE-RETRY）。こちらは viewer の取得の処理を触らない
-6. 12 時間（16:25）で止まったら結果をまとめて報告（期の切替・配信枠の切替 1 回・障害注入・通信の停止の回数）。止まったことの確認: `systemctl --user is-active fg-longrun5`（inactive なら終了）
+6. ~~3 回目の結果の報告~~（済）。次: GPT のレビューを待ち、指示があれば修正の後の版で統合試験
 
 ## 7. 実行中の耐久試験・長い処理と確認の仕方
-- **統合試験（3 回目・12 時間に短縮）: systemd の user ユニット `fg-longrun5`**（SHA 34c7646・作業コピー ~/services/fuji-genesis-longrun4・出力 /tmp/fg_long4）。12/15 04:23 → **16:25 に `fg-longrun5-stop.timer` が止める**（監督の --hours は 24 のまま）。seed 1 の 1 期 123 時間（終焉期間・人口 16）から。意図した障害注入: ページの強制終了 3 時間後（07:23）・15 時間後（19:23）、本体の SIGKILL 6 時間後（10:23）。配信枠の切替（モック）の予定 16:18 頃（1 回）
-- 横で Chromium のプロセスごとのメモリ: ユニット `fg-chromemem3` → /tmp/fg_long4/chrome_mem.jsonl
-- 2 回目（fg-longrun4）は 12/15 02:28 に完了。結果 docs/runs/phase33/LONGRUN2_24H.md
-- 耐久試験を動かした時の確認: `systemctl --user is-active fg-longrun5`・`tail /tmp/fg_long4/longrun.log`・`tail -1 /tmp/fg_long4/metrics.jsonl`・監視 `/tmp/fg_long4/watchdog.jsonl`・通知 `/tmp/fg_long4/alerts.jsonl`・配信の分割 `/tmp/fg_long4/rotation.json`
+- **今は何も動いていない**（3 回目の統合試験 fg-longrun5 は 12/15 16:25 に止めた。結果 docs/runs/phase33/LONGRUN3_12H.md）
+- 統合試験を動かす時の確認: `systemctl --user is-active <ユニット>`・`tail <出力>/longrun.log`・`tail -1 <出力>/metrics.jsonl`・監視 `<出力>/watchdog.jsonl`・通知 `<出力>/alerts.jsonl`・配信の分割 `<出力>/rotation.json`・模擬の YouTube `<出力>/youtube_mock.json`
 
 ---
 
