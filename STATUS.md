@@ -1,4 +1,4 @@
-# 引き継ぎ（最新・2026-12-15 08:50 JST 更新）— Claude Code → Codex でもこのまま続けられるように
+# 引き継ぎ（最新・2026-12-15 09:15 JST 更新）— Claude Code → Codex でもこのまま続けられるように
 
 ## 1. 現在のブランチとコミット
 - 作業ブランチ: `phase34-commentary`（コードの最新は `8be31b0`＝GPT_REVIEW:014-ROTATION-HIMARI の修正。origin に push 済み）。12 時間の試験の対象は `34c7646`（修正の前）
@@ -22,7 +22,7 @@
 - [x] CLAUDE_STATUS:014 の報告を Issue #16 に投稿（12/15 04:40。GPT のレビュー待ち）
 - [x] PR #47 の本文の更新
 - [ ] 3 回目（12 時間）が終わったら（12/15 16:25 以降）結果を docs/runs/phase33/ に記録し、CLAUDE_STATUS で報告
-- [ ] GPT_REVIEW:014-ROTATION-HIMARI の修正の報告（全テストの結果を待って CLAUDE_STATUS:014 で。修正 SHA・テスト・受入表）
+- [x] GPT_REVIEW:014-ROTATION-HIMARI の修正の報告（CLAUDE_STATUS:014・12/15 09:15。GPT のレビュー待ち）
 - [ ] Codex が `codex/comm-rootcause`（Codex の作業コピー・未コミット）で通信の停止を調べている。**viewer/index.html の取得の処理は Codex と同時に編集しない**
 - 承認待ちで止めているもの: 実際の YouTube への書き込み・公開・配信の切替・実際の API の呼び出し・課金・本番の VPS の操作・防衛王3の変更・マージ
 
@@ -31,7 +31,7 @@
   `cd ~/services/fuji-genesis && .venv/bin/python -m tools.run_all_tests --out docs/runs/phase33/all_tests_final.json`（約 35 分）
 - 1 つのモジュール: `.venv/bin/python -m unittest tests.test_rotation`（例）
 - 直近の結果: **91d328a で 338 件 OK（28 モジュール・skip なし・失敗なし・2167 秒）**。結果 docs/runs/phase33/all_tests_final.json
-- 修正（8be31b0）: test_rotation 13 件・test_himari 21 件 OK。全テストは実行中（ユニット `fg-alltests17` → docs/runs/phase33/all_tests_review.json・ログ /tmp/fg_alltests17.log）
+- 修正（0040144 配信の分割・8be31b0 実況）: **全テスト 345 件 OK（28 モジュール・skip なし・失敗なし・2259 秒）**。結果 docs/runs/phase33/all_tests_review.json
 - 3 シード × 2 期（091170d）: 6 つの期の終わりの検算のずれなし（docs/runs/phase33/SEASONS.md）。再実行: `.venv/bin/python -m sim.seasons --seed 1 --seasons 2 --out /tmp/fg_seasons_1 --limit-h 400`
 - 障害注入の訓練: `.venv/bin/python -m tools.watchdog_drill --checkpoint /tmp/fg_mature_80h.pkl.gz --out /tmp/fg_drill`（結果 docs/runs/phase33/watchdog_drill.json）
 
@@ -51,12 +51,11 @@
    （/tmp/fg_s1_end_fin.pkl.gz = 1 期の 123 時間・終焉期間・人口 18。開始前に `df -h /` で空き 30GB 以上。日次バックアップは 04:17 頃・1 本 約 11GB）
 3. ~~CLAUDE_STATUS:014 の投稿・PR #47 の本文の更新~~（済）
 4. Issue #16 に GPT・Codex の新しいコメントが来ていないかを確かめ（最後の数件を全部読む）、あれば先にやる
-4b. 全テスト（fg-alltests17）が通ったら CLAUDE_STATUS:014 で GPT_REVIEW:014-ROTATION-HIMARI の修正を報告
+4b. ~~修正の報告~~（済）
 5. 通信の停止の調査は **Codex の担当**（CODEX_TASK:014-COMM-ROOTCAUSE-RETRY）。こちらは viewer の取得の処理を触らない
 6. 12 時間（16:25）で止まったら結果をまとめて報告（期の切替・配信枠の切替 1 回・障害注入・通信の停止の回数）。止まったことの確認: `systemctl --user is-active fg-longrun5`（inactive なら終了）
 
 ## 7. 実行中の耐久試験・長い処理と確認の仕方
-- 全テスト: ユニット `fg-alltests17`（確認 `systemctl --user is-active fg-alltests17`・`grep -E "NG|合計|EXIT" /tmp/fg_alltests17.log`）
 - **統合試験（3 回目・12 時間に短縮）: systemd の user ユニット `fg-longrun5`**（SHA 34c7646・作業コピー ~/services/fuji-genesis-longrun4・出力 /tmp/fg_long4）。12/15 04:23 → **16:25 に `fg-longrun5-stop.timer` が止める**（監督の --hours は 24 のまま）。seed 1 の 1 期 123 時間（終焉期間・人口 16）から。意図した障害注入: ページの強制終了 3 時間後（07:23）・15 時間後（19:23）、本体の SIGKILL 6 時間後（10:23）。配信枠の切替（モック）の予定 16:18 頃（1 回）
 - 横で Chromium のプロセスごとのメモリ: ユニット `fg-chromemem3` → /tmp/fg_long4/chrome_mem.jsonl
 - 2 回目（fg-longrun4）は 12/15 02:28 に完了。結果 docs/runs/phase33/LONGRUN2_24H.md
