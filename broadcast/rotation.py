@@ -1,6 +1,6 @@
 """YouTube の配信枠の自動分割（GPT_DECISION:014-YOUTUBE-ROTATION・014-YOUTUBE-TITLE）。今はモックでだけ動かす。
 
-- 1 枠は 11 時間 55 分を目安（SLOT_S）。12 時間未満で必ず終える（HARD_S = 11 時間 59 分を過ぎたら、次の枠の準備ができていなくても終える）
+- 1 枠は 11 時間 55 分を目安（SLOT_S）。12 時間未満での終了を目指す（HARD_S = 11 時間 59 分を過ぎたら、次の枠の準備ができていなくても終える）
 - 終わる 15 分前に次の枠を作って配信の流れに結び付けておく（PREPARE_S）。5 分前に振り返りと次の枠の案内（ひまり・チャット・概要欄。ANNOUNCE_S）
 - 切替: 次の枠を配信中にしてから、今の枠を終える。世界（本体）・保存・ひまりの実況の履歴は止めない。期の境と枠の境は別に管理する
 - タイトル: 『【AI】自作世界ゲーム富士創世記 Part01｜創世0〜119年【シーズン１】』。Part は 2 桁以上、シーズンは全角の数字、
@@ -71,8 +71,7 @@ class Rotation:
                 except YouTubeError:
                     continue
                 if b and b["status"] == "complete" and s["state"] == "配信中":
-                    s["state"], s["end_wall"] = "終了", b.get("end") or self.clock()
-                    self._finalize(s)
+                    self._confirmed(s, b)
                 elif b and b["status"] == "live" and s["state"] == "準備済み":
                     s["state"], s["start_wall"] = "配信中", b.get("start") or self.clock()
                     self.st["next"] = None
@@ -101,8 +100,7 @@ class Rotation:
 
     def _finalize(self, s):
         s["title"] = title(s["part"], s["spans"])          # 終わった後に実際の年で確定
-        s["final"] = True
-        self._try("update", lambda: self.api.update(s["bid"], title=s["title"]))
+        s["final"] = bool(self._try(f"final:{s['part']}", lambda: self.api.update(s["bid"], title=s["title"])))
 
     # ---------- API の呼び出し（待ち時間・通知） ----------
     def _try(self, what, fn):
@@ -115,6 +113,12 @@ class Rotation:
             return r if r is not None else True
         except YouTubeError as ex:
             back = min(self.backoff_max, (w["back"] * 2) if w else self.backoff0)
+            if what.startswith(("complete:", "get:")):
+                pending = next((s for s in self.st["slots"] if s["state"] == "終了（確認待ち）"
+                                and str(s["part"]) == what.split(":")[1]), None)
+                if pending:
+                    left = pending["start_wall"] + self.hard_s - self.clock()
+                    back = min(back, left if left > 0 else self.backoff0)
             self.st["wait"][what] = {"until": self.clock() + back, "back": back, "kind": ex.kind}
             msg = {"timeout": "YouTube の API が時間切れ", "quota": "YouTube の API の割当量が足りない", "auth": "YouTube の認証が切れた（人の対応が必要）"}.get(
                 ex.kind, "YouTube の API の失敗")
@@ -128,13 +132,18 @@ class Rotation:
 
     def _new_slot(self, part):
         """枠を作る（同じ印の枠がすでにあれば、それを使う。落ちる前に作っていた枠を二重に作らない）。"""
+        part = max(part, self.st.get("next_part", 1))
         tag = self.tag(part)
         found = self._try(f"find:{part}", lambda: self.api.find(tag))
-        if found is None:
+        if not isinstance(found, list):
             return None
-        if found is not True and found:
-            b = found[0]
-            return {"part": part, "bid": b["id"], "url": b["url"], "tag": tag, "state": "準備済み", "spans": [], "reused": True}
+        if found:
+            b = next((item for item in found if item["status"] != "complete"), None)
+            if b is None:
+                self.st["next_part"] = part + 1
+                self.save()
+                return None
+            return {"part": part, "bid": b["id"], "url": b["url"], "tag": tag, "state": "準備済み" if b.get("stream") else "作成済み", "spans": [], "reused": True}
         w = self.world()
         sp = [{"season": w["season"], "y0": w["year"], "y1": w["year"]}]
         t = title(part, sp)
@@ -150,14 +159,12 @@ class Rotation:
     def step(self):
         now = self.clock()
         for s in self.st["slots"]:                          # 終了の操作が失敗した枠: もう一度終える（YouTube 側を確かめてから）
+            if s["state"] == "終了" and s.get("final") is False:
+                self._finalize(s)
+                self.save()
             if s["state"] == "終了（確認待ち）":
-                b = self._try(f"get:{s['part']}", lambda s=s: self.api.get(s["bid"]))
-                if b and b is not True and b["status"] == "complete":
-                    s["state"] = "終了"
-                    self._finalize(s)
-                elif b and b is not True and self._try(f"complete:{s['part']}", lambda s=s: self.api.transition(s["bid"], "complete")):
-                    s["state"] = "終了"
-                    self._finalize(s)
+                s.pop("end_wall", None)  # 旧版が保存した試行時刻は実測値に使わない
+                self._check_end(s, retry=True)
         cur = self.cur()
         if cur is None:
             return self._start_first()
@@ -174,7 +181,7 @@ class Rotation:
                     self.st["next"] = n
                     self.log.append({"t": now, "kind": "次の枠の準備", "part": n["part"], "state": n["state"]})
             self.save()
-        if el >= self.slot_s - self.announce_s and not cur.get("announced"):
+        if el >= self.slot_s - self.announce_s and not (cur.get("desc_done") and cur.get("chat_done")):
             self._announce(cur)
         if el >= self.slot_s:
             self._switch(cur, force=el >= self.hard_s)
@@ -189,12 +196,43 @@ class Rotation:
         if not n:
             return
         self.st["next"] = n
-        if n["state"] == "準備済み" and self._try(f"live:{n['part']}", lambda: self.api.transition(n["bid"], "live")):
+        if n["state"] == "作成済み" and self._try(f"bind:{n['part']}", lambda: self.api.bind(n["bid"], self.stream_id)):
+            n["state"] = "準備済み"
+        if n["state"] == "準備済み" and self._activate(n):
             self._went_live(n)
         self.save()
 
+    def _activate(self, n):
+        key = f"live:{n['part']}"
+        if self.clock() < self.st["wait"].get(key, {}).get("until", 0):
+            return False
+        b = self._try(f"get:{n['part']}", lambda: self.api.get(n["bid"]))
+        if not isinstance(b, dict):
+            return False
+        if b["status"] == "complete":
+            self._discard_next(n)
+            return False
+        if b["status"] == "live":
+            n["start_wall"] = b.get("start")
+            self.st["wait"].pop(key, None)
+            return True
+        if self._try(key, lambda: self.api.transition(n["bid"], "live")):
+            n["start_wall"] = self.clock()
+            return True
+        return False
+
+    def _discard_next(self, n):
+        self.st["next_part"] = n["part"] + 1
+        self.st["next"] = None
+        cur = self.cur()
+        if cur:
+            cur["chat_done"] = cur["desc_done"] = False
+        self.save()
+
     def _went_live(self, n):
-        n["state"], n["start_wall"] = "配信中", self.clock()
+        n["state"] = "配信中"
+        if n.get("start_wall") is None:
+            n["start_wall"] = self.clock()
         w = self.world()
         n["spans"] = [{"season": w["season"], "y0": w["year"], "y1": w["year"]}]
         n["title"] = self._provisional(n)
@@ -206,22 +244,53 @@ class Rotation:
     def _announce(self, cur):
         nxt = self.st.get("next")
         url = nxt["url"] if nxt and nxt["state"] == "準備済み" else None
+        if url:
+            b = self._try(f"get:{nxt['part']}", lambda: self.api.get(nxt["bid"]))
+            if not isinstance(b, dict):
+                url = None
+            elif b["status"] == "complete":
+                self._discard_next(nxt)
+                url = None
         sp = cur["spans"]
         look = "、".join(f"シーズン{x['season']}の創世{int(x['y0'])}年から{int(x['y1'])}年" for x in sp)
         text = f"この配信はそろそろ区切ります。{look}まで見てくれてありがとう。" + ("続きは次の配信で、世界はそのまま続きます。" if url else "次の配信の準備をしています。")
-        self.announce(text)                                  # ひまりが話す（振り返り）
-        if url:
-            self._try("chat", lambda: self.api.chat(cur["bid"], f"続きはこちら: {url}"))
-            self._try("update:desc", lambda: self.api.update(cur["bid"], description=f"富士創世記のライブ配信。続き: {url}"))
-        cur["announced"] = True
-        self.log.append({"t": self.clock(), "kind": "案内", "part": cur["part"], "next_url": url})
-        self.save()
+        part = cur["part"]
+        if not cur.get("announced"):
+            self.announce(text)
+            cur["announced"] = True
+            self.log.append({"t": self.clock(), "kind": "案内", "part": part, "next_url": url})
+            self.save()
+        if not url:
+            return
+        text = f"続きはこちら: {url}"
+        desc = f"富士創世記のライブ配信。続き: {url}"
+
+        def chat():
+            # 応答消失・保存前の中断にも対応。照合できない場合は投稿しない。
+            found = self.api.has_chat(cur["bid"], text)
+            if found is False:
+                self.api.chat(cur["bid"], text)
+                return True
+            return found is True
+
+        def update():
+            current = self.api.get(cur["bid"])
+            if not current or current["status"] != "live":
+                return False
+            if current["description"] != desc:
+                self.api.update(cur["bid"], description=desc)
+            return True
+
+        for field, key, send in (("chat_done", "chat", chat), ("desc_done", "update:desc", update)):
+            if not cur.get(field) and self._try(f"{key}:{part}", send):
+                cur[field] = True
+                self.save()
 
     def _switch(self, cur, force=False):
-        """次の枠を配信中にしてから、今の枠を終える。次の準備ができず 11 時間 59 分を過ぎたら、今の枠だけでも終える（12 時間を超えない）。"""
+        """次の枠を配信中にしてから、今の枠を終える。次の準備ができず 11 時間 59 分を過ぎたら、今の枠だけでも終える（失敗時は照合を続ける）。"""
         nxt = self.st.get("next")
         if nxt and nxt["state"] == "準備済み":
-            if not self._try(f"live:{nxt['part']}", lambda: self.api.transition(nxt["bid"], "live")):
+            if not self._activate(nxt):
                 if not force:
                     return
             else:
@@ -232,17 +301,65 @@ class Rotation:
         if not force:
             return
         self._end(cur)
-        self.notify(f"Part{cur['part']:02d} を 12 時間の手前で終えた（次の枠の準備ができなかった）。次の枠はやり直して始める")
-        self.log.append({"t": self.clock(), "kind": "強制終了", "part": cur["part"]})
+        if cur.get("duration_status") == "within":
+            self.notify(f"Part{cur['part']:02d} を 12 時間の手前で終えた（次の枠の準備ができなかった）")
+            self.log.append({"t": self.clock(), "kind": "強制終了", "part": cur["part"]})
         self.save()
 
     def _end(self, cur):
         self._span_update(cur)
+        cur["state"] = "終了（確認待ち）"
         if self._try(f"complete:{cur['part']}", lambda: self.api.transition(cur["bid"], "complete")):
-            cur["state"], cur["end_wall"] = "終了", self.clock()
-            self._finalize(cur)
-            self.log.append({"t": self.clock(), "kind": "配信終了", "part": cur["part"], "length_s": round(cur["end_wall"] - cur["start_wall"]),
-                             "title": cur["title"]})
+            self._check_end(cur)
         else:
-            cur["state"], cur["end_wall"] = "終了（確認待ち）", self.clock()   # 終了の操作が失敗: 照合でもう一度確かめる
-            self.notify(f"Part{cur['part']:02d} の終了の操作が失敗。YouTube 側の状態を確かめる必要がある")
+            self.notify(f"Part{cur['part']:02d} の終了操作に失敗。照合を続けます")
+            self._deadline(cur)
+            self.save()
+
+    def _deadline(self, s):
+        elapsed = self.clock() - s["start_wall"]
+        for limit, key, label in ((self.hard_s, "hard", "終了期限"), (43200, "limit", "12 時間")):
+            if elapsed >= limit and not s.get(key + "_warned"):
+                s[key + "_warned"] = True
+                self.notify(f"Part{s['part']:02d} は{label}に到達、終了未確認（実測時間不明）")
+                self.log.append({"t": self.clock(), "kind": "期限警告", "part": s["part"], "threshold_s": limit})
+                self.save()
+
+    def _check_end(self, s, retry=False):
+        part = s["part"]
+        if retry and self.clock() < self.st["wait"].get(f"complete:{part}", {}).get("until", 0):
+            self._deadline(s)
+            return
+        b = self._try(f"get:{part}", lambda: self.api.get(s["bid"]))
+        if isinstance(b, dict):
+            if b["status"] == "complete":
+                self._confirmed(s, b)
+                return
+            if retry and b["status"] == "live":
+                self._deadline(s)
+                self._span_update(s)
+                if self._try(f"complete:{part}", lambda: self.api.transition(s["bid"], "complete")):
+                    return self._check_end(s)
+        self._deadline(s)
+
+    def _confirmed(self, s, b):
+        s["state"] = "終了"
+        self.st["wait"].pop(f"complete:{s['part']}", None)
+        end = b.get("end")
+        length = None
+        if end is None or b.get("start") is None or end < b["start"]:
+            s.pop("end_wall", None)
+            s["duration_status"] = "unknown"
+            self.notify(f"Part{s['part']:02d} は終了確認済み、開始または終了時刻不明")
+        else:
+            s["end_wall"] = end
+            if b.get("start") is not None:
+                s["start_wall"] = b["start"]
+            length = end - s["start_wall"]
+            s["duration_status"] = "over" if length >= 43200 else "within"
+            if length >= 43200:
+                self.notify(f"Part{s['part']:02d} は実測 {length} 秒（12 時間以上）")
+        self._finalize(s)
+        self.log.append({"t": self.clock(), "kind": "配信終了", "part": s["part"], "length_s": length,
+                         "duration_status": s["duration_status"], "title": s["title"]})
+        self.save()

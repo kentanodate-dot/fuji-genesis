@@ -50,6 +50,143 @@ class TestRotation(unittest.TestCase):
             self.c.t += step
             self.r.step()
 
+    def test_insert_lost_restart(self):
+        from broadcast.youtube import YouTubeError
+        insert = self.api.insert
+        def lost(*args):
+            insert(*args)
+            raise YouTubeError("timeout")
+        self.api.insert = lost
+        self.r.step()
+        self.api = MockYouTube(self.d / "yt.json", clock=self.c)
+        self.r = self.make()
+        self.run_for(10)
+        self.assertEqual(len(self.api.d["broadcasts"]), 1)
+        self.assertEqual(self.r.cur()["part"], 1)
+
+    def test_unknown_chat_lookup_does_not_post(self):
+        self.r.step()
+        self.run_for(80)
+        lookup = self.api.has_chat
+        self.api.has_chat = lambda *a: None
+        self.run_for(10)
+        self.assertEqual(self.api.d["chat"], [])
+        self.assertTrue(self.r.cur()["desc_done"])
+        self.api.has_chat = lookup
+        self.run_for(5)
+        self.assertEqual(len(self.api.d["chat"]), 1)
+
+    def test_response_lost_after_write(self):
+        from broadcast.youtube import YouTubeError
+        self.r.step()
+        self.run_for(80)
+        calls = []
+        def lose(name, send):
+            def wrapper(*args, **kw):
+                send(*args, **kw)
+                if name != "update" or "description" in kw:
+                    calls.append(name)
+                    raise YouTubeError("timeout")
+            return wrapper
+        for name in ("chat", "update", "transition"):
+            setattr(self.api, name, lose(name, getattr(self.api, name)))
+        self.run_for(10)
+        self.r = self.make()
+        self.run_for(25)
+        self.assertEqual(calls.count("chat"), 1)
+        self.assertEqual(calls.count("update"), 1)
+        self.assertEqual(calls.count("transition"), 2)
+        self.assertEqual(self.r.st["slots"][0]["duration_status"], "within")
+
+    def test_bad_duration_and_final_retry(self):
+        self.r.step()
+        b = self.api.get(self.r.cur()["bid"])
+        b.update(status="complete", end=b["start"]-1)
+        self.faults["update"] = ["timeout"]
+        self.r = self.make()
+        old = self.r.st["slots"][0]
+        self.assertFalse(old["final"])
+        self.assertEqual(old["duration_status"], "unknown")
+        self.run_for(10)
+        self.assertTrue(old["final"])
+
+    def test_pending_deadline_restart_and_actual_overrun(self):
+        self.r.step()
+        self.faults["transition"] = [None, "timeout", "timeout"]
+        self.run_for(100)
+        self.assertNotIn("end_wall", self.r.st["slots"][0])
+        self.c.t += 15
+        self.r.step()
+        self.r = self.make()
+        self.r.step()
+        self.assertEqual(sum("終了期限" in a for a in self.alerts), 1)
+        self.c.t += 43201 - 115
+        self.r.step()
+        old = self.r.st["slots"][0]
+        self.assertEqual(old["duration_status"], "over")
+        self.assertEqual(old["end_wall"] - old["start_wall"], 43201)
+        self.assertTrue(any("実測 43201" in a for a in self.alerts))
+
+    def test_complete_unknown_end_after_late_restart(self):
+        self.r.step()
+        b = self.api.get(self.r.cur()["bid"])
+        b["status"] = "complete"
+        self.c.t += 45000
+        old = self.make().st["slots"][0]
+        self.assertNotIn("end_wall", old)
+        self.assertEqual(old["duration_status"], "unknown")
+        self.assertTrue(any("終了時刻不明" in a for a in self.alerts))
+        self.assertFalse(any("12 時間以上" in a for a in self.alerts))
+
+    def test_late_check_uses_api_end(self):
+        self.r.step()
+        self.c.t += 43000
+        self.api.transition(self.r.cur()["bid"], "complete")
+        self.c.t += 500
+        old = self.make().st["slots"][0]
+        self.assertEqual(old["duration_status"], "within")
+        self.assertEqual(old["end_wall"] - old["start_wall"], 43000)
+
+    def test_force_failure_is_not_success(self):
+        self.r.step()
+        self.faults.update(insert=["auth"] * 5, transition=["timeout"])
+        self.run_for(115)
+        self.assertTrue(any("終了期限" in a for a in self.alerts))
+        self.assertFalse(any("手前で終えた" in a for a in self.alerts))
+        self.assertNotIn("end_wall", self.r.st["slots"][0])
+
+    def test_independent_announcement_retries_across_restart(self):
+        self.r.step()
+        self.run_for(80)
+        self.faults.update(chat=["timeout"], update=["timeout", "timeout"])
+        self.run_for(10)
+        self.r = self.make()
+        self.run_for(10)
+        self.assertEqual(len(self.said), 1)
+        self.assertEqual(len(self.api.d["chat"]), 1)
+        old, new = self.r.st["slots"]
+        self.assertIn(new["url"], self.api.get(old["bid"])["description"])
+
+    def test_completed_next_never_replaces_live(self):
+        self.r.step()
+        self.run_for(70)
+        dead = self.r.st["next"]["bid"]
+        self.run_for(20)
+        self.api.transition(dead, "complete")
+        self.run_for(10)
+        self.assertEqual(self.r.cur()["part"], 1)
+        self.run_for(5)
+        self.assertEqual(self.r.cur()["part"], 3)
+        self.assertNotIn(dead, [s["bid"] for s in self.r.st["slots"]])
+
+    def test_complete_tag_is_skipped(self):
+        dead = self.api.insert("", "", self.r.tag(1))
+        self.api.transition(dead, "complete")
+        self.r.step()
+        self.assertIsNone(self.r.cur())
+        self.r.step()
+        self.assertEqual(self.r.cur()["part"], 2)
+
     def test_title_format(self):
         self.assertEqual(RT.title(1, [{"season": 1, "y0": 0, "y1": 119}]), "【AI】自作世界ゲーム富士創世記 Part01｜創世0〜119年【シーズン１】")
         self.assertEqual(RT.title(12, [{"season": 1, "y0": 1190, "y1": 1205}, {"season": 2, "y0": 0, "y1": 95}]),

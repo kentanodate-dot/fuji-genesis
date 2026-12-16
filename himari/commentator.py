@@ -400,7 +400,7 @@ class Himari:
         line = {"n": line_n, "t": self.clock(), "eseq": e.get("eseq"), "text": text, "how": how, "mode": self.mode, "source": e.get("text"),
                 "birth": {"no": e.get("birth_no"), "kind": e.get("birth_kind"), "name_source": e.get("name_source"), "soul": e.get("soul"),
                           "pid": e.get("_pid"), "merged": len(merged) if merged else 0} if (e.get("_birth") or merged) else None,
-                "audio": str(vp.relative_to(self.out)), "duration_s": dur, "cost_yen": round(cost, 4), "usage": usage,
+                "audio": str(vp.relative_to(self.out)), "sample_rate": sr, "duration_s": dur, "cost_yen": round(cost, 4), "usage": usage,
                 "focus": {"x": e.get("x"), "y": e.get("y")} if e.get("x") is not None else None}
         self.lines.append(line)
         _atomic(self.out / "commentary.json", {"line": line, "budget_spent_yen": round(self.budget.spent(), 4), "month": self.budget.month(),

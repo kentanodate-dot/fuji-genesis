@@ -88,6 +88,10 @@ class MockYouTube:
         self._call("list")
         return self.d["broadcasts"].get(bid)
 
+    def has_chat(self, bid, text):
+        self._call("list")
+        return any(m["bid"] == bid and m["text"] == text for m in self.d["chat"])
+
     def chat(self, bid: str, text: str):
         self._call("chat")
         self.d["chat"].append({"t": self.clock(), "bid": bid, "text": text})
