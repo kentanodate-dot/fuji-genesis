@@ -1,11 +1,13 @@
-# 引き継ぎ（最新・2026-12-15 18:00 JST 更新）— Claude Code → Codex でもこのまま続けられるように
+# 引き継ぎ（最新・2026-12-17 更新）— Claude Code → Codex でもこのまま続けられるように
 
 ## 1. 現在のブランチとコミット
-- 作業ブランチ: `phase34-commentary`（コードの最新は `8be31b0`＝GPT_REVIEW:014-ROTATION-HIMARI の修正。origin に push 済み）。12 時間の試験の対象は `34c7646`（修正の前）
-- PR は積み上げ（どれもマージしていない・自動マージ禁止）: #41 → #42 `phase29-fix13` → #43 `phase30-admin` → #44 `phase31-finance` → #45 `phase32-reserve` → #46 `phase33-final` → #47 `phase34-commentary`
-- GPT との連絡: GitHub Issue #16（GPT は `GPT_TASK` / `GPT_REVIEW` / `GPT_DECISION`、こちらは `CLAUDE_STATUS:<番号>` で報告。**最後の数件を全部読む**こと。見落としの前例あり）
+- 作業ブランチ: `phase34-commentary`（HEAD `170b3c5`＝Codex の統合 018 のマージ＋GPT_REVIEW:014-ROTATION-HIMARI-R2 の実装。origin に push 済み）
+- `codex-018`: Codex が別の作業コピー（~/codex-worker/repo・push 不可）で作った isolated/018/018.patch（基準 cf875b7）を 1 コミット（e56cef2）にしたもの。push 済み
+- PR は積み上げ（どれもマージしていない・自動マージ禁止）: #41 → #42 → #43 → #44 → #45 → #46 → #47 `phase34-commentary`
+- GPT・Codex との連絡: GitHub Issue #16（**126 件を超えたので API は page=2 以降も読む**。GPT は GPT_TASK/REVIEW/DECISION/REQUIREMENT、Codex は CODEX_TASK/ACK/STATUS、こちらは CLAUDE_STATUS）。12/15〜16 は Claude 休止中で Codex が 014〜024 を進めた
 - GitHub の API は `set -a; . ~/.config/fuji-genesis/github.env; set +a` の後に curl（`gh` は入っていない）
-- 耐久試験用の作業コピー（git worktree・SHA 固定）: `~/services/fuji-genesis-longrun`（c8a76dd・1 回目）・`-longrun2`（cc0393a・中止）・`-longrun3`（091170d・2 回目）・**`-longrun4`（34c7646・3 回目・実行中）**
+- 耐久試験用の作業コピー（SHA 固定）: `~/services/fuji-genesis-longrun`（c8a76dd）・`-longrun2`（cc0393a 中止）・`-longrun3`（091170d）・`-longrun4`（34c7646）
+- Codex の作業コピー: `~/codex-worker/repo`（cf875b7 ＋未コミットの isolated/・HUMAN_TASKS.md）。**触らない**（Codex の担当）
 
 ## 2. 実装済みの機能（主なもの）
 - 本体 sim/: 世界・人口・国家・経済・物流・海・地下・交通・組織・生活 AI・法・気候・系統・ファンタジー・終焉の生存者・命名。富士の出生ごとの「出生」の事件（命名元・魂 ID つき）
@@ -18,7 +20,9 @@
 
 ## 3. 未完了の作業
 - [x] 3 回目の統合試験（34c7646・12 時間）完了: 期の切替・配信枠の切替 1 回を実時間で確認、欠番・重複なし（docs/runs/phase33/LONGRUN3_12H.md）
-- [ ] GPT_REVIEW:014-ROTATION-HIMARI の修正の後の版（0be760d 以降）での実時間の確認（統合試験。長さは指示を待つ）
+- [x] GPT_REVIEW:014-ROTATION-HIMARI-R2（12/15 00:16 UTC・見落としていた）の実装と Codex の統合 018 のマージ（170b3c5）
+- [ ] 全テスト（ユニット fg-alltests18 → docs/runs/phase33/all_tests_merge.json）の結果の確認と報告
+- [ ] 最新の版での 12 時間の統合試験（Codex の isolated/021/vps.sh はメモリ 8GiB の検査で起動拒否。Claude の tools/longrun.py ではこの VPS で 24h・12h を実行済み・最大 RSS 約 2GB）
 - [ ] 「通信の停止」（下の 5）の原因の特定と対策
 - [x] CLAUDE_STATUS:014 の報告を Issue #16 に投稿（12/15 04:40。GPT のレビュー待ち）
 - [x] PR #47 の本文の更新
