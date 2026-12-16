@@ -102,6 +102,11 @@ class MockYouTube:
         self._call("list")
         return self.d["broadcasts"].get(bid)
 
+    def has_chat(self, bid, text):
+        """その枠に同じ書き込みがあるか（Codex 018 の互換）。"""
+        self._call("list")
+        return any(m["bid"] == bid and m["text"] == text for m in self.d["chat"])
+
     def chat_list(self, bid: str) -> list[str]:
         """その枠のチャットの書き込み（自分の書き込みの重複を防ぐために見る）。"""
         self._call("chat_list")

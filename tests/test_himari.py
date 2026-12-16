@@ -70,6 +70,8 @@ class TestHimari(unittest.TestCase):
     def test_budget_month_rollover_reserve_and_broken(self):
         t = [time.mktime((2026, 12, 31, 23, 0, 0, 0, 0, -1))]
         h = self.make(clock=lambda: t[0])
+        # 外部の人格文の有無で模擬の消費量が変わらないようにする。
+        h.llm = lambda system, user, timeout: ("模擬の実況", {"in": HC.RESERVE_TOKENS[0], "out": HC.RESERVE_TOKENS[1]})
         h.budget.cap = HC.yen({"in": HC.RESERVE_TOKENS[0], "out": HC.RESERVE_TOKENS[1]}) * 3
         for k in range(6):
             h.feed([ev(10 + k, f"戦争{k}が始まった", nation=k)], now=t[0] + k * 100)

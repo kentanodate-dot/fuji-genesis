@@ -26,7 +26,7 @@ from broadcast.youtube import MockYouTube
 from tools import watchdog as WD
 
 ROOT = Path(__file__).resolve().parent.parent
-PY = str(ROOT / ".venv/bin/python")
+PY = sys.executable
 CHROME = sorted(Path.home().glob(".cache/ms-playwright/chromium-*/chrome-linux64/chrome"))
 SEG_S = 600
 WATCH_S = 5
@@ -78,6 +78,21 @@ class Run:
         self.last_hb = None
         self.rot = None                                    # YouTube の配信枠の分割（モック。run の中で作る）
 
+    def progress(self, finished=False, code=None):
+        """隔離試験の監督だけの観測時刻。工程の終了と受入合格は別判定。"""
+        if not getattr(self.a, "trial_progress", False):
+            return
+        now = int(time.time())
+        row = dict(start=int(self.t0), last=now)
+        if hasattr(self, "deadline"):
+            row["deadline"] = self.deadline
+        if finished:
+            row.update(end=now, result="OK" if code == 0 else "ERROR")
+        path = self.out / "progress.json"
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"progress_v1": {"at": now, "rows": {"soak": row}}}))
+        tmp.replace(path)
+
     def note(self, msg):
         try:
             self.log.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")
@@ -94,6 +109,13 @@ class Run:
         p = self.procs.get(name)
         if p is None:
             return
+        if name in ("ffmpeg", "live") and p.poll() is None:
+            p.send_signal(signal.SIGINT if name == "ffmpeg" else signal.SIGTERM)
+            try:
+                p.wait(timeout=30)
+                return
+            except subprocess.TimeoutExpired:
+                self.note(f"{name} 停止期限超過")
         try:
             os.killpg(p.pid, signal.SIGKILL)
         except ProcessLookupError:
@@ -211,10 +233,13 @@ class Run:
 
         def announce(text):
             with open(inbox, "a", encoding="utf-8") as f:
-                f.write(json.dumps({"key": f"rot-{len(self.rot.st['slots'])}-{int(time.time())}", "text": text}, ensure_ascii=False) + "\n")
+                f.write(json.dumps({"key": f"rot-{self.rot.cur()['part']}", "text": text}, ensure_ascii=False) + "\n")
+        identity = self.out / "rotation_id"
+        if not identity.exists():
+            identity.write_text(f"longrun-{int(self.t0)}")
         self.rot = RT.Rotation(MockYouTube(self.out / "youtube_mock.json"), self.out / "rotation.json", self.world_now,
                                notify=lambda m: (WD.write_alert(self.alerts, m, source="配信の分割"), self.note(f"通知: {m}")),
-                               announce=announce, run_id=f"longrun-{int(self.t0)}", slot_s=self.a.slot_h * 3600,
+                               announce=announce, run_id=identity.read_text(), slot_s=self.a.slot_h * 3600,
                                hard_s=min(RT.HARD_S, self.a.slot_h * 3600 + 240),
                                prepare_s=min(RT.PREPARE_S, self.a.slot_h * 3600 * 0.3), announce_s=min(RT.ANNOUNCE_S, self.a.slot_h * 3600 * 0.15))
 
@@ -305,7 +330,8 @@ class Run:
              "hb": self.last_hb, "view": {k: self.last_view[k] for k in ("state", "problems")} if self.last_view else None,
              "recoveries": sum(1 for e in self.rec.events if e["kind"] == "操作"), "detections": sum(1 for e in self.rec.events if e["kind"] == "検知"),
              "gave_up": self.rec.gave_up, "recording": self.recording,
-             "rotation": {"part": (self.rot.cur() or {}).get("part"), "slots": [(x["part"], x["state"], round(x.get("end_wall", time.time()) - x["start_wall"]))
+             "rotation": {"part": (self.rot.cur() or {}).get("part"), "slots": [(x["part"], x["state"], round(x.get("end_wall", time.time()) - x["start_wall"])
+                                                                             if "end_wall" in x or x["state"] == "配信中" else None)
                                                                              for x in self.rot.st["slots"]]} if self.rot else None}
         hp = self.out / "himari" / "commentary.json"
         if hp.exists():
@@ -330,9 +356,11 @@ class Run:
         if self.free_gb() < a.min_free_gb:
             self.note(f"開始しない: ディスクの空き {self.free_gb():.1f}GB が {a.min_free_gb}GB 未満")
             return 2
+        self.progress()
         self.start_live(resume=(self.live_dir / "state.pkl.gz").exists())
         time.sleep(20)
-        self.start("viewer", [PY, "viewer/serve.py", "--data", str(self.live_dir), "--port", str(self.port)])
+        self.start("viewer", [PY, "viewer/serve.py", "--data", str(self.live_dir), "--port", str(self.port),
+                              "--commentary", str(self.out / "himari/commentary.json")])
         time.sleep(2)
         self.start_xvfb()
         self.start_chrome()
@@ -344,10 +372,13 @@ class Run:
                               "--clock-offset", str(offset)])
         self.start_rotation()
         next_museum, next_metric = time.time() + 60, time.time() + 60
-        end = self.t0 + a.hours * 3600
+        # 録画・実況の準備時間を連続観測に含めない。
+        end = time.monotonic() + a.hours * 3600
+        self.deadline = int(time.time() + a.hours * 3600)
+        self.note(f"連続観測開始 {a.hours * 3600}秒")
         kill_at = self.t0 + a.kill_after_h * 3600
         crash_at = sorted(self.t0 + h * 3600 for h in a.page_crash_at_h)
-        while time.time() < end:
+        while time.monotonic() < end:
             p = self.procs["live"]
             if time.time() >= kill_at and not self.kills:
                 os.killpg(p.pid, signal.SIGKILL)                           # 障害注入: 本体を強制終了
@@ -363,6 +394,7 @@ class Run:
                 self.start_live(resume=True)
             try:
                 self.watch()
+                self.progress()
             except Exception as ex:                                        # 監視の不具合で監督は止めない（記録する）
                 self.note(f"監視の例外: {type(ex).__name__}: {ex}")
             try:
@@ -385,12 +417,11 @@ class Run:
                 next_metric = time.time() + 60
             time.sleep(WATCH_S)
         self.note("終了")
-        for name in list(self.procs):
-            self.stop(name)
+
         return 0
 
 
-def main():
+def main(run_class=Run):
     ap = argparse.ArgumentParser()
     ap.add_argument("--checkpoint", required=True)
     ap.add_argument("--out", required=True)
@@ -406,8 +437,22 @@ def main():
     ap.add_argument("--debug-port", type=int, default=9223)
     ap.add_argument("--chrome", default=None, help="試験用: Chromium の実行ファイル（復旧の失敗の注入に使う）")
     ap.add_argument("--fake-free-gb", type=float, default=None, help="試験用: ディスクの空きをこの値として監視する")
+    ap.add_argument("--trial-progress", action="store_true")
     a = ap.parse_args()
-    sys.exit(Run(a).run())
+    run = run_class(a)
+    code = None
+    def terminate(*_):
+        raise SystemExit(143)
+    signal.signal(signal.SIGTERM, terminate)
+    try:
+        code = run.run()
+        sys.exit(code)
+    finally:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        for name in reversed(list(run.procs)):
+            run.stop(name)
+            run.note(f"停止 {name} code={run.procs[name].returncode}")
+        run.progress(finished=True, code=code)
 
 
 if __name__ == "__main__":

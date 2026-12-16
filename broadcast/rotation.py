@@ -1,6 +1,7 @@
 """YouTube の配信枠の自動分割（GPT_DECISION:014-YOUTUBE-ROTATION・014-YOUTUBE-TITLE）。今はモックでだけ動かす。
 
-- 1 枠は 11 時間 55 分を目安（SLOT_S）。12 時間未満で必ず終える（HARD_S = 11 時間 59 分を過ぎたら、次の枠の準備ができていなくても終える）
+- 1 枠は 11 時間 55 分を目安（SLOT_S）。12 時間未満での終了を目指す（HARD_S = 11 時間 59 分を過ぎたら、次の枠の準備ができていなくても終える）。
+  YouTube の API が使えない間は終えられないので 12 時間未満は保証できない: 期限の警告（11 時間 59 分・12 時間）・実際の超過・終了時刻不明を区別して通知する
 - 終わる 15 分前に次の枠を作って配信の流れに結び付けておく（PREPARE_S）。5 分前に振り返りと次の枠の案内（ひまり・チャット・概要欄。ANNOUNCE_S）
 - 切替: 次の枠を配信中にしてから、今の枠を終える。世界（本体）・保存・ひまりの実況の履歴は止めない。期の境と枠の境は別に管理する
 - タイトル: 『【AI】自作世界ゲーム富士創世記 Part01｜創世0〜119年【シーズン１】』。Part は 2 桁以上、シーズンは全角の数字、
@@ -24,6 +25,7 @@ HARD_S = 11 * 3600 + 59 * 60
 PREPARE_S = 15 * 60
 ANNOUNCE_S = 5 * 60
 BACKOFF0, BACKOFF_MAX = 30.0, 600.0
+LIMIT_S = 12 * 3600                                  # YouTube の 1 枠の上限（これを超えたかを実際の開始・終了の時刻で判定する）
 TITLE_EVERY_S = 3600.0    # 暫定のタイトルの更新の間隔（更新 1 回 50 単位。1 日 24 回で 1200）
 YEAR_S = 360.0                                      # 現実 6 分 = ゲームの 1 年（1 期 120 時間 = 1200 年）
 ZEN = str.maketrans("0123456789", "０１２３４５６７８９")
@@ -78,10 +80,10 @@ class Rotation:
         for s in self.st["slots"]:
             if s["state"] in ("配信中", "終了（確認待ち）") and s.get("bid"):
                 b = self._get(s["bid"])
-                if b and b["status"] == "complete":
-                    s["state"], s["end_wall"] = "終了", b.get("end") or s.get("end_wall") or self.clock()
                 if b and b.get("start"):
                     s["start_wall"] = b["start"]
+                if b and b["status"] == "complete":
+                    self._confirmed(s)                       # 止まっている間に終わっていた: YouTube の終了の時刻で判定
         self.save()
 
     def _get(self, bid):
@@ -147,20 +149,25 @@ class Rotation:
         if self._try(what, lambda: self.api.transition(bid, status), urgent=urgent):
             return True
         b = self._get(bid)
-        order = {"created": 0, "testing": 1, "live": 2, "complete": 3}
-        if b and order.get(b["status"], -1) >= order[status]:
+        if b and b["status"] == status:                  # その状態になっていれば成功（live を求めて complete なら成功ではない）
             self.st["wait"].pop(what, None)
             return True
+        if b and status == "live" and b["status"] == "complete":
+            return "ended"                                # 次の枠がもう終わっている: 配信中にしない（呼ぶ側で捨てて次の Part へ）
         return False
 
     def _new_slot(self, part):
         """枠を作る（同じ印の枠がすでにあれば、それを使う。落ちる前に作っていた枠を二重に作らない）。"""
+        part = max(part, self.st.get("next_part", 1))
         tag = self.tag(part)
         found = self._try(f"find:{part}", lambda: self.api.find(tag))
         if found is None:
             return None
         if found is not True and found:
-            b = found[0]
+            b = next((x for x in found if x["status"] != "complete"), None)
+            if b is None:                                # その Part の枠はもう終わっている: 使わず次の Part へ
+                self.st["next_part"] = part + 1
+                return self._new_slot(part + 1)
             return {"part": part, "bid": b["id"], "url": b["url"], "tag": tag, "state": "準備済み" if b.get("stream") else "作成済み",
                     "spans": [], "reused": True}
         w = self.world()
@@ -189,13 +196,14 @@ class Rotation:
         now = self.clock()
         for s in self.st["slots"]:                          # 終了の確認待ち: 終えられるまで毎回試す（12 時間を超えないため）
             if s["state"] == "終了（確認待ち）":
-                if self._ensure(s["bid"], "complete", f"complete:{s['part']}", urgent=True):
-                    b = self._get(s["bid"])
-                    s["state"], s["end_wall"] = "終了", (b or {}).get("end") or now
-                    self._finalize(s)
-                    self.notify(f"Part{s['part']:02d} の終了を確かめた（{round(s['end_wall'] - s['start_wall'])} 秒）")
+                if self._ensure(s["bid"], "complete", f"complete:{s['part']}", urgent=True) is True:
+                    self._confirmed(s)
+                else:
+                    self._deadline(s)                       # 期限の警告（11 時間 59 分・12 時間。それぞれ 1 回）
             if s["state"] == "終了" and not s.get("final"):
                 self._finalize(s)                           # タイトルの確定のやり直し
+            if s["state"] == "終了" and s.get("ann") and not all(s["ann"].values()):
+                self._after_end_announce(s)                 # 切替の時に終わらなかった案内
         cur = self.cur()
         if cur is None:
             self._start_first()
@@ -231,8 +239,12 @@ class Rotation:
             self.st["next"] = n
         if n["state"] == "作成済み":
             self._bind(n)                                    # 結び付けに失敗した枠もやり直す（止まったままにしない）
-        if n["state"] == "準備済み" and self._ensure(n["bid"], "live", f"live:{n['part']}"):
-            self._went_live(n, start=(self._get(n["bid"]) or {}).get("start"))
+        if n["state"] == "準備済み":
+            r = self._ensure(n["bid"], "live", f"live:{n['part']}")
+            if r == "ended":
+                self._discard_next(n)
+            elif r:
+                self._went_live(n, start=(self._get(n["bid"]) or {}).get("start"))
 
     def _went_live(self, n, start=None):
         n["state"], n["start_wall"] = "配信中", start or self.clock()
@@ -261,46 +273,105 @@ class Rotation:
         if url and not a["chat"]:
             msg = f"続きはこちら: {url}"
             seen = self._try(f"chat_list:{cur['part']}", lambda: self.api.chat_list(cur["bid"]))
-            if seen is not None and seen is not True and msg in seen:
+            if isinstance(seen, list) and msg in seen:
                 a["chat"] = True
-            elif seen is not None and self._try(f"chat:{cur['part']}", lambda: self.api.chat(cur["bid"], msg)):
-                a["chat"] = True
-        if url and not a["desc"]:
-            if self._try(f"desc:{cur['part']}", lambda: self.api.update(cur["bid"], description=f"富士創世記のライブ配信。続き: {url}")):
-                a["desc"] = True
+            elif isinstance(seen, list) and self._try(f"chat:{cur['part']}", lambda: self.api.chat(cur["bid"], msg)):
+                a["chat"] = True                         # 一覧で確かめられない時（失敗・不明）は書かない
+        if url and not a["desc"] and self._set_desc(cur, url):
+            a["desc"] = True
         cur["announced"] = all(a.values())
 
     def _switch(self, cur, force=False):
         """次の枠を配信中にしてから、今の枠を終える。次の準備ができず 11 時間 59 分を過ぎたら、今の枠だけでも終える。
-        終了は YouTube 側で確かめられた時だけ「終えた」とする。API が使えず終えられない時は、12 時間を超えるおそれを通知する（人の対応が必要）。"""
+        終了は YouTube 側で確かめられた時だけ「終えた」とする。成功の通知は実際の長さが 12 時間未満の時だけ。"""
         nxt = self.st.get("next")
-        if nxt and nxt["state"] == "準備済み" and self._ensure(nxt["bid"], "live", f"live:{nxt['part']}", urgent=True):
-            ended = self._end(cur)
-            self._went_live(nxt, start=(self._get(nxt["bid"]) or {}).get("start"))
-            if not ended:
-                self.notify(f"Part{cur['part']:02d} の終了をまだ確かめられない（次の枠は始まった）。終えるまで毎回やり直す")
-            return
+        if nxt and nxt["state"] == "準備済み":
+            r = self._ensure(nxt["bid"], "live", f"live:{nxt['part']}", urgent=True)
+            if r == "ended":
+                self._discard_next(nxt)                      # もう終わっている枠は配信中にしない
+            elif r:
+                ended = self._end(cur)
+                self._went_live(nxt, start=(self._get(nxt["bid"]) or {}).get("start"))
+                if not ended:
+                    self.notify(f"Part{cur['part']:02d} の終了をまだ確かめられない（次の枠は始まった）。終えるまで毎回やり直す")
+                return
         if not force:
             return
         if cur.get("forced_t") is None:
             cur["forced_t"] = self.clock()
             self.log.append({"t": self.clock(), "kind": "強制終了の開始", "part": cur["part"]})
-        if self._end(cur):
-            self.notify(f"Part{cur['part']:02d} を 12 時間の手前で終えた（次の枠の準備ができなかった）。次の枠はやり直して始める")
-            self.log.append({"t": self.clock(), "kind": "強制終了", "part": cur["part"]})
-        elif "over12" not in self.st["alerted"]:
-            self.st["alerted"].append("over12")
-            self.notify(f"Part{cur['part']:02d} を終える操作が YouTube で失敗し続けている。12 時間を超えるおそれ（人の対応が必要）")
+        if self._end(cur) and cur.get("length_s") is not None and cur["length_s"] < LIMIT_S:
+            self.notify(f"Part{cur['part']:02d} を 12 時間の手前で終えた（実際の長さ {cur['length_s']} 秒・次の枠の準備ができなかった）。次の枠はやり直して始める")
+            self.log.append({"t": self.clock(), "kind": "強制終了", "part": cur["part"], "length_s": cur["length_s"]})
+        elif cur["state"] != "終了":
+            self._deadline(cur)
+
+    def _discard_next(self, n):
+        self.st["next_part"] = n["part"] + 1
+        self.st["next"] = None
+        self.log.append({"t": self.clock(), "kind": "次の枠を捨てた（もう終わっていた）", "part": n["part"]})
+        cur = self.cur()
+        if cur is not None and cur.get("ann"):
+            cur["ann"]["chat"] = cur["ann"]["desc"] = False    # 新しい次の枠で案内し直す
+
+    def _deadline(self, s):
+        """終了を確かめられないまま 11 時間 59 分・12 時間を過ぎた: それぞれ 1 回だけ警告（実際の長さは不明）。"""
+        el = self.clock() - s["start_wall"]
+        for limit, key, label in ((self.hard_s, "warn_hard", "終了の期限（11 時間 59 分）"), (LIMIT_S, "warn_12h", "12 時間")):
+            if el >= limit and not s.get(key):
+                s[key] = True
+                self.notify(f"Part{s['part']:02d} は{label}を過ぎたが、YouTube 側の終了を確かめられない（終了期限の警告・実測は不明・12 時間を超えるおそれ・人の対応が必要）")
+                self.log.append({"t": self.clock(), "kind": "期限の警告", "part": s["part"], "limit_s": limit})
+
+    def _confirmed(self, s):
+        """YouTube 側で終了を確かめた: 実際の開始・終了の時刻で長さを出し、12 時間未満（within）・超過（over）・不明（unknown）を区別する。
+        終了の時刻が無い・開始より前などおかしい時は不明（推測で埋めない）。"""
+        b = self._get(s["bid"]) or {}
+        s["state"] = "終了"
+        if b.get("start"):
+            s["start_wall"] = b["start"]
+        end = b.get("end")
+        if end is None or end < s["start_wall"]:
+            s.pop("end_wall", None)
+            s["length_s"], s["duration_status"] = None, "unknown"
+            self.notify(f"Part{s['part']:02d} の終了は確かめたが、終了時刻不明（実際の長さは分からない）")
+        else:
+            s["end_wall"] = end
+            s["length_s"] = round(end - s["start_wall"])
+            s["duration_status"] = "over" if s["length_s"] >= LIMIT_S else "within"
+            if s["duration_status"] == "over":
+                self.notify(f"Part{s['part']:02d} は 12 時間を超えた（実測 {s['length_s']} 秒）。アーカイブを確かめる必要がある")
+            elif s.get("warn_hard") or s.get("end_try_t"):
+                self.notify(f"Part{s['part']:02d} の終了を確かめた（実測 {s['length_s']} 秒・12 時間未満）")
+        self._finalize(s)
+        self.log.append({"t": self.clock(), "kind": "配信終了", "part": s["part"], "length_s": s["length_s"], "status": s["duration_status"],
+                         "title": s["title"]})
+
+    def _set_desc(self, s, url):
+        """概要欄に次の枠の URL。今の概要欄を見て、もう同じなら書かない（応答が届かなかった時の二重の更新を防ぐ）。"""
+        want = f"富士創世記のライブ配信。続き: {url}"
+        cur = self._try(f"get:desc:{s['part']}", lambda: self.api.get(s["bid"]))
+        if not isinstance(cur, dict):
+            return False
+        if cur.get("description") == want:
+            return True
+        return bool(self._try(f"desc:{s['part']}", lambda: self.api.update(s["bid"], description=want)))
+
+    def _after_end_announce(self, s):
+        """切替の時に終わらなかった案内: 概要欄は終わった後も直せるのでやり直す。チャットは終わった枠には書けないので「不能」として通知。"""
+        a = s["ann"]
+        nxt = next((x for x in self.st["slots"] if x["part"] > s["part"]), None)
+        if not a["desc"] and nxt and self._set_desc(s, nxt["url"]):
+            a["desc"] = True
+        if not a["chat"]:
+            a["chat"] = "不能"
+            self.notify(f"Part{s['part']:02d} のチャットの案内は、枠が終わったので書けなかった（概要欄で案内）")
 
     def _end(self, cur) -> bool:
-        """今の枠を終える。YouTube 側で終了を確かめた時だけ True（終了の時刻は YouTube 側の値）。失敗は確認待ちにして毎回やり直す。"""
+        """今の枠を終える。YouTube 側で終了を確かめた時だけ True（時刻は YouTube 側の値）。失敗は確認待ちにして毎回やり直す。"""
         self._span_update(cur)
-        if self._ensure(cur["bid"], "complete", f"complete:{cur['part']}", urgent=True):
-            b = self._get(cur["bid"])
-            cur["state"], cur["end_wall"] = "終了", (b or {}).get("end") or self.clock()
-            self._finalize(cur)
-            self.log.append({"t": self.clock(), "kind": "配信終了", "part": cur["part"], "length_s": round(cur["end_wall"] - cur["start_wall"]),
-                             "title": cur["title"]})
+        if self._ensure(cur["bid"], "complete", f"complete:{cur['part']}", urgent=True) is True:
+            self._confirmed(cur)
             return True
         cur["state"] = "終了（確認待ち）"
         cur.setdefault("end_try_t", self.clock())
