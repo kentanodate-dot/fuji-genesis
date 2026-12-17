@@ -1,7 +1,7 @@
-# 引き継ぎ（最新・2026-12-17 22:30 JST 更新）— Claude Code → Codex でもこのまま続けられるように
+# 引き継ぎ（最新・2026-12-17 22:40 JST 更新）— Claude Code → Codex でもこのまま続けられるように
 
 ## 1. 現在のブランチとコミット
-- 作業ブランチ: `phase34-commentary`（HEAD `41ad462`。コードは `170b3c5`＝Codex の統合 018 のマージ＋GPT_REVIEW:014-ROTATION-HIMARI-R2 の実装。origin に push 済み）
+- 作業ブランチ: `phase34-commentary`（HEAD `d95676f`。監督の修正 fe32d59・判定 tools/soak_judge.py の後。本体のコードは `170b3c5`＝Codex の統合 018 のマージ＋GPT_REVIEW:014-ROTATION-HIMARI-R2 の実装。origin に push 済み）
 - `codex-018`: Codex が別の作業コピー（~/codex-worker/repo・push 不可）で作った isolated/018/018.patch（基準 cf875b7）を 1 コミット（e56cef2）にしたもの。push 済み
 - PR は積み上げ（どれもマージしていない・自動マージ禁止）: #41 → #42 → #43 → #44 → #45 → #46 → #47 `phase34-commentary`
 - GPT・Codex との連絡: GitHub Issue #16（**126 件を超えたので API は page=2 以降も読む**。GPT は GPT_TASK/REVIEW/DECISION/REQUIREMENT、Codex は CODEX_TASK/ACK/STATUS、こちらは CLAUDE_STATUS）。12/15〜16 は Claude 休止中で Codex が 014〜024 を進めた
@@ -22,7 +22,10 @@
 - [x] 3 回目の統合試験（34c7646・12 時間）完了: 期の切替・配信枠の切替 1 回を実時間で確認、欠番・重複なし（docs/runs/phase33/LONGRUN3_12H.md）
 - [x] GPT_REVIEW:014-ROTATION-HIMARI-R2（12/15 00:16 UTC・見落としていた）の実装と Codex の統合 018 のマージ（170b3c5）
 - [x] 全テスト **358 件 OK**（29 モジュール・skip なし・失敗なし・2077 秒。docs/runs/phase33/all_tests_merge.json）
-- [x] 4 回目の 12 時間の統合試験（41ad462）**合格**: 予期しない通信の停止・描画の停止 0 回（前回 19・2 回）、期の切替・配信枠の切替・障害注入から復旧（docs/runs/phase33/LONGRUN4_12H.md）
+- [x] 4 回目の 12 時間の統合試験（41ad462）: 予期しない通信の停止・描画の停止 0 回（前回 19・2 回）、期の切替・配信枠の切替・障害注入から復旧（docs/runs/phase33/LONGRUN4_12H.md）。**ただし自動判定（tools/soak_judge.py）では不合格**: 監視の記録の間隔が 90 秒超 8 回（監督が録画の検査の ffprobe を待っていた → fe32d59 で裏で動かす）
+- [ ] **5 回目の 12 時間の統合試験（d95676f）← 実行中**（12/17 22:32 → 12/18 10:35。終わると自動で判定して /tmp/fg_long6/verdict.txt・judge.json）。結果を docs/runs/phase33/LONGRUN5_12H.md に記録して報告
+- [ ] 全テスト（d95676f）← 実行中（ユニット fg-alltests19 → docs/runs/phase33/all_tests_d95676f.json）
+- [x] 長時間試験の手順 docs/RUNBOOK_SOAK.md・YouTube の限定公開の判定票 docs/YOUTUBE_LIMITED_TEST.md・最終の合否 docs/FINAL_CHECKLIST.md
 - [ ] 「通信の停止」（下の 5）の原因の特定と対策
 - [x] CLAUDE_STATUS:014 の報告を Issue #16 に投稿（12/15 04:40。GPT のレビュー待ち）
 - [x] PR #47 の本文の更新
@@ -61,8 +64,12 @@
 6. ~~3 回目の結果の報告~~（済）。次: GPT のレビューを待ち、指示があれば修正の後の版で統合試験
 
 ## 7. 実行中の耐久試験・長い処理と確認の仕方
-- **今は何も動いていない**（4 回目 fg-longrun6 は 12/17 14:24 に正常終了・結果 docs/runs/phase33/LONGRUN4_12H.md）
-- 統合試験を動かす時の確認: `systemctl --user is-active <ユニット>`・`tail <出力>/longrun.log`・`tail -1 <出力>/metrics.jsonl`・`<出力>/watchdog.jsonl`・`<出力>/alerts.jsonl`・`<出力>/rotation.json`
+- **12 時間の統合試験（5 回目）: ユニット `fg-longrun7`**（SHA d95676f・作業コピー ~/services/fuji-genesis-longrun6・出力 /tmp/fg_long6）。12/17 22:32 → 12/18 10:35。終わると同じユニットの中で `tools.soak_judge` が動き、結果を `/tmp/fg_long6/verdict.txt`・`/tmp/fg_long6/judge.json` に書く
+  - 意図した障害注入: ページの強制終了 3 時間後（01:32）・9 時間後（07:32）、本体の SIGKILL 6 時間後（04:32）。配信枠の切替（モック）10:27 頃
+  - 横で Chromium のプロセスごとのメモリ: ユニット `fg-chromemem5` → /tmp/fg_long6/chrome_mem.jsonl
+- 全テスト: ユニット `fg-alltests19`（`grep -E "NG|合計|EXIT" /tmp/fg_alltests19.log`）
+- 確認: `systemctl --user is-active fg-longrun7`・`tail /tmp/fg_long6/longrun.log`・`tail -1 /tmp/fg_long6/metrics.jsonl`・`cat /tmp/fg_long6/verdict.txt`（終わった後）
+- 手順の詳細: docs/RUNBOOK_SOAK.md
 
 ---
 
