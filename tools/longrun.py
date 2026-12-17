@@ -260,29 +260,54 @@ class Run:
 
     # ---------- 記録 ----------
     def segments(self):
-        """区切った録画のフレーム数（fps）と大きさを測り、1 時間ごとに静止画を残し、最近の 3 本だけ残す（ディスクを守る）。"""
+        """区切った録画のフレーム数（fps）と大きさを、裏の ffprobe で測る（監視を止めない）。1 時間ごとに静止画、最近の 3 本だけ残す。
+        フレームを数えるには 10 分の録画を全部読む（約 30 秒）ので、監督の巡回（5 秒）と監視の記録（60 秒）を待たせないよう裏で動かす。"""
         rec = self.out / "rec"
+        pend = self.__dict__.setdefault("_probes", {})
+        for path, (proc, t0) in list(pend.items()):        # 終わった検査を結果にする
+            if proc.poll() is None:
+                continue
+            out = proc.stdout.read() if proc.stdout else ""
+            try:
+                frames = int((out or "").strip() or 0)
+            except ValueError:
+                frames = 0
+            pth = Path(path)
+            pth.with_suffix(".json").write_text(json.dumps({"frames": frames, "fps": round(frames / SEG_S, 2), "bytes": pth.stat().st_size,
+                                                            "probe_s": round(time.time() - t0, 1)}), encoding="utf-8")
+            if int(pth.stem.split("_")[1]) % max(1, 3600 // SEG_S) == 0:   # 1 時間ごとに静止画（録画の見本）
+                (self.out / "samples").mkdir(exist_ok=True)
+                subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-ss", "300", "-i", str(pth), "-frames:v", "1", "-vf", "scale=640:-1",
+                                  str(self.out / "samples" / f"{time.strftime('%m%d_%H%M')}_{pth.stem}.jpg")],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            del pend[path]
         segs = sorted(rec.glob("seg_*.mp4"))
         done = segs[:-1]                                   # 最後の 1 本は書きかけ
-        res = []
         for p in done:
-            meta = p.with_suffix(".json")
-            if not meta.exists():
-                r = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
-                                    "stream=nb_read_frames", "-of", "csv=p=0", str(p)], capture_output=True, text=True)
-                try:
-                    frames = int(r.stdout.strip() or 0)
-                except ValueError:
-                    frames = 0
-                meta.write_text(json.dumps({"frames": frames, "fps": round(frames / SEG_S, 2), "bytes": p.stat().st_size}), encoding="utf-8")
-                if int(p.stem.split("_")[1]) % max(1, 3600 // SEG_S) == 0:   # 1 時間ごとに静止画（録画の見本）
-                    (self.out / "samples").mkdir(exist_ok=True)
-                    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "300", "-i", str(p), "-frames:v", "1", "-vf", "scale=640:-1",
-                                    str(self.out / "samples" / f"{time.strftime('%m%d_%H%M')}_{p.stem}.jpg")])
-            res.append(json.loads(meta.read_text(encoding="utf-8")))
+            if not p.with_suffix(".json").exists() and str(p) not in pend and len(pend) < 2:
+                pend[str(p)] = (subprocess.Popen(["nice", "-n", "10", "ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
+                                                  "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(p)],
+                                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True), time.time())
+        res = [json.loads(p.with_suffix(".json").read_text(encoding="utf-8")) for p in done if p.with_suffix(".json").exists()]
         for p in done[:-3]:
-            p.unlink(missing_ok=True)
+            if p.with_suffix(".json").exists():            # 検査が済んだものだけ消す
+                p.unlink(missing_ok=True)
         return res[-1] if res else None
+
+    def museum_sync(self):
+        """博物館の同期を裏で動かし、終わったら記録する（監督の巡回を止めない）。"""
+        m = getattr(self, "_museum", None)
+        if m is not None:
+            proc, t0 = m
+            if proc.poll() is None:
+                return False
+            out, err = proc.communicate()
+            self.note(f"博物館の同期 code={proc.returncode} {round(time.time() - t0, 1)} 秒 {(out or '').strip()[:120]} {(err or '').strip()[-200:]}")
+            self._museum = None
+            return True
+        self._museum = (subprocess.Popen([PY, "-m", "museum.build", "--src", str(self.live_dir), "--out", str(self.out / "museum")], cwd=ROOT,
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True), time.time())
+        return False
 
     def check_events(self):
         """事件の重複・欠落: eseq が 1 から 1 ずつ・ID が重複しない。"""
@@ -404,11 +429,11 @@ class Run:
                     self.note(f"配信の分割: {json.dumps(ev, ensure_ascii=False)}")
             except Exception as ex:
                 self.note(f"配信の分割の例外: {type(ex).__name__}: {ex}")
-            if time.time() >= next_museum:
-                r = subprocess.run([PY, "-m", "museum.build", "--src", str(self.live_dir), "--out", str(self.out / "museum")], cwd=ROOT,
-                                   capture_output=True, text=True)
-                self.note(f"博物館の同期 code={r.returncode} {r.stdout.strip()[:120]} {r.stderr.strip()[-200:]}")
-                next_museum = time.time() + 1800
+            if getattr(self, "_museum", None) is not None:
+                if self.museum_sync():                                    # 裏の同期が終わった
+                    next_museum = time.time() + 1800
+            elif time.time() >= next_museum:
+                self.museum_sync()
             if time.time() >= next_metric:
                 try:
                     self.metric()
