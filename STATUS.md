@@ -1,4 +1,4 @@
-# 引き継ぎ（最新・2026-12-17 02:30 JST 更新）— Claude Code → Codex でもこのまま続けられるように
+# 引き継ぎ（最新・2026-12-17 22:30 JST 更新）— Claude Code → Codex でもこのまま続けられるように
 
 ## 1. 現在のブランチとコミット
 - 作業ブランチ: `phase34-commentary`（HEAD `41ad462`。コードは `170b3c5`＝Codex の統合 018 のマージ＋GPT_REVIEW:014-ROTATION-HIMARI-R2 の実装。origin に push 済み）
@@ -22,7 +22,7 @@
 - [x] 3 回目の統合試験（34c7646・12 時間）完了: 期の切替・配信枠の切替 1 回を実時間で確認、欠番・重複なし（docs/runs/phase33/LONGRUN3_12H.md）
 - [x] GPT_REVIEW:014-ROTATION-HIMARI-R2（12/15 00:16 UTC・見落としていた）の実装と Codex の統合 018 のマージ（170b3c5）
 - [x] 全テスト **358 件 OK**（29 モジュール・skip なし・失敗なし・2077 秒。docs/runs/phase33/all_tests_merge.json）
-- [ ] 最新の版（41ad462）での 12 時間の統合試験 ← **実行中**（12/17 02:20 → 14:23。ユニット fg-longrun6・出力 /tmp/fg_long5）。終わったら結果を docs/runs/phase33/LONGRUN4_12H.md に記録して報告
+- [x] 4 回目の 12 時間の統合試験（41ad462）**合格**: 予期しない通信の停止・描画の停止 0 回（前回 19・2 回）、期の切替・配信枠の切替・障害注入から復旧（docs/runs/phase33/LONGRUN4_12H.md）
 - [ ] 「通信の停止」（下の 5）の原因の特定と対策
 - [x] CLAUDE_STATUS:014 の報告を Issue #16 に投稿（12/15 04:40。GPT のレビュー待ち）
 - [x] PR #47 の本文の更新
@@ -41,7 +41,7 @@
 - 障害注入の訓練: `.venv/bin/python -m tools.watchdog_drill --checkpoint /tmp/fg_mature_80h.pkl.gz --out /tmp/fg_drill`（結果 docs/runs/phase33/watchdog_drill.json）
 
 ## 5. 既知の不具合と原因調査の進捗
-- **通信の停止（未解決・Codex が調査中）**: Codex の報告（Issue #16 CODEX_STATUS:7714803823）: 約 33 分の周期は確認（検知の間隔の中央値 1980.5 秒）。fetch に時間切れがない・前の取得の完了を待たない・遅れた応答が新しい状態を上書きし得る、を見つけ、8 秒の期限と多重の取得の防止を Codex の作業コピーで試作（未コミット・実時間の検証は未実施）。以下はそれまでの記録: 観戦画面の「描いた世界の seq」が 30 秒以上進まない状態が、ページを開いて（読み直して）から約 33 分ごとに起きる。2 回目の 24 時間で 41 回。監視が読み直して約 5 秒で戻る（その間 最大約 35 秒は画面の数字が古い。描画は続く）
+- **通信の停止（対策で解消・根本の原因は未特定）**: 4 回目の 12 時間（Codex の取得の期限 8 秒・多重の取得の防止を含む）で 0 回。それまでの記録: Codex の報告（Issue #16 CODEX_STATUS:7714803823）: 約 33 分の周期は確認（検知の間隔の中央値 1980.5 秒）。fetch に時間切れがない・前の取得の完了を待たない・遅れた応答が新しい状態を上書きし得る、を見つけ、8 秒の期限と多重の取得の防止を Codex の作業コピーで試作（未コミット・実時間の検証は未実施）。以下はそれまでの記録: 観戦画面の「描いた世界の seq」が 30 秒以上進まない状態が、ページを開いて（読み直して）から約 33 分ごとに起きる。2 回目の 24 時間で 41 回。監視が読み直して約 5 秒で戻る（その間 最大約 35 秒は画面の数字が古い。描画は続く）
   - 分かっていること: JS のメモリは 2〜28MB を上下（一方的には増えない）。Chromium の renderer の PSS は 180〜250MB で増え続けない
   - 試したこと: 別のブラウザ（headless・別のサーバー）で 45 分開いた試しでは再現しない（取得 2252 回すべて速い）
   - 次の手: 本番と同じ条件（キオスク・Xvfb・録画・監視の /json の読み取り）で、ページの中の取得の開始と終了・setInterval の遅れを記録する。fetch に時間切れ（AbortController）を足す案
@@ -61,13 +61,8 @@
 6. ~~3 回目の結果の報告~~（済）。次: GPT のレビューを待ち、指示があれば修正の後の版で統合試験
 
 ## 7. 実行中の耐久試験・長い処理と確認の仕方
-- **12 時間の統合試験（4 回目）: ユニット `fg-longrun6`**（SHA 41ad462・作業コピー ~/services/fuji-genesis-longrun5・出力 /tmp/fg_long5）。12/17 02:20 → 14:23（--hours 12.05）
-  - 出発点 /tmp/fg_s1_end_fin.pkl.gz（seed 1・1 期 123 時間・終焉期間・人口 16）→ 早めに期の切替
-  - 意図した障害注入: ページの強制終了 3 時間後（05:21）・9 時間後（11:21）、本体の SIGKILL 6 時間後（08:21）
-  - 配信枠の切替（モック・11 時間 55 分）: 14:16 頃
-  - 横で Chromium のプロセスごとのメモリ: ユニット `fg-chromemem4` → /tmp/fg_long5/chrome_mem.jsonl
-- 確認: `systemctl --user is-active fg-longrun6`・`tail /tmp/fg_long5/longrun.log`・`tail -1 /tmp/fg_long5/metrics.jsonl`・`/tmp/fg_long5/watchdog.jsonl`・`/tmp/fg_long5/alerts.jsonl`・`/tmp/fg_long5/rotation.json`・`/tmp/fg_long5/youtube_mock.json`
-- 日次バックアップ 04:17 頃（1 本 約 11GB）。開始前の空き 34GB
+- **今は何も動いていない**（4 回目 fg-longrun6 は 12/17 14:24 に正常終了・結果 docs/runs/phase33/LONGRUN4_12H.md）
+- 統合試験を動かす時の確認: `systemctl --user is-active <ユニット>`・`tail <出力>/longrun.log`・`tail -1 <出力>/metrics.jsonl`・`<出力>/watchdog.jsonl`・`<出力>/alerts.jsonl`・`<出力>/rotation.json`
 
 ---
 
