@@ -57,6 +57,7 @@ CKPT_EVERY_S = 60.0             # 1 分ごとの自動セーブ（SPEC）
 BACKUP_EVERY_S = 3600.0         # 1 時間ごとの復旧用バックアップ（SPEC）
 BACKUPS_KEEP = 24
 EVENTS_MAX_ROWS = 500
+VIEWER_MAX = 30                 # 観戦画面に出すコメントした人の数（新しい順）
 MAX_PEOPLE = 400                # 1 回の状態に載せる人（注目の人物）
 MAX_MONSTERS = 300
 
@@ -256,6 +257,7 @@ class Live:
                 "year": round(s.t / 360.0, 1), "wall": round(time.time(), 3), "phase": s.endtimes.phase, "cause": s.endtimes.cause,
                 "pop": int(a.size), "density_grid": DENSITY, "density": dens.ravel().tolist(), "people": people, "settlements": sts,
                 "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
+                "viewers": self.viewer_status(),
                 "season_of_year": s.climate.season(), "daylight": round(s.climate.daylight(time.time()), 3)}   # 昼夜は演出
 
     def layers(self) -> dict:
@@ -473,6 +475,44 @@ class Live:
             else:
                 nxt = time.monotonic()                     # 遅れたら追いつこうとしない（描画と負荷を守る）
         self.checkpoint()
+
+    def viewer_status(self) -> list[dict]:
+        """コメントから生まれた人の今（観戦画面の「コメントした人」）: 生死・年齢・集落・国・職業・配偶者・子の数・目標・最近の出来事。
+        新しく生まれた順に最大 VIEWER_MAX 人。事実だけ（作らない）。"""
+        s = self.sim
+        vn = getattr(s, "viewer_names", {})
+        if not vn:
+            return []
+        from .growth import JOBS
+        from .names import name as pname
+        from .sim import DEATH
+        from .species import SPECIES
+        N = s.season
+        ids = list(vn)[-VIEWER_MAX:][::-1]
+        last = {}
+        for e in reversed(s.events[-3000:]):                    # 最近の出来事（その人が関わった事件。出生・コメントは除く）
+            p = e.get("person")
+            if p in ids and p not in last and e.get("type") not in ("出生", "コメント"):
+                last[p] = e["text"]
+        out = []
+        n = s.n
+        for i in ids:
+            if not (0 <= i < n):
+                continue
+            h = int(s.settle.home[i])
+            st = s.settle.list[h] if h >= 0 else None
+            nat = st.get("nation", -1) if st else -1
+            nation = next((x["name"] for x in s.nations.list if x.get("id") == nat), None) if nat is not None and nat >= 0 else None
+            sp = int(s.spouse[i])
+            kids = int(np.count_nonzero((s.mother[:n] == i) | (s.father[:n] == i)))
+            alive = bool(s.alive[i])
+            out.append({"id": f"S{N}-P{i}", "name": vn[i], "alive": alive, "age": round(float(s.age[i]) / 360, 1),
+                        "sp": SPECIES[int(s.species[i])]["name"], "settlement": st["name"] if st else None, "nation": nation,
+                        "job": JOBS[int(s.job[i])] if 0 <= int(s.job[i]) < len(JOBS) else None,
+                        "spouse": pname(s, sp) if sp >= 0 else None, "kids": kids, "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i]),
+                        "kills": int(s.kills[i]), "cause": None if alive else DEATH.get(int(s.cause[i])), "last": last.get(i),
+                        "aboard": bool(s.aboard[i]) if alive else False})
+        return out
 
     def viewer_comments(self):
         """配信のコメント（viewer_requests.jsonl。tools/yt_chat.py が書く）。初めての人・亡くなった人は富士山から生まれ、

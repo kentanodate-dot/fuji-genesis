@@ -39,6 +39,11 @@
   body.bc #sub { left:calc((100% - 320px) / 2); bottom:78px; font-size:20px; max-width:calc(100% - 360px); }
   #himari { display:none; }
   #song { display:none; }
+  #viewers .v { padding:4px 0; border-bottom:1px solid var(--line); line-height:1.45; }
+  #viewers .v b { color:var(--accent); } #viewers .v.dead { opacity:.55; } #viewers .v .d { color:var(--dim); font-size:12px; }
+  #vcard { position:absolute; left:14px; top:52px; width:340px; padding:10px 14px; border-radius:8px; background:#0b1016e6; border:1px solid var(--accent);
+           font-size:14px; line-height:1.6; pointer-events:none; }
+  #vcard .t { color:var(--accent); font-weight:700; font-size:17px; } #vcard .d { color:var(--dim); font-size:12px; }
   body.bc #song { display:block; position:absolute; right:10px; top:18px; width:300px; font-size:11px; color:#c9d4e0 !important; background:#0b1016d9; border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); text-align:right; pointer-events:none; }
   body.bc #himari { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; filter:drop-shadow(0 2px 6px #0008); }
   @media (max-width:720px) {
@@ -53,6 +58,7 @@
 <canvas id="map"></canvas>
 <img id="himari" src="/chr/normal.png" alt="">
 <div id="song"></div>
+<div id="vcard" hidden></div>
 <div class="bar">
   <h1>富士創世記</h1>
   <span><span class="k">期</span> <span class="v" id="season">-</span></span>
@@ -63,6 +69,7 @@
 </div>
 <div id="stale"></div>
 <div id="side">
+  <div id="viewersBox" hidden><h2>コメントした人の今</h2><div id="viewers"></div></div>
   <div class="toggles">
     <label><input type="checkbox" id="tTerr" checked>領土</label><label><input type="checkbox" id="tDens" checked>人口</label>
     <label><input type="checkbox" id="tRoad" checked>道路</label><label><input type="checkbox" id="tShip" checked>船</label>
@@ -165,7 +172,7 @@ async function updateState() {
   if (st && st.seq !== lastSeq) {
     if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png", terrain); prev = null; follow = null; banner(`第${st.season}期が始まった`); }
     prev = cur; cur = st; curAt = performance.now(); lastSeq = st.seq; lastWall = st.wall;
-    drawDensity(st); updateBar(); updatePeople();
+    drawDensity(st); updateBar(); updatePeople(); updateViewers();
   }
   const stale = cur && (Date.now() / 1000 - lastWall > 40);
   $("stale").style.display = offline || stale ? "block" : "none";
@@ -226,6 +233,27 @@ async function pollTalk() {                                      // ひまりの
   talkFace(c.line);
   subtitleTimer = setTimeout(() => { s.style.display = "none"; talkFace(null); }, 1000 * (c.line.duration_s || 8));
   if ($("tAuto").checked && c.line.focus) { target = c.line.focus; targetUntil = performance.now() + 10000; }
+}
+function vLine(v) {                                              // コメントした人の今（事実だけ）
+  const parts = [];
+  if (!v.alive) parts.push(`${v.age} 歳で${v.cause || "死去"}`);
+  else {
+    parts.push(v.aboard ? "船の上" : v.settlement ? `${v.settlement}${v.nation ? "（" + v.nation + "）" : ""}に住む` : "旅の途中（集落なし）");
+    if (v.job && v.job !== "なし") parts.push(v.job);
+    parts.push(v.spouse ? `${v.spouse}と結婚` : "独身");
+    if (v.kids) parts.push(`子 ${v.kids} 人`);
+  }
+  return parts.join("・");
+}
+function updateViewers() {
+  const vs = (cur && cur.viewers) || [];
+  $("viewersBox").hidden = !vs.length;
+  $("viewers").innerHTML = vs.slice(0, 8).map((v) => `<div class="v${v.alive ? "" : " dead"}"><b>${esc(v.name)}</b> <span class="d">${esc(v.sp)}・${v.age} 歳</span><br>${esc(vLine(v))}</div>`).join("");
+  const c = $("vcard"), v = viewerFollow && follow ? vs.find((x) => x.id === follow) : null;
+  c.hidden = !(BC && v);
+  if (v) c.innerHTML = `<div class="t">${esc(v.name)} さん</div><div class="d">${esc(v.sp)}・${v.age} 歳・コメントから誕生</div>` +
+    `<div>${esc(vLine(v))}</div><div class="d">目標: ${esc(v.goal || "—")}${v.goal_met ? "（かなえた）" : ""}${v.kills ? `・倒した数 ${v.kills}` : ""}</div>` +
+    (v.last ? `<div class="d">最近: ${esc(v.last)}</div>` : "");
 }
 async function pollSong() {                                     // BGM のクレジット（CC BY 4.0）
   const g = await getJSON("/data/song.json");
