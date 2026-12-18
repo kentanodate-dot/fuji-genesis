@@ -41,6 +41,18 @@
   #song { display:none; }
   #viewers .v { padding:4px 0; border-bottom:1px solid var(--line); line-height:1.45; }
   #viewers .v b { color:var(--accent); } #viewers .v.dead { opacity:.55; } #viewers .v .d { color:var(--dim); font-size:12px; }
+  #flow, #bigcard { display:none; }
+  body.bc #flow { display:block; position:absolute; left:0; width:calc(100% - 320px); top:112px; height:132px; overflow:hidden; pointer-events:none; }
+  #flow .f { position:absolute; left:100%; white-space:nowrap; font-size:21px; font-weight:800; color:#fff;
+             -webkit-text-stroke:5px #0b1016; paint-order:stroke fill; text-shadow:0 2px 4px #000a; will-change:transform; }
+  #flow .c-w { color:#ffffff; } #flow .c-y { color:#ffe066; } #flow .c-p { color:#ff9ccf; } #flow .c-r { color:#ff6b5b; }
+  #flow .c-c { color:#7fdcff; } #flow .c-v { color:#c9a2ff; }
+  body.bc #bigcard:not([hidden]) { display:block; position:absolute; left:calc((100% - 320px) / 2); top:46%; transform:translate(-50%,-50%);
+    min-width:420px; max-width:640px; padding:16px 24px; border-radius:14px; background:#0b1016ee; border:2px solid var(--bc, #ff9ccf);
+    box-shadow:0 6px 24px #000c; text-align:center; pointer-events:none; animation:pop .4s ease-out; }
+  @keyframes pop { from { transform:translate(-50%,-50%) scale(.85); opacity:0; } to { transform:translate(-50%,-50%) scale(1); opacity:1; } }
+  #bigcard .k { font-size:15px; color:var(--bc, #ff9ccf); font-weight:700; letter-spacing:.1em; }
+  #bigcard .h { font-size:28px; font-weight:800; margin:4px 0 6px; } #bigcard .b { font-size:16px; line-height:1.6; } #bigcard .d { color:var(--dim); font-size:13px; }
   #invite { display:none; }
   body.bc #invite { display:block; position:absolute; left:calc((100% - 320px) / 2); transform:translateX(-50%); top:50px; white-space:nowrap;
     padding:8px 22px; border-radius:30px; background:linear-gradient(90deg,#ff7ab6,#ffb36b); color:#1a0d14; font-size:26px; font-weight:800;
@@ -64,6 +76,8 @@
 <img id="himari" src="/chr/normal.png" alt="">
 <div id="song"></div>
 <div id="vcard" hidden></div>
+<div id="flow"></div>
+<div id="bigcard" hidden></div>
 <div id="invite">💬 コメントすると、あなたの名前の人が富士山から生まれるよ！</div>
 <div class="bar">
   <h1>富士創世記</h1>
@@ -76,6 +90,7 @@
 <div id="stale"></div>
 <div id="side">
   <div id="viewersBox" hidden><h2>コメントした人の今</h2><div id="viewers"></div></div>
+  <div id="rankBox" hidden><h2 id="rankTitle"></h2><div id="rank"></div></div>
   <div class="toggles">
     <label><input type="checkbox" id="tTerr" checked>領土</label><label><input type="checkbox" id="tDens" checked>人口</label>
     <label><input type="checkbox" id="tRoad" checked>道路</label><label><input type="checkbox" id="tShip" checked>船</label>
@@ -178,7 +193,7 @@ async function updateState() {
   if (st && st.seq !== lastSeq) {
     if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png", terrain); prev = null; follow = null; banner(`第${st.season}期が始まった`); }
     prev = cur; cur = st; curAt = performance.now(); lastSeq = st.seq; lastWall = st.wall;
-    drawDensity(st); updateBar(); updatePeople(); updateViewers();
+    drawDensity(st); updateBar(); updatePeople(); updateViewers(); updateRank();
   }
   const stale = cur && (Date.now() / 1000 - lastWall > 40);
   $("stale").style.display = offline || stale ? "block" : "none";
@@ -240,6 +255,75 @@ async function pollTalk() {                                      // ひまりの
   subtitleTimer = setTimeout(() => { s.style.display = "none"; talkFace(null); }, 1000 * (c.line.duration_s || 8));
   if ($("tAuto").checked && c.line.focus) { target = c.line.focus; targetUntil = performance.now() + 10000; }
 }
+// ---- 流れる速報（GPT_TASK:029-1）: ゲーム内の実際の事件だけ。最大 4 レーン・右から左へ約 8 秒
+const FLOW_LANES = 4, FLOW_S = 8, FLOW_MAX = 12;
+const flowQ = [], laneFree = [0, 0, 0, 0];
+const VIEWER_TYPES = new Set(["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "コメント"]);
+function flowColor(e) {
+  if (["結婚", "出産"].includes(e.type) || (e.type === "出生" && e.name_source === "コメント")) return "p";
+  if (["参戦", "訃報", "戦闘", "終焉"].includes(e.type)) return "r";
+  if (["就職", "転職", "昇進"].includes(e.type)) return "y";
+  if (["技術"].includes(e.type)) return "c";
+  if (["国家", "伝説", "宗教"].includes(e.type) || /英雄|勇者|建国/.test(e.text || "")) return "v";
+  return "w";
+}
+function flowPush(e) {
+  const viewer = VIEWER_TYPES.has(e.type) || (e.type === "出生" && e.name_source === "コメント");
+  if (!viewer && (e.level || 1) < 2) return;                     // 普通の人は重要な事件だけ
+  if (flowQ.length >= FLOW_MAX) flowQ.splice(viewer ? flowQ.findIndex((q) => !q.viewer) : 0, 1);   // あふれたら普通の人の古い分から
+  flowQ.push({ text: e.text, color: flowColor(e), viewer, t: performance.now() });
+  flowQ.sort((a, b) => b.viewer - a.viewer);                       // コメントした人を先に
+}
+function flowTick() {
+  const now = performance.now(), box = $("flow");
+  while (flowQ.length && now - flowQ[0].t > 60000) flowQ.shift();  // 1 分以上待った速報は捨てる（古い事件を連呼しない）
+  for (let k = 0; k < FLOW_LANES && flowQ.length; k++) {
+    if (now < laneFree[k]) continue;
+    const q = flowQ.shift(), el = document.createElement("div");
+    el.className = "f c-" + q.color; el.textContent = q.text; el.style.top = (k * 33) + "px";
+    box.appendChild(el);
+    const w = el.offsetWidth, W0 = box.offsetWidth;
+    el.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-(W0 + w + 20)}px)` }], { duration: FLOW_S * 1000 * (W0 + w) / W0, easing: "linear" })
+      .onfinish = () => el.remove();
+    laneFree[k] = now + FLOW_S * 1000 * (w + 60) / W0;              // 前の文が抜けたら次（重ならない）
+  }
+}
+// ---- 大きなカード（029-2・3・5）: 結婚・出産・昇進は 10 秒、戦闘は 10 秒、生涯の回顧は 15 秒。順番に 1 枚ずつ
+const cardQ = []; let cardUntil = 0;
+function cardPush(e) { if (cardQ.length < 6) cardQ.push(e); }
+function cardHtml(e) {
+  const n = esc(e.name || "");
+  if (e.type === "結婚") return ["#ff9ccf", "💍 結婚", `${n} さん × ${esc(e.partner || "")}`, "おめでとう！", 10];
+  if (e.type === "出産") return ["#ff9ccf", "👶 誕生", `${n} さんに子ども`, `「${esc(e.child || "")}」が生まれた${e.partner ? `（相手: ${esc(e.partner)}）` : ""}`, 10];
+  if (["就職", "転職", "昇進"].includes(e.type)) return ["#ffe066", e.type === "昇進" ? "⭐ 昇進" : "🛠 " + e.type, `${n} さん`, `${esc(e.before || "なし")} → ${esc(e.job || "")}`, 9];
+  if (e.type === "参戦") {
+    const r = e.result === "勝ち" ? "勝利" : e.result === "負け" ? "敗北" : "引き分け";
+    return ["#ff6b5b", "⚔ 戦闘結果", `${n} さん vs ${esc(e.foe || "")}`,
+      `${esc(e.kind || "戦い")}・${r}<br><span class="d">人数 ${e.size ? e.size.join(" 対 ") : "—"}・倒れた者 ${e.dead ? e.dead.join("・") : "—"}・${n} さんが倒した数 ${e.kills ?? "—"}・` +
+      `${e.alive === false ? "戦死" : "HP " + (e.hp ?? "—")}</span>`, 10];
+  }
+  if (e.type === "訃報") {
+    const deeds = [];
+    if (e.hero) deeds.push("英雄"); for (const t of e.titles || []) deeds.push("称号「" + esc(t) + "」");
+    if (e.kills) deeds.push(`倒した数 ${e.kills}`); if (e.goal_met) deeds.push(`目標「${esc(e.goal || "")}」をかなえた`);
+    const where = [e.settlement, e.nation].filter(Boolean).map(esc).join("・");
+    return ["#ff6b5b", "🕯 生涯", `${n} さん${(e.gen || 1) >= 2 ? `（${e.gen}代目）` : ""}`,
+      `${esc(e.species || "")}・創世 ${e.born_y ?? "?"}〜${e.died_y ?? "?"} 年・享年 ${e.age} 歳<br>死因: ${esc(e.cause || "不明")}` +
+      `${e.job && e.job !== "なし" ? "・最後の職業 " + esc(e.job) : ""}${where ? "・" + where : ""}<br>子 ${e.kids || 0} 人` +
+      `${deeds.length ? "・" + deeds.join("・") : "・目立った功績の記録なし"}`, 15];
+  }
+  return null;
+}
+function cardTick() {
+  const now = performance.now(), c = $("bigcard");
+  if (now < cardUntil) return;
+  c.hidden = true;
+  const e = cardQ.shift(); if (!e) return;
+  const h = cardHtml(e); if (!h) return;
+  c.style.setProperty("--bc", h[0]);
+  c.innerHTML = `<div class="k">${h[1]}</div><div class="h">${h[2]}</div><div class="b">${h[3]}</div>`;
+  c.hidden = false; cardUntil = now + h[4] * 1000;
+}
 function vLine(v) {                                              // コメントした人の今（事実だけ）
   const parts = [];
   if (!v.alive) parts.push(`${v.age} 歳で${v.cause || "死去"}`);
@@ -276,6 +360,18 @@ function drawViewerPins(now) {                                   // コメント
   }
   ctx.textBaseline = "alphabetic";
 }
+const RANKS = [["age", "長寿", "歳"], ["kills", "倒した数", ""], ["kids", "子の数", "人"]];
+let rankK = 0;
+function updateRank() {                                          // コメントした人のランキング（10 秒ごとに 長寿/倒した数/子の数 × 現役/歴代 を切り替え）
+  const R = (cur && cur.viewer_rank) || {}, keys = [];
+  for (const [k, label, unit] of RANKS) for (const sc of ["now", "all"]) if ((R[`${k}_${sc}`] || []).length) keys.push([k, label, unit, sc]);
+  $("rankBox").hidden = !keys.length;
+  if (!keys.length) return;
+  const [k, label, unit, sc] = keys[rankK % keys.length];
+  $("rankTitle").textContent = `コメントした人のランキング・${label}（${sc === "now" ? "現役" : "歴代"}）`;
+  $("rank").innerHTML = R[`${k}_${sc}`].map((r) => `<div class="v${r.alive ? "" : " dead"}"><b>${r.rank}位</b> ${esc(r.name)}` +
+    `<span class="d">${r.gen >= 2 ? "（" + r.gen + "代目）" : ""}${r.alive ? "" : "・故人"}</span> ${r[k]}${unit}</div>`).join("");
+}
 function updateViewers() {
   const vs = (cur && cur.viewers) || [];
   $("viewersBox").hidden = !vs.length;
@@ -301,8 +397,12 @@ async function pollEvents() {
     if (e.level >= 2) { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }
     const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
-    if (evLoaded && recent && e.type === "訃報") {                                                   // コメントした人の死
-      banner(e.text); if (e.x !== undefined) { target = { x: e.x, y: e.y }; targetUntil = performance.now() + 12000; }
+    if (evLoaded && recent) flowPush(e);                                                             // 流れる速報（読み込み直後の古い事件は出さない）
+    if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報"].includes(e.type)) {
+      cardPush(e);                                                                                    // 大きなカード
+      if (e.x !== undefined) { target = { x: e.x, y: e.y }; targetUntil = performance.now() + 12000; }
+      if (e.type === "参戦" && e.alive !== false && cur) { follow = String(e.person); viewerFollow = true; }
+      if (e.type === "訃報" && follow === String(e.person)) { follow = null; viewerFollow = false; }
     }
     if (evLoaded && recent && cur && e.person !== undefined && ((e.type === "出生" && e.name_source === "コメント") || e.type === "コメント")) {
       follow = String(e.person).startsWith("S") ? String(e.person) : `S${cur.season}-P${e.person}`; viewerFollow = true; target = null;                    // コメントした人を追う（次のコメントまで）
@@ -472,7 +572,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>

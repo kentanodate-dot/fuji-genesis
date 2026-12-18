@@ -57,6 +57,11 @@ CKPT_EVERY_S = 60.0             # 1 分ごとの自動セーブ（SPEC）
 BACKUP_EVERY_S = 3600.0         # 1 時間ごとの復旧用バックアップ（SPEC）
 BACKUPS_KEEP = 24
 EVENTS_MAX_ROWS = 500
+def SPECIES_NAME(s, i):
+    from .species import SPECIES
+    return SPECIES[int(s.species[i])]["name"]
+
+
 OBIT_CAUSE = {"寿命": "寿命", "餓死": "飢え", "病死": "病気", "戦死": "戦い", "魔物": "魔物の襲撃", "魔法の事故": "魔法の事故", "災害": "災害",
               "魔力の枯渇": "魔力の枯渇", "海難": "海の事故", "落盤": "落盤", "殺人": "殺人", "刑死": "刑罰"}   # 訃報の読み（死因 → 「〜で亡くなった」）
 VIEWER_MAX = 30                 # 観戦画面に出すコメントした人の数（新しい順）
@@ -263,7 +268,7 @@ class Live:
                 "year": round(s.t / 360.0, 1), "wall": round(time.time(), 3), "phase": s.endtimes.phase, "cause": s.endtimes.cause,
                 "pop": int(a.size), "density_grid": DENSITY, "density": dens.ravel().tolist(), "people": people, "settlements": sts,
                 "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
-                "viewers": self.viewer_status(),
+                "viewers": self.viewer_status(), "viewer_rank": self.viewer_rank(),
                 "season_of_year": s.climate.season(), "daylight": round(s.climate.daylight(time.time()), 3)}   # 昼夜は演出
 
     def layers(self) -> dict:
@@ -473,6 +478,7 @@ class Live:
             self.tick()
             self.names()
             self.viewer_comments()
+            self.viewer_watch()
             self.viewer_deaths()
             k += 1
             nxt += period
@@ -482,6 +488,32 @@ class Live:
             else:
                 nxt = time.monotonic()                     # 遅れたら追いつこうとしない（描画と負荷を守る）
         self.checkpoint()
+
+    def viewer_rank(self) -> dict:
+        """コメントした人のランキング（GPT_TASK:028-3）: 長寿（年齢）・倒した数・子の数。現役（生きている人）と歴代（亡くなった代も）。
+        同じ値は同じ順位。生まれ変わりは何代目かを付ける。名前（公開の表示名）以外は出さない。上位 5。"""
+        s = self.sim
+        vn = getattr(s, "viewer_names", {})
+        if not vn:
+            return {}
+        n, gens = s.n, getattr(s, "viewer_gen", {})
+        rows = []
+        for i, name in vn.items():
+            if not (0 <= i < n):
+                continue
+            rows.append({"name": name, "gen": int(gens.get(i, 1)), "alive": bool(s.alive[i]), "age": round(float(s.age[i]) / 360, 1),
+                         "kills": int(s.kills[i]), "kids": int(np.count_nonzero((s.mother[:n] == i) | (s.father[:n] == i)))})
+        out = {}
+        for key in ("age", "kills", "kids"):
+            for scope, pool in (("now", [r for r in rows if r["alive"]]), ("all", rows)):
+                top = sorted((r for r in pool if r[key] > 0), key=lambda r: -r[key])[:5]
+                rank, prev = 0, None
+                for k, r in enumerate(top):
+                    if r[key] != prev:
+                        rank, prev = k + 1, r[key]
+                    top[k] = {**r, "rank": rank}
+                out[f"{key}_{scope}"] = top
+        return out
 
     def viewer_status(self) -> list[dict]:
         """コメントから生まれた人の今（観戦画面の「コメントした人」）: 生死・年齢・集落・国・職業・配偶者・子の数・目標・最近の出来事。
@@ -525,6 +557,55 @@ class Live:
                         "aboard": bool(s.aboard[i]) if alive else False, "gen": int(getattr(s, "viewer_gen", {}).get(i, 1))})
         return out
 
+    def viewer_watch(self):
+        """コメントから生まれた人の結婚・子の誕生・就職/転職/昇進・参戦を、前の状態との差で 1 回ずつ事件にする（GPT_TASK:029）。
+        本体の計算は変えない（記録を読むだけ）。前の状態は状態に保存（再開しても繰り返さない）。"""
+        s = self.sim
+        vn = getattr(s, "viewer_names", {})
+        if not vn:
+            return
+        from .growth import JOBS
+        from .names import name as pname
+        tr = s.__dict__.setdefault("viewer_track", {})
+        n = s.n
+        for i, name in vn.items():
+            if not s.alive[i]:
+                continue
+            sp, job = int(s.spouse[i]), int(s.job[i])
+            kids = [int(k) for k in np.where((s.mother[:n] == i) | (s.father[:n] == i))[0]]
+            old = tr.get(i)
+            tr[i] = {"spouse": sp, "job": job, "kids": kids}
+            if old is None:
+                continue
+            if sp >= 0 and sp != old["spouse"]:
+                s.event(f"「{name}」さんが{pname(s, sp)}と結婚した", level=2, type="結婚", person=int(i), name=name, partner=pname(s, sp),
+                        partner_id=f"S{s.season}-P{sp}")
+            for k in kids:
+                if k not in old["kids"]:
+                    other = int(s.father[k]) if int(s.mother[k]) == i else int(s.mother[k])
+                    s.event(f"「{name}」さんに子ども「{pname(s, k)}」が生まれた", level=2, type="出産", person=int(i), name=name, child=pname(s, k),
+                            child_id=f"S{s.season}-P{k}", partner=pname(s, other) if other >= 0 else None)
+            if job != old["job"] and 0 <= job < len(JOBS):
+                before = JOBS[old["job"]] if 0 <= old["job"] < len(JOBS) else "なし"
+                kind = "昇進" if JOBS[job] == "長" else ("就職" if before == "なし" else "転職")
+                s.event(f"「{name}」さんが{JOBS[job]}になった（{kind}・前は{before}）", level=2, type=kind, person=int(i), name=name,
+                        job=JOBS[job], before=before)
+        seen = s.__dict__.setdefault("viewer_battle_seen", 0)
+        new = [b for b in s.combat.log if b["id"] > seen]
+        if new:
+            s.viewer_battle_seen = max(b["id"] for b in new)
+        for b in new:
+            for side, pid, hits, kills in b.get("people", []):
+                if pid not in vn:
+                    continue
+                foe = b["sides"][1 - side]
+                kind = {"monster": "魔物との戦い", "war": "国どうしの戦い", "hunt": "狩り"}.get(b["cause"], "戦い")
+                res = "引き分け" if b["winner"] == "引き分け" else ("勝ち" if b["winner"] == b["sides"][side] else "負け")
+                alive = bool(s.alive[pid])
+                s.event(f"「{vn[pid]}」さんが{foe}と戦った（{kind}・{res}）", level=2, type="参戦", person=int(pid), name=vn[pid], foe=foe,
+                        kind=kind, result=res, size=list(b["size"]), dead=list(b["dead"]), hits=hits, kills=kills, alive=alive,
+                        hp=round(float(s.hp[pid]), 1) if alive else 0.0, battle=f"S{s.season}-B{b['id']}")
+
     def viewer_deaths(self):
         """コメントから生まれた人が亡くなったら、1 回だけ「訃報」の事件（死因・年齢。事実だけ）。ひまりが読む。"""
         s = self.sim
@@ -539,7 +620,19 @@ class Live:
             told.add(i)
             raw = DEATH.get(int(s.cause[i]), "")
             cause, age = OBIT_CAUSE.get(raw, raw or "不明な理由"), int(float(s.age[i]) / 360)
-            s.event(f"「{name}」さんが{cause}で亡くなった（{age} 歳）", level=2, type="訃報", person=int(i), name=name, cause=cause, age=age)
+            from .growth import JOBS
+            n = s.n
+            h = int(s.settle.home[i])
+            st = s.settle.list[h] if h >= 0 else None
+            nat = st.get("nation", -1) if st else -1
+            nation = next((x["name"] for x in s.nations.list if x.get("id") == nat), None) if nat is not None and nat >= 0 else None
+            kids = int(np.count_nonzero((s.mother[:n] == i) | (s.father[:n] == i)))
+            titles = [t_["title"] for t_ in s.fantasy.titles if t_["person"] == i]
+            life = {"gen": int(getattr(s, "viewer_gen", {}).get(i, 1)), "species": SPECIES_NAME(s, i),
+                    "born_y": int(s.born_t[i] / 360), "died_y": int(s.t / 360), "job": JOBS[int(s.job[i])] if 0 <= int(s.job[i]) < len(JOBS) else None,
+                    "nation": nation, "settlement": st["name"] if st else None, "kids": kids, "kills": int(s.kills[i]), "titles": titles,
+                    "hero": i in s.legends.heroes, "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i])}
+            s.event(f"「{name}」さんが{cause}で亡くなった（{age} 歳）", level=2, type="訃報", person=int(i), name=name, cause=cause, age=age, **life)
 
     def viewer_comments(self):
         """配信のコメント（viewer_requests.jsonl。tools/yt_chat.py が書く）。初めての人・亡くなった人は富士山から生まれ、

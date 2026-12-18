@@ -145,7 +145,9 @@ class Combat:
             if c["ref"][0] == "p" and s.alive[c["ref"][1]]:
                 s.equipment.wear(c["ref"][1], c.get("hits", 0.0), c.get("kills", 0))
         rec = {"id": bid, "t": s.t, "where": where, "cause": cause, "sides": names, "size": size, "dead": tuple(dead),
-               "winner": names[out] if out is not None else "引き分け", "kills": [(list(k), list(v)) for k, v in kills], "rounds": rnd + 1}
+               "winner": names[out] if out is not None else "引き分け", "kills": [(list(k), list(v)) for k, v in kills], "rounds": rnd + 1,
+               "people": [[side, int(c["ref"][1]), round(float(c.get("hits", 0.0)), 1), int(c.get("kills", 0))]            # 参加した人（記録だけ。結果は変えない）
+                          for side, xs in ((0, a), (1, b)) for c in xs if c["ref"][0] == "p"]}
         self.history.append(rec)
         self.log = (self.log + [rec])[-300:]
         res = f"{names[out]}の勝ち" if out is not None else "引き分け（膠着）"

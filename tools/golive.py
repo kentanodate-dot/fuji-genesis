@@ -31,6 +31,7 @@ OUT_SR = 48000
 CHUNK_S = 0.02
 BGM_DIR = Path(__file__).resolve().parent.parent / "data/bgm"   # Kevin MacLeod（incompetech.com・CC BY 4.0。以前の配信と同じ曲）
 MUSIC_GAIN = 0.16          # BGM の大きさ（声の間はさらに 3 割に下げる）
+WEDDING = Path(__file__).resolve().parent.parent / "broadcast/assets/wedding.mp3"   # 自作の結婚式の曲（tools/make_wedding_bgm.py）
 NOISE = 0.0005             # 約 -66dBFS。YouTube の「音声のビットレート 0」の警告への対処（実測で AAC 128kbps を保つ）
 
 
@@ -66,9 +67,38 @@ class Voice:
         self.last_n = self._current_n()                 # 起動前の 1 言は流さない
         self.stop = threading.Event()
         self.music = np.zeros((0, 2), np.float32)
+        self.special = np.zeros((0, 2), np.float32)         # 結婚式の曲（流している間は通常の BGM を止めておく）
+        self.ngain = 1.0                                     # 通常の BGM のフェード（結婚式の曲の前後）
         self.gain = MUSIC_GAIN
         self.song = None
         self.lock = threading.Lock()
+
+    def wedding_watch(self, events: Path):
+        """本体の events.jsonl を末尾から追い、結婚の事件で結婚式の曲を 1 回流す（流している間の結婚は重ねない。起動前の事件は流さない）。"""
+        import subprocess
+        pos = events.stat().st_size if events.exists() else 0
+        while not self.stop.is_set():
+            time.sleep(2)
+            try:
+                size = events.stat().st_size
+                if size < pos:
+                    pos = 0
+                with open(events, "rb") as f:
+                    f.seek(pos)
+                    chunk = f.read()
+                pos += chunk.rfind(b"\n") + 1 if b"\n" in chunk else 0
+                lines = chunk[: chunk.rfind(b"\n") + 1].decode("utf-8", "replace").splitlines() if b"\n" in chunk else []
+            except OSError:
+                continue
+            if not any('"type": "結婚"' in ln for ln in lines) or len(self.special) or not WEDDING.exists():
+                continue
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(WEDDING), "-af", "loudnorm=I=-18:TP=-2", "-f", "s16le", "-ar", str(OUT_SR),
+                                  "-ac", "2", "-"], capture_output=True).stdout
+            x = np.frombuffer(raw[: len(raw) // 4 * 4], np.int16).astype(np.float32).reshape(-1, 2) / 32768
+            pre = np.zeros((int(OUT_SR * 1.0), 2), np.float32)          # 通常の BGM が消えるのを待つ 1 秒
+            with self.lock:
+                self.special = np.concatenate([pre, x])
+            self.note("結婚式の曲を流す（結婚の事件）")
 
     def music_player(self):
         """data/bgm の曲をシャッフルで流す（全曲が一巡するまで同じ曲を流さない）。曲名は song.json（クレジット用）。"""
@@ -142,9 +172,22 @@ class Voice:
                         if len(out) < n:
                             out = np.concatenate([out, np.zeros((n - len(out), 2), np.float32)])
                         with self.lock:
-                            m, self.music = self.music[:n], self.music[n:]
+                            wed = len(self.special) > 0
+                            if wed:
+                                sp_, self.special = self.special[:n], self.special[n:]
+                            if not wed or self.ngain > 0.02 or len(self.special) < OUT_SR * 1.5:      # 結婚式の曲の間は通常の BGM を進めない（フェードの間だけ進める）
+                                m, self.music = self.music[:n], self.music[n:]
+                            else:
+                                m = np.zeros((0, 2), np.float32)
                         if len(m) < n:
                             m = np.concatenate([m, np.zeros((n - len(m), 2), np.float32)])
+                        ending = wed and len(self.special) < OUT_SR * 1.5        # 結婚式の曲の最後の 1.5 秒で通常の BGM を戻し始める（無音を作らない）
+                        self.ngain += ((0.0 if wed and not ending else 1.0) - self.ngain) * 0.04   # 約 0.5 秒でフェード
+                        m = m * self.ngain
+                        if wed:
+                            if len(sp_) < n:
+                                sp_ = np.concatenate([sp_, np.zeros((n - len(sp_), 2), np.float32)])
+                            m = m + sp_ * 1.6                                # 結婚式の曲は通常の BGM より少し大きく（声の間は下の 3 割に下がる）
                         target = MUSIC_GAIN * (0.3 if np.abs(out).max() > 0.01 else 1.0)   # 声の間は BGM を 3 割に
                         self.gain += (target - self.gain) * 0.15
                         out = out + m * self.gain
@@ -214,6 +257,7 @@ class Live(LR.Run):
         self.voice = Voice(self.out / "himari", self.fifo, self.note, song_dir=self.live_dir)
         threading.Thread(target=self.voice.run, daemon=True).start()
         threading.Thread(target=self.voice.music_player, daemon=True).start()
+        threading.Thread(target=self.voice.wedding_watch, args=(self.live_dir / "events.jsonl",), daemon=True).start()
         from tools.yt_chat import Chat
         if (self.out / "youtube_broadcast_id").exists() and self.rtmp:
             self.chat = Chat(self.out, self.live_dir, self.note)
