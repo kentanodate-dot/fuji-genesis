@@ -435,7 +435,8 @@ function frame() {
   for (const st of cur.settlements) {
     if (!inView(st.x, st.y)) continue;
     const [x, y] = toS(st.x, st.y), rad = Math.max(2, Math.sqrt(st.pop) * view.s * 0.35);
-    ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = st.nation ? "#fff3" : "#fff2"; ctx.fill();
+    const hk = st.nation ? Number(String(st.nation).split("-N")[1]) + 7 : Number(String(st.id).split("-ST")[1]);   // 勢力の色（sim/png.py と同じ式）
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = `hsla(${(hk * 137.508) % 360},75%,58%,0.85)`; ctx.fill();
     ctx.lineWidth = 1.5; ctx.strokeStyle = st.ug ? "#b48cff" : st.port ? "#4fb3e8" : "#f2f2f2"; ctx.stroke();
     if (st.pop >= 40 / Math.max(0.5, view.s / 2)) {                // 拡大するほど小さい集落の名前も出す（LOD）
       ctx.font = `${Math.max(11, Math.min(16, 9 + view.s * 1.5))}px sans-serif`; ctx.fillStyle = "#fff"; ctx.shadowColor = "#000"; ctx.shadowBlur = 3;

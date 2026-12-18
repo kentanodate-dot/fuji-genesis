@@ -215,7 +215,11 @@ class Live:
 
     def _terr(self):
         arrays, _ = maps.snapshot(self.sim)
-        b = png.owner_png(arrays["owner_nation"])
+        sts = [{"id": int(st["id"]), "x": int(st["x"]), "y": int(st["y"]), "pop": int(st.get("members", 0))}
+               for st in self.sim.settle.list if st["alive"]]
+        key = png.influence_map(self.sim.world.walkable, sts, arrays["owner_settlement"])
+        nation_of = {int(st["id"]): int(st["nation"]) for st in self.sim.settle.list if st["alive"] and st.get("nation", -1) >= 0}
+        b = png.influence_png(key, nation_of)                   # 勢力分布（集落ごと・国ごとに色分け）
         _atomic(self.out / "territory.png", b)
         self.bytes["png"] += len(b)
 
