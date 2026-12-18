@@ -1,7 +1,9 @@
 # 本番配信（2026-12-18 11:32 JST 送出開始・19:36 JST 公開ライブ開始）— まずここを読む
 - **公開中: https://www.youtube.com/watch?v=Blp_oCO-fYs**（シマリス チャンネル・public・live。19:36:09 JST 開始。API で作った枠。視聴ページで isLiveNow:true を確認）
 - 書き込み認証（scope youtube、オーナー承認 12/18）: `tools/yt_auth.py` → `~/.config/fuji-genesis/youtube_write.json`（0600・秘密は出さない）。開始は `tools/yt_start.py <枠ID>`（ready/testing → live）
-- 配信の画面（12/18 20:30 ユーザー指示）: ?hb=1（監督の画面）は配信用の配置。地図は右の列 320px を除いた横幅いっぱい、集計は右上、ひまりの立ち絵（viewer/chr、OpenTTD 配信と同じ）は右下で話す間は口が動く。本番には観戦サーバーを `fuji-viewer-hot`（23:26:45 で自動終了）で入れ替えて反映。次の fuji-live の再起動からは監督が新しいコードで起こす
+- 配信の画面（12/18 20:30 ユーザー指示）: ?hb=1（監督の画面）は配信用の配置。地図は右の列 320px を除いた横幅いっぱい、集計は右上、ひまりの立ち絵（viewer/chr、OpenTTD 配信と同じ）は右下で話す間は口が動く。19:46 に fuji-live を再起動して反映（世界は --resume で継続）
+- 枠 Blp_oCO-fYs は enableAutoStop=false に変更済み（送出の短い停止で配信が終わらない）。映像は setsar=1・16:9 を明示（YouTube の再生枠の黒帯の報告への対処、19:46）
+- fuji-live の次の自動終了は約 12/19 07:41。YouTube の 12 時間の上限（07:36）より前に枠を切り替える必要あり
 - Studio の既定の枠 j9qpRjzubqo は enableAutoStart=true のため API で切り替え不可・設定も変更不可 → 使わずに ready のまま残した
 - 新しい枠を bind した後は送出（FFmpeg）を 1 回つなぎ直さないと testStarting から進まなかった（実測）
 - fuji-live は 11.9 時間で終わるが、drop-in（docs/fuji-live.restart.conf）で正常終了後 3 秒で再起動して続ける。YouTube の 12 時間の上限は公開開始から（約 12/19 07:30 JST）なので、その前に枠の切替が必要

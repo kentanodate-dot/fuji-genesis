@@ -140,6 +140,7 @@ class Live(LR.Run):
                               "-thread_queue_size", "1024", "-f", "s16le", "-ar", str(OUT_SR), "-ac", "2", "-i", str(self.fifo),
                               "-thread_queue_size", "1024", "-f", "x11grab", "-draw_mouse", "0", "-framerate", "30", "-video_size", "1280x720",
                               "-i", self.disp, "-map", "1:v", "-map", "0:a", "-fps_mode", "cfr", "-r", "30",
+                              "-vf", "setsar=1", "-aspect", "16:9",                      # 16:9・画素 1:1 を明示（YouTube の比率の誤認を防ぐ）
                               "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
                               "-b:v", "3000k", "-maxrate", "3000k", "-bufsize", "6000k", "-g", "60",
                               "-c:a", "aac", "-b:a", "128k", "-ar", str(OUT_SR), "-f", "tee", dest])
