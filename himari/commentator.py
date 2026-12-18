@@ -146,6 +146,25 @@ def mock_voice(text: str) -> tuple[bytes, int]:
     return b"\x00\x00" * int(sr * max(1.0, len(text) * 0.12)), sr     # 無音（長さだけ本物らしく）
 
 
+AIVIS_URL = "http://127.0.0.1:10101"
+
+
+def aivis_voice(text: str) -> tuple[bytes, int]:
+    """本番の声（AivisSpeech・コハク少し低め。boei3/ctl/voice.py と同じ値）。24kHz・モノラル・16bit。
+    合成に失敗したら無音（字幕は出す。実況を止めない）。"""
+    import urllib.parse
+    import urllib.request
+    try:
+        q = urllib.parse.urlencode({"text": text, "speaker": VOICE["speaker"]})
+        aq = json.load(urllib.request.urlopen(urllib.request.Request(f"{AIVIS_URL}/audio_query?{q}", method="POST"), timeout=30))
+        aq.update(pitchScale=VOICE["pitch"], intonationScale=1.0, speedScale=1.0, outputSamplingRate=24000)
+        wav = urllib.request.urlopen(urllib.request.Request(f"{AIVIS_URL}/synthesis?speaker={VOICE['speaker']}", data=json.dumps(aq).encode(),
+                                                            headers={"Content-Type": "application/json"}), timeout=60).read()
+        return wav[44:], 24000
+    except (OSError, ValueError):
+        return mock_voice(text)
+
+
 class Himari:
     def __init__(self, out: Path, llm=None, voice=None, budget_path: Path | None = None, rosters_fn=None, name_fn=None, clock=time.time,
                  world: str = ""):
