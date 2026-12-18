@@ -106,6 +106,8 @@ def main():
     if st != "live":
         raise SystemExit(f"live にならない（{st}）。前の枠 {cur['id']} は live のまま")
     log(f"Part{nxt['part']:02d} を開始 https://www.youtube.com/watch?v={b['id']}")
+    time.sleep(20)
+    reconnect_ffmpeg()                                           # ライブ中にもう 1 回つなぎ直す（しないと再生枠が黒帯になった。12/18・12/19 の実測）
     CUR.write_text(b["id"])
     parts["parts"].append(nxt)
     PARTS.write_text(json.dumps(parts, ensure_ascii=False, indent=1), encoding="utf-8")
