@@ -508,13 +508,16 @@ class Live:
             nat = st.get("nation", -1) if st else -1
             nation = next((x["name"] for x in s.nations.list if x.get("id") == nat), None) if nat is not None and nat >= 0 else None
             sp = int(s.spouse[i])
-            kids = int(np.count_nonzero((s.mother[:n] == i) | (s.father[:n] == i)))
+            kid_ids = np.where((s.mother[:n] == i) | (s.father[:n] == i))[0]
+            kids = int(kid_ids.size)
+            others = [int(s.father[k]) if int(s.mother[k]) == i else int(s.mother[k]) for k in kid_ids]   # 子のもう一人の親（結婚とは限らない）
+            partners = [pname(s, o) for o in dict.fromkeys(others) if o >= 0 and o != sp][:3]
             alive = bool(s.alive[i])
             out.append({"id": f"S{N}-P{i}", "name": vn[i], "alive": alive, "age": round(float(s.age[i]) / 360, 1),
                         "sp": SPECIES[int(s.species[i])]["name"], "settlement": st["name"] if st else None, "nation": nation,
                         "job": JOBS[int(s.job[i])] if 0 <= int(s.job[i]) < len(JOBS) else None,
                         "spouse": pname(s, sp) if sp >= 0 else None, "kids": kids, "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i]),
-                        "kills": int(s.kills[i]), "cause": None if alive else DEATH.get(int(s.cause[i])), "last": last.get(i),
+                        "kills": int(s.kills[i]), "cause": None if alive else DEATH.get(int(s.cause[i])), "last": last.get(i), "partners": partners,
                         "aboard": bool(s.aboard[i]) if alive else False, "gen": int(getattr(s, "viewer_gen", {}).get(i, 1))})
         return out
 

@@ -246,8 +246,8 @@ function vLine(v) {                                              // コメント
   else {
     parts.push(v.aboard ? "船の上" : v.settlement ? `${v.settlement}${v.nation ? "（" + v.nation + "）" : ""}に住む` : "旅の途中（集落なし）");
     if (v.job && v.job !== "なし") parts.push(v.job);
-    parts.push(v.spouse ? `${v.spouse}と結婚` : "独身");
-    if (v.kids) parts.push(`子 ${v.kids} 人`);
+    parts.push(v.spouse ? `${v.spouse}と結婚` : "未婚");
+    if (v.kids) parts.push(`子 ${v.kids} 人` + ((v.partners || []).length ? `（相手: ${v.partners.join("・")}）` : ""));
   }
   return parts.join("・");
 }
