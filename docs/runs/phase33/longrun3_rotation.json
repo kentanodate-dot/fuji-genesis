@@ -1,0 +1,49 @@
+{
+ "slots": [
+  {
+   "part": 1,
+   "bid": "mock-cbacad33de",
+   "url": "https://youtu.be/mock-cbacad33de",
+   "tag": "longrun-1797276214-P01",
+   "state": "終了",
+   "spans": [
+    {
+     "season": 1,
+     "y0": 1230.0,
+     "y1": 1245.0
+    },
+    {
+     "season": 2,
+     "y0": 0.0,
+     "y1": 104.0
+    }
+   ],
+   "start_wall": 1797276242.0731854,
+   "title": "【AI】自作世界ゲーム富士創世記 Part01｜創世1230〜1245年【シーズン１】→創世0〜104年【シーズン２】",
+   "title_t": 1797315932.9905534,
+   "announced": true,
+   "end_wall": 1797319143.4592874,
+   "final": true
+  },
+  {
+   "part": 2,
+   "bid": "mock-51f6acacea",
+   "url": "https://youtu.be/mock-51f6acacea",
+   "tag": "longrun-1797276214-P02",
+   "state": "配信中",
+   "spans": [
+    {
+     "season": 2,
+     "y0": 104.0,
+     "y1": 104.0
+    }
+   ],
+   "start_wall": 1797319143.4600387,
+   "title": "【AI】自作世界ゲーム富士創世記 Part02｜創世104〜223年【シーズン２】",
+   "title_t": 1797319148.4685214
+  }
+ ],
+ "next": null,
+ "wait": {},
+ "alerted": []
+}

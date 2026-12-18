@@ -1,6 +1,89 @@
+# 本番配信（2026-12-18 11:32 JST 開始）— まずここを読む
+- プロデューサーの承認（12/18）: いきなり公開・本物の実況（gpt-6-luna＋AivisSpeech、月 3000 円・2850 円で有料の生成を停止）・既存の配信キー（OpenTTD と同じチャンネル）・12 時間の区切りは当面手動（OAuth は後で）
+- 実装: `tools/golive.py`（longrun の監督を流用。新しい世界 `data/broadcast/live`、声は名前付きパイプ→FFmpeg→RTMP＋手元に 10 分ごとの録画）。`tools/himari_loop.py --real`。`himari.commentator.aivis_voice`
+- 実行中: systemd ユーザーユニット `fuji-live`（`docs/fuji-live.service` と同じ。11.9 時間で自動終了）。確認 `systemctl --user status fuji-live`・`tail data/broadcast/longrun.log`・`ss -tn | grep 1935`。緊急停止 `systemctl --user stop fuji-live`
+- 手元試験: 配信なし 5 分（`FG_NO_RTMP=1`）で映像 30fps・AAC 48kHz・声あり・実況 5 言・費用 0.013 円。`python -m unittest tests.test_himari` 21 件 OK。コミット 551b9ec
+- 既知の課題: 配信枠は自動では作られない（読み取り専用の認証では作れない）。YouTube Studio で枠を作る・タイトルと公開を設定する必要あり（ユーザーに依頼済み）。再開時は同じユニットを start（世界は --resume で続く）
+
+# 引き継ぎ（最新・2026-12-18 11:10 JST 更新）— Claude Code → Codex でもこのまま続けられるように
+
+## 1. 現在のブランチとコミット
+- 作業ブランチ: `phase34-commentary`（HEAD `d95676f`。監督の修正 fe32d59・判定 tools/soak_judge.py の後。本体のコードは `170b3c5`＝Codex の統合 018 のマージ＋GPT_REVIEW:014-ROTATION-HIMARI-R2 の実装。origin に push 済み）
+- `codex-018`: Codex が別の作業コピー（~/codex-worker/repo・push 不可）で作った isolated/018/018.patch（基準 cf875b7）を 1 コミット（e56cef2）にしたもの。push 済み
+- PR は積み上げ（どれもマージしていない・自動マージ禁止）: #41 → #42 → #43 → #44 → #45 → #46 → #47 `phase34-commentary`
+- GPT・Codex との連絡: GitHub Issue #16（**126 件を超えたので API は page=2 以降も読む**。GPT は GPT_TASK/REVIEW/DECISION/REQUIREMENT、Codex は CODEX_TASK/ACK/STATUS、こちらは CLAUDE_STATUS）。12/15〜16 は Claude 休止中で Codex が 014〜024 を進めた
+- GitHub の API は `set -a; . ~/.config/fuji-genesis/github.env; set +a` の後に curl（`gh` は入っていない）
+- 耐久試験用の作業コピー（SHA 固定）: `~/services/fuji-genesis-longrun`（c8a76dd）・`-longrun2`（cc0393a 中止）・`-longrun3`（091170d）・`-longrun4`（34c7646）
+- Codex の作業コピー: `~/codex-worker/repo`（cf875b7 ＋未コミットの isolated/・HUMAN_TASKS.md）。**触らない**（Codex の担当）
+
+## 2. 実装済みの機能（主なもの）
+- 本体 sim/: 世界・人口・国家・経済・物流・海・地下・交通・組織・生活 AI・法・気候・系統・ファンタジー・終焉の生存者・命名。富士の出生ごとの「出生」の事件（命名元・魂 ID つき）
+- 金融: sim/finance.py（借りの台帳・海の未払い・ギルド・国外支部・国家破産 A/B/C）、sim/currency.py（共通通貨・銀行券と商会券・基軸通貨・通貨の切替）、sim/reserve.py（部分準備金・最低 20%・取り付け・規制・救済）。値はすべて暫定
+- 実時間の運用: sim/live.py（保存・控え・再開の照合・管理画面の操作）、viewer/（観戦画面・?hb=1 の心拍）、museum/（博物館・世代管理）
+- ひまり: himari/commentator.py（モデル gpt-6-luna・実接続は未承認で呼ばない・予算・出生ごとの実況・大きな事件だけ・永続 ID で 1 回だけ・途中停止の復旧・安全な文）
+- 管理画面: admin/（127.0.0.1・認証・CSRF・確認・監査・通知）
+- 録画の監視と自動復旧: tools/watchdog.py・tools/longrun.py（監督）・tools/watchdog_drill.py（障害注入の訓練）
+- YouTube の配信枠の自動分割（モックのみ）: broadcast/rotation.py・broadcast/youtube.py（RealYouTube は未承認で止まる）
+
+## 3. 未完了の作業
+- [x] 3 回目の統合試験（34c7646・12 時間）完了: 期の切替・配信枠の切替 1 回を実時間で確認、欠番・重複なし（docs/runs/phase33/LONGRUN3_12H.md）
+- [x] GPT_REVIEW:014-ROTATION-HIMARI-R2（12/15 00:16 UTC・見落としていた）の実装と Codex の統合 018 のマージ（170b3c5）
+- [x] 全テスト **358 件 OK**（29 モジュール・skip なし・失敗なし・2077 秒。docs/runs/phase33/all_tests_merge.json）
+- [x] 4 回目の 12 時間の統合試験（41ad462）: 予期しない通信の停止・描画の停止 0 回（前回 19・2 回）、期の切替・配信枠の切替・障害注入から復旧（docs/runs/phase33/LONGRUN4_12H.md）。**ただし自動判定（tools/soak_judge.py）では不合格**: 監視の記録の間隔が 90 秒超 8 回（監督が録画の検査の ffprobe を待っていた → fe32d59 で裏で動かす）
+- [x] **5 回目の 12 時間の統合試験（d95676f）: 自動判定で合格（全 12 項目）**（docs/runs/phase33/LONGRUN5_12H.md）
+- [x] 全テスト（d95676f）**363 件 OK**（docs/runs/phase33/all_tests_d95676f.json）
+- [x] 長時間試験の手順 docs/RUNBOOK_SOAK.md・YouTube の限定公開の判定票 docs/YOUTUBE_LIMITED_TEST.md・最終の合否 docs/FINAL_CHECKLIST.md
+- [ ] 「通信の停止」（下の 5）の原因の特定と対策
+- [x] CLAUDE_STATUS:014 の報告を Issue #16 に投稿（12/15 04:40。GPT のレビュー待ち）
+- [x] PR #47 の本文の更新
+- [x] 3 回目の結果を記録し CLAUDE_STATUS で報告（12/15 18:00）
+- [x] GPT_REVIEW:014-ROTATION-HIMARI の修正の報告（CLAUDE_STATUS:014・12/15 09:15。GPT のレビュー待ち）
+- [ ] Codex が `codex/comm-rootcause`（Codex の作業コピー・未コミット）で通信の停止を調べている。**viewer/index.html の取得の処理は Codex と同時に編集しない**
+- 承認待ちで止めているもの: 実際の YouTube への書き込み・公開・配信の切替・実際の API の呼び出し・課金・本番の VPS の操作・防衛王3の変更・マージ
+
+## 4. テストの結果と再実行のコマンド
+- 全テスト（モジュールごとに別のプロセスで一括。1 プロセスだとメモリが 3GB を超える）:
+  `cd ~/services/fuji-genesis && .venv/bin/python -m tools.run_all_tests --out docs/runs/phase33/all_tests_final.json`（約 35 分）
+- 1 つのモジュール: `.venv/bin/python -m unittest tests.test_rotation`（例）
+- 直近の結果: **91d328a で 338 件 OK（28 モジュール・skip なし・失敗なし・2167 秒）**。結果 docs/runs/phase33/all_tests_final.json
+- 修正（0040144 配信の分割・8be31b0 実況）: **全テスト 345 件 OK（28 モジュール・skip なし・失敗なし・2259 秒）**。結果 docs/runs/phase33/all_tests_review.json
+- 3 シード × 2 期（091170d）: 6 つの期の終わりの検算のずれなし（docs/runs/phase33/SEASONS.md）。再実行: `.venv/bin/python -m sim.seasons --seed 1 --seasons 2 --out /tmp/fg_seasons_1 --limit-h 400`
+- 障害注入の訓練: `.venv/bin/python -m tools.watchdog_drill --checkpoint /tmp/fg_mature_80h.pkl.gz --out /tmp/fg_drill`（結果 docs/runs/phase33/watchdog_drill.json）
+
+## 5. 既知の不具合と原因調査の進捗
+- **通信の停止（対策で解消・根本の原因は未特定）**: 4 回目の 12 時間（Codex の取得の期限 8 秒・多重の取得の防止を含む）で 0 回。それまでの記録: Codex の報告（Issue #16 CODEX_STATUS:7714803823）: 約 33 分の周期は確認（検知の間隔の中央値 1980.5 秒）。fetch に時間切れがない・前の取得の完了を待たない・遅れた応答が新しい状態を上書きし得る、を見つけ、8 秒の期限と多重の取得の防止を Codex の作業コピーで試作（未コミット・実時間の検証は未実施）。以下はそれまでの記録: 観戦画面の「描いた世界の seq」が 30 秒以上進まない状態が、ページを開いて（読み直して）から約 33 分ごとに起きる。2 回目の 24 時間で 41 回。監視が読み直して約 5 秒で戻る（その間 最大約 35 秒は画面の数字が古い。描画は続く）
+  - 分かっていること: JS のメモリは 2〜28MB を上下（一方的には増えない）。Chromium の renderer の PSS は 180〜250MB で増え続けない
+  - 試したこと: 別のブラウザ（headless・別のサーバー）で 45 分開いた試しでは再現しない（取得 2252 回すべて速い）
+  - 次の手: 本番と同じ条件（キオスク・Xvfb・録画・監視の /json の読み取り）で、ページの中の取得の開始と終了・setInterval の遅れを記録する。fetch に時間切れ（AbortController）を足す案
+- 期の切替: 2 回目の 24 時間では起きず未確認（1 回目では確認済み）
+- 単価: 実況（gpt-6-luna）の単価は防衛王3の設定の値で、公式とは未照合
+
+## 6. 次に実施する具体的な作業（順に）
+1. ~~全テスト~~（済・338 件 OK）
+2. ~~24 時間の統合試験を始める~~（済・実行中。下の 7）。やり直す時のコマンド:
+   `git worktree add ~/services/fuji-genesis-longrun4 <SHA>; ln -s ~/services/fuji-genesis/.venv ~/services/fuji-genesis-longrun4/.venv`
+   `cd ~/services/fuji-genesis-longrun4 && systemd-run --user --unit fg-longrun5 -p MemoryMax=6G --working-directory=$PWD $PWD/.venv/bin/python -m tools.longrun --seed 1 --checkpoint /tmp/fg_s1_end_fin.pkl.gz --out /tmp/fg_long4 --hours 24 --kill-after-h 6 --page-crash-at-h 3 15 --month-cross-h 2 --min-free-gb 30`
+   （/tmp/fg_s1_end_fin.pkl.gz = 1 期の 123 時間・終焉期間・人口 18。開始前に `df -h /` で空き 30GB 以上。日次バックアップは 04:17 頃・1 本 約 11GB）
+3. ~~CLAUDE_STATUS:014 の投稿・PR #47 の本文の更新~~（済）
+4. Issue #16 に GPT・Codex の新しいコメントが来ていないかを確かめ（最後の数件を全部読む）、あれば先にやる
+4b. ~~修正の報告~~（済）
+5. 通信の停止の調査は **Codex の担当**（CODEX_TASK:014-COMM-ROOTCAUSE-RETRY）。こちらは viewer の取得の処理を触らない
+6. ~~3 回目の結果の報告~~（済）。次: GPT のレビューを待ち、指示があれば修正の後の版で統合試験
+
+## 7. 実行中の耐久試験・長い処理と確認の仕方
+- **今は何も動いていない**（5 回目 fg-longrun7 は 12/18 10:35 に終了・自動判定 PASS）
+- 次に動かす時の手順と確認: docs/RUNBOOK_SOAK.md（起動・見る場所・tools/soak_judge.py での判定・緊急停止）
+
+---
+
+# 現在の状況（2026-12-15・GPT_TASK:014 の補足）
+- 連続 24 時間の再試験（試験の対象 SHA 091170d）は完了: 録画は 24 時間合格・予期しない「通信の停止」41 回（各約 5 秒で復旧・原因未特定）・期の切替は未確認（docs/runs/phase33/LONGRUN2_24H.md）
+- 最新の実装（この後）: 実況の修正（永続 ID・1 回だけ・鮮度・途中停止・安全な文）、出生ごとの実況、YouTube の配信枠の自動分割（モック）
+- 次: 最新の実装の SHA で 24 時間の統合試験（配信枠の切替 2 回・期の切替を含める）
+
 # 現在の状況（2026-12-14・GPT_TASK:014 最終受入の準備）
 - 準備金の修正（額面と市場の価値の分離・按分の払い戻し・規制の支出の経路）、録画の監視と自動復旧（tools/watchdog.py）を実装
-- 連続 24 時間の再試験を実行中（SHA cc0393a・seed 1 の 99 時間から・2026-12-14 02:19〜12-15 02:19）。1 回目（c8a76dd）は不合格（ディスク障害の中断・録画のページの停止）
+- 連続 24 時間の再試験（試験の対象 SHA 091170d・seed 1 の 99 時間から・2026-12-14 02:28〜12-15 02:28。02:19 に cc0393a で始めたものは券の記録の不具合で 02:27 に中止）は完了: docs/runs/phase33/LONGRUN2_24H.md。最新の実装はこれより後（実況の修正など）。1 回目（c8a76dd）は不合格（ディスク障害の中断・録画のページの停止）
 - 結果と確認は docs/runs/phase33/（障害注入の訓練・復元・実況の API の設定）、受入表は docs/ACCEPTANCE.md
 - 本番の起動・公開・配信の切替・課金はしていない
 

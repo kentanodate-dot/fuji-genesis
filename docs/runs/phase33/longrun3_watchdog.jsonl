@@ -1,0 +1,88 @@
+{"t": 1797278221.7, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 04:57:01", "intended": false}
+{"t": 1797278221.7, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 04:57:01", "intended": false}
+{"t": 1797278221.7, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 04:57:01", "intended": false}
+{"t": 1797278226.7, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 04:57:06", "intended": false}
+{"t": 1797280201.2, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 05:30:01", "intended": false}
+{"t": 1797280201.2, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 05:30:01", "intended": false}
+{"t": 1797280201.3, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 05:30:01", "intended": false}
+{"t": 1797280206.3, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 05:30:06", "intended": false}
+{"t": 1797282180.9, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 06:03:00", "intended": false}
+{"t": 1797282180.9, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 06:03:00", "intended": false}
+{"t": 1797282181.0, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 06:03:00", "intended": false}
+{"t": 1797282186.0, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 06:03:05", "intended": false}
+{"t": 1797284159.7, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 06:35:59", "intended": false}
+{"t": 1797284159.7, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 06:35:59", "intended": false}
+{"t": 1797284159.7, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 06:35:59", "intended": false}
+{"t": 1797284164.8, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 06:36:04", "intended": false}
+{"t": 1797286138.2, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 07:08:58", "intended": false}
+{"t": 1797286138.2, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 07:08:58", "intended": false}
+{"t": 1797286138.2, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 07:08:58", "intended": false}
+{"t": 1797286143.2, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 07:09:03", "intended": false}
+{"t": 1797287037.2, "kind": "検知", "state": "描画の停止", "since_good_s": 20.1, "wall": "2026-12-15 07:23:57", "intended": true}
+{"t": 1797287037.2, "kind": "通知", "msg": "録画の画面の異常: 描画の停止", "wall": "2026-12-15 07:23:57", "intended": true}
+{"t": 1797287037.2, "kind": "操作", "what": "reload", "why": "描画の停止", "ok": true, "wall": "2026-12-15 07:23:57", "intended": true}
+{"t": 1797287042.2, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 07:24:02", "intended": true}
+{"t": 1797289018.8, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 07:56:58", "intended": false}
+{"t": 1797289018.8, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 07:56:58", "intended": false}
+{"t": 1797289018.8, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 07:56:58", "intended": false}
+{"t": 1797289023.8, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 07:57:03", "intended": false}
+{"t": 1797291000.9, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 08:30:01", "intended": false}
+{"t": 1797291000.9, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 08:30:01", "intended": false}
+{"t": 1797291001.0, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 08:30:01", "intended": false}
+{"t": 1797291006.0, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 08:30:06", "intended": false}
+{"t": 1797292979.7, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 09:02:59", "intended": false}
+{"t": 1797292979.7, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 09:02:59", "intended": false}
+{"t": 1797292979.7, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 09:02:59", "intended": false}
+{"t": 1797292984.7, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 09:03:04", "intended": false}
+{"t": 1797294959.3, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 09:35:59", "intended": false}
+{"t": 1797294959.3, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 09:35:59", "intended": false}
+{"t": 1797294959.3, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 09:35:59", "intended": false}
+{"t": 1797294964.3, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 09:36:04", "intended": false}
+{"t": 1797296938.3, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 10:08:58", "intended": false}
+{"t": 1797296938.3, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 10:08:58", "intended": false}
+{"t": 1797296938.4, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 10:08:58", "intended": false}
+{"t": 1797296943.4, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 10:09:03", "intended": false}
+{"t": 1797298918.7, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 10:41:58", "intended": false}
+{"t": 1797298918.7, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 10:41:58", "intended": false}
+{"t": 1797298918.8, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 10:41:58", "intended": false}
+{"t": 1797298923.8, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 10:42:03", "intended": false}
+{"t": 1797300914.7, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 11:15:14", "intended": false}
+{"t": 1797300914.7, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 11:15:14", "intended": false}
+{"t": 1797300914.7, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 11:15:14", "intended": false}
+{"t": 1797300919.7, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 11:15:19", "intended": false}
+{"t": 1797302886.1, "kind": "検知", "state": "描画の停止", "since_good_s": 20.0, "wall": "2026-12-15 11:48:06", "intended": false}
+{"t": 1797302886.1, "kind": "通知", "msg": "録画の画面の異常: 描画の停止", "wall": "2026-12-15 11:48:06", "intended": false}
+{"t": 1797302886.2, "kind": "操作", "what": "reload", "why": "描画の停止", "ok": true, "wall": "2026-12-15 11:48:06", "intended": false}
+{"t": 1797302891.2, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 11:48:11", "intended": false}
+{"t": 1797304866.3, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 12:21:06", "intended": false}
+{"t": 1797304866.3, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 12:21:06", "intended": false}
+{"t": 1797304866.4, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 12:21:06", "intended": false}
+{"t": 1797304871.4, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 12:21:11", "intended": false}
+{"t": 1797306847.7, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 12:54:07", "intended": false}
+{"t": 1797306847.7, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 12:54:07", "intended": false}
+{"t": 1797306847.7, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 12:54:07", "intended": false}
+{"t": 1797306852.8, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 12:54:12", "intended": false}
+{"t": 1797308826.7, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 13:27:06", "intended": false}
+{"t": 1797308826.7, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 13:27:06", "intended": false}
+{"t": 1797308826.8, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 13:27:06", "intended": false}
+{"t": 1797308831.8, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-15 13:27:11", "intended": false}
+{"t": 1797310804.0, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 14:00:04", "intended": false}
+{"t": 1797310804.0, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 14:00:04", "intended": false}
+{"t": 1797310804.1, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 14:00:04", "intended": false}
+{"t": 1797310809.3, "kind": "復帰", "after_s": 5.3, "state": "正常", "wall": "2026-12-15 14:00:09", "intended": false}
+{"t": 1797312785.8, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 14:33:05", "intended": false}
+{"t": 1797312785.8, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 14:33:05", "intended": false}
+{"t": 1797312785.9, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 14:33:05", "intended": false}
+{"t": 1797312790.9, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 14:33:10", "intended": false}
+{"t": 1797314766.3, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 15:06:06", "intended": false}
+{"t": 1797314766.3, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 15:06:06", "intended": false}
+{"t": 1797314766.3, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 15:06:06", "intended": false}
+{"t": 1797314771.4, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 15:06:11", "intended": false}
+{"t": 1797316745.8, "kind": "検知", "state": "通信の停止", "since_good_s": 0.0, "wall": "2026-12-15 15:39:05", "intended": false}
+{"t": 1797316745.8, "kind": "通知", "msg": "録画の画面の異常: 通信の停止", "wall": "2026-12-15 15:39:05", "intended": false}
+{"t": 1797316745.8, "kind": "操作", "what": "reload", "why": "通信の停止", "ok": true, "wall": "2026-12-15 15:39:05", "intended": false}
+{"t": 1797316750.8, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 15:39:10", "intended": false}
+{"t": 1797318718.7, "kind": "検知", "state": "描画の停止", "since_good_s": 20.0, "wall": "2026-12-15 16:11:58", "intended": false}
+{"t": 1797318718.7, "kind": "通知", "msg": "録画の画面の異常: 描画の停止", "wall": "2026-12-15 16:11:58", "intended": false}
+{"t": 1797318718.8, "kind": "操作", "what": "reload", "why": "描画の停止", "ok": true, "wall": "2026-12-15 16:11:58", "intended": false}
+{"t": 1797318723.8, "kind": "復帰", "after_s": 5.1, "state": "正常", "wall": "2026-12-15 16:12:03", "intended": false}

@@ -1,0 +1,14 @@
+[Unit]
+Description=富士創世記 YouTube Live（tools/golive.py。緊急停止: systemctl --user stop fuji-live）
+After=aivisspeech-persist.service
+
+[Service]
+WorkingDirectory=/home/ubuntu/services/fuji-genesis
+ExecStart=/home/ubuntu/services/fuji-genesis/.venv/bin/python -m tools.golive --out /home/ubuntu/services/fuji-genesis/data/broadcast --hours 11.9
+MemoryMax=5G
+KillMode=mixed
+TimeoutStopSec=60
+Restart=no
+
+[Install]
+WantedBy=default.target

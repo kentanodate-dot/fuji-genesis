@@ -66,6 +66,7 @@ EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家
               "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通"}
 EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, "種族": 2}
 DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤", 11: "殺人", 12: "刑死"}
+EXTRA_EVENT_TYPES = {"出生"}                      # モジュールに結びつかない事件の種類（富士山の出生ごと。DATA_CONTRACT 15）
 
 
 class Sim:
@@ -307,6 +308,19 @@ class Sim:
             self.inheritance.on_fuji_birth(i)          # 転生（富士出生の枠の中だけ）
         if self.stats["fuji_births"] == 1:
             self.event(level=3, text=f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
+        self._birth_event(i, sp)
+
+    def _birth_event(self, i, sp):
+        """富士山の出生ごとの事件（実況用。GPT_DECISION:014-COMMENTARY-BIRTH）。名前は今の規則のまま（ここで付け直さない）。
+        命名元: 確定転生は名簿の記録（視聴者・運営・既定）、それ以外は自動。名前の由来は書かない。"""
+        from .names import name as person_name
+        soul = self.soul_of.get(int(i))
+        src = getattr(self, "name_source", {}).get(int(i))
+        kind = "確定転生" if src is not None else ("英雄の魂の転生" if soul else "通常")
+        nm = person_name(self, i)
+        self.event(f"「{nm}」（{SPECIES[sp]['name']}）が富士山から生まれた", level=1, type="出生", person=int(i),
+                   birth_no=int(self.stats["fuji_births"]), name=nm, species=SPECIES[sp]["name"], birth_kind=kind,
+                   name_source=src or "自動", soul=soul)
 
     def mark_dead(self, ids, cause: int):
         """亡くなった時刻と死因を記録する（死因の番号は DEATH）。人物の生涯の記録（博物館）に使う。"""

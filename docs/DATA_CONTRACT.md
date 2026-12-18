@@ -154,3 +154,9 @@ GPT_TASK:008 の「次の段階に向けたデータ契約の整理」。シミ�
 - `season_settings_S{N}.json`（本体が期の始まりに書く）: 承認済みの表示用の設定。規則（出生率など）は入らない
 - 管理画面の状態は data/admin/（`admin_tokens.json` は SHA-256 だけ・600、`admin_audit.jsonl` は追記だけ、`restart_requests.jsonl` はモックの再起動の依頼）
 - 観戦画面・博物館のサーバーには書き込みの口がない（GET だけ）
+
+## 15. GPT_DECISION:014-COMMENTARY-BIRTH で足した事件
+- 富士山の出生ごとに `type: "出生"`・`level: 1` の事件: `birth_no`（その期の富士の出生の番号）・`name`（今の命名の規則の名前）・`species`・
+  `birth_kind`（通常／確定転生／英雄の魂の転生）・`name_source`（自動／視聴者／運営／既定）・`soul`（魂 ID。転生の時）・`person`
+- 1 期に約 7200 件増える（観戦画面の速報の帯は重要度 2 以上なので出ない）
+- 名簿の命名の記録に `named_by`（視聴者／運営。個人は残さない）。前の期の名簿の後からの命名は `later_named_by`

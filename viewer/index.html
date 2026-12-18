@@ -98,10 +98,20 @@ if (innerWidth <= 720) $("side").classList.add("closed");          // スマホ�
 $("toggleSide").onclick = () => $("side").classList.toggle("closed");
 
 // 画像は毎回読み捨てる（同じ URL・キャッシュなし・前の画像は close で手放す。長時間でブラウザに溜めない）
+// ヘッダーだけでなく本文の受信にも期限を設け、停止した接続を解放する。
+async function readData(url, type) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const r = await fetch(url, { cache: "no-store", signal: controller.signal });
+    if (!r.ok) return null;
+    return await r[type]();
+  } finally { clearTimeout(timer); }
+}
 async function img(url, old) {
   try {
-    const r = await fetch(url, { cache: "no-store" }); if (!r.ok) return old || null;
-    const b = await createImageBitmap(await r.blob());
+    const blob = await readData(url, "blob"); if (!blob) return old || null;
+    const b = await createImageBitmap(blob);
     if (old && old.close) old.close();
     return b;
   } catch { return old || null; }
@@ -114,12 +124,24 @@ if (HB) setInterval(() => {
   document.title = `hb|${drawn}|${lastSeq}|${heap}|${document.getElementsByTagName("*").length}|${Date.now()}`;
 }, 2000);
 async function getJSON(url) {
-  try { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) return null; offline = 0; return await r.json(); }
+  try {
+    const data = await readData(url, "json");
+    if (data !== null) offline = 0;
+    return data;
+  }
   catch { offline++; return null; }                         // 再接続: 次の回にまた読む
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+// 遅い応答が新しい世界を上書きしないよう、状態の取得は同時に1件まで。
+let statePending = false;
 async function pollState() {
+  if (statePending) return;
+  statePending = true;
+  try { await updateState(); }
+  finally { statePending = false; }
+}
+async function updateState() {
   const st = await getJSON("/data/state.json");
   if (st && st.seq !== lastSeq) {
     if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png", terrain); prev = null; follow = null; banner(`第${st.season}期が始まった`); }
@@ -135,13 +157,40 @@ async function pollStats() {
   const se = await getJSON("/data/series.json"); if (se) { series = se; drawChart(); }
   territory = await img("/data/territory.png", territory);
 }
-let lastLine = null;
+const playVoice = new URLSearchParams(location.search).get("audio") === "1";
+let lastLine = null, subtitleTimer, voiceContext, playing, talkPending = false;
+async function prepareVoice(line) {
+  if (!playVoice || !/^voice\/line[0-9]{6,}\.pcm$/.test(line.audio) || !line.sample_rate) return null;
+  try {
+    const raw = await readData("/" + line.audio, "arrayBuffer");
+    if (!raw || !raw.byteLength) throw Error("PCM missing");
+    const pcm = new Int16Array(raw);
+    voiceContext ??= new AudioContext();
+    if (voiceContext.state !== "running") throw Error("audio suspended");
+    const buffer = voiceContext.createBuffer(1, pcm.length, line.sample_rate);
+    buffer.copyToChannel(Float32Array.from(pcm, n => n / 32768), 0);
+    const source = voiceContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(voiceContext.destination);
+    return source;
+  } catch (e) { console.warn("実況音声を再生できません", e); return null; }
+}
+async function updateTalk() {
+  if (talkPending) return;
+  talkPending = true;
+  try { await pollTalk(); } finally { talkPending = false; }
+}
 async function pollTalk() {                                      // ひまりの実況（字幕と画面の切り替え）
   const c = await getJSON("/data/commentary.json");
   if (!c || !c.line || (lastLine && lastLine.t === c.line.t)) return;
+  const source = await prepareVoice(c.line);
+  playing?.stop();
+  playing = source;
+  playing?.start();
   lastLine = c.line;
   const s = $("sub"); s.textContent = "ひまり「" + c.line.text + "」"; s.style.display = "block";
-  setTimeout(() => (s.style.display = "none"), 8000);
+  clearTimeout(subtitleTimer);
+  subtitleTimer = setTimeout(() => (s.style.display = "none"), 1000 * (c.line.duration_s || 8));
   if ($("tAuto").checked && c.line.focus) { target = c.line.focus; targetUntil = performance.now() + 10000; }
 }
 async function pollLayers() { const l = await getJSON("/data/layers.json"); if (l) { layers = l; drawLayer(); } }
@@ -304,7 +353,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
 (async () => {
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
-  setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(pollTalk, 2000);
+  setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
   requestAnimationFrame(frame);
 })();
 </script>
