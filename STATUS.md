@@ -1,4 +1,9 @@
-# 本番配信（2026-12-18 11:32 JST 開始）— まずここを読む
+# 本番配信（2026-12-18 11:32 JST 送出開始・19:36 JST 公開ライブ開始）— まずここを読む
+- **公開中: https://www.youtube.com/watch?v=Blp_oCO-fYs**（シマリス チャンネル・public・live。19:36:09 JST 開始。API で作った枠。視聴ページで isLiveNow:true を確認）
+- 書き込み認証（scope youtube、オーナー承認 12/18）: `tools/yt_auth.py` → `~/.config/fuji-genesis/youtube_write.json`（0600・秘密は出さない）。開始は `tools/yt_start.py <枠ID>`（ready/testing → live）
+- Studio の既定の枠 j9qpRjzubqo は enableAutoStart=true のため API で切り替え不可・設定も変更不可 → 使わずに ready のまま残した
+- 新しい枠を bind した後は送出（FFmpeg）を 1 回つなぎ直さないと testStarting から進まなかった（実測）
+- fuji-live は 11.9 時間で終わるが、drop-in（docs/fuji-live.restart.conf）で正常終了後 3 秒で再起動して続ける。YouTube の 12 時間の上限は公開開始から（約 12/19 07:30 JST）なので、その前に枠の切替が必要
 - プロデューサーの承認（12/18）: いきなり公開・本物の実況（gpt-6-luna＋AivisSpeech、月 3000 円・2850 円で有料の生成を停止）・既存の配信キー（OpenTTD と同じチャンネル）・12 時間の区切りは当面手動（OAuth は後で）
 - 実装: `tools/golive.py`（longrun の監督を流用。新しい世界 `data/broadcast/live`、声は名前付きパイプ→FFmpeg→RTMP＋手元に 10 分ごとの録画）。`tools/himari_loop.py --real`。`himari.commentator.aivis_voice`
 - 実行中: systemd ユーザーユニット `fuji-live`（`docs/fuji-live.service` と同じ。11.9 時間で自動終了）。確認 `systemctl --user status fuji-live`・`tail data/broadcast/longrun.log`・`ss -tn | grep 1935`。緊急停止 `systemctl --user stop fuji-live`
