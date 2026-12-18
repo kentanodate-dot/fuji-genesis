@@ -38,6 +38,8 @@
   body.bc #ticker { right:320px; }
   body.bc #sub { left:calc((100% - 320px) / 2); bottom:78px; font-size:20px; max-width:calc(100% - 360px); }
   #himari { display:none; }
+  #song { display:none; }
+  body.bc #song { display:block; position:absolute; right:10px; top:18px; width:300px; font-size:11px; color:#c9d4e0 !important; background:#0b1016d9; border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); text-align:right; pointer-events:none; }
   body.bc #himari { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; filter:drop-shadow(0 2px 6px #0008); }
   @media (max-width:720px) {
     #side { left:8px; right:8px; width:auto; top:auto; bottom:86px; max-height:42%; }
@@ -50,6 +52,7 @@
 <body>
 <canvas id="map"></canvas>
 <img id="himari" src="/chr/normal.png" alt="">
+<div id="song"></div>
 <div class="bar">
   <h1>富士創世記</h1>
   <span><span class="k">期</span> <span class="v" id="season">-</span></span>
@@ -105,7 +108,10 @@ function fit() {
   const aw = BC ? cv.width - BC_COL * r : cv.width;                 // 地図に使う幅
   const s = (BC ? Math.max(aw, cv.height) : Math.min(aw, cv.height)) / W;   // 配信用は横幅いっぱい（黒い帯を出さない）
   view = { x: (W - aw / s) / 2, y: (W - cv.height / s) / 2, s };
+  baseS = s;
 }
+let baseS = 1, viewerFollow = false;                                // コメントした人を追っている間は寄る（大きな事件・次のコメントまで）
+const FOLLOW_ZOOM = 3;
 addEventListener("resize", fit); fit();
 if (innerWidth <= 720) $("side").classList.add("closed");          // スマホでは集計を閉じておく（重ならない）
 $("toggleSide").onclick = () => $("side").classList.toggle("closed");
@@ -221,6 +227,10 @@ async function pollTalk() {                                      // ひまりの
   subtitleTimer = setTimeout(() => { s.style.display = "none"; talkFace(null); }, 1000 * (c.line.duration_s || 8));
   if ($("tAuto").checked && c.line.focus) { target = c.line.focus; targetUntil = performance.now() + 10000; }
 }
+async function pollSong() {                                     // BGM のクレジット（CC BY 4.0）
+  const g = await getJSON("/data/song.json");
+  $("song").textContent = g && g.title ? `♪ ${g.title} / Kevin MacLeod (CC BY 4.0)` : "";
+}
 async function pollLayers() { const l = await getJSON("/data/layers.json"); if (l) { layers = l; drawLayer(); } }
 async function pollEvents() {
   const r = await getJSON("/api/events?after=" + evNext);
@@ -231,6 +241,11 @@ async function pollEvents() {
     seen.add(e.eseq);
     if (e.level >= 2) { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }
     const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
+    if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
+    if (evLoaded && recent && cur && e.person !== undefined && ((e.type === "出生" && e.name_source === "コメント") || e.type === "コメント")) {
+      follow = String(e.person).startsWith("S") ? String(e.person) : `S${cur.season}-P${e.person}`; viewerFollow = true; target = null;                    // コメントした人を追う（次のコメントまで）
+      banner(e.type === "出生" ? `「${e.name}」さんが富士山に生まれた！` : `「${e.name}」さんを追いかけます`);
+    }
     if (e.level >= 3 && evLoaded && recent) {
       banner(e.text);                                       // 速報（転生速報・世界初など）
       if ($("tAuto").checked && e.x !== undefined) { target = { x: e.x, y: e.y }; targetUntil = performance.now() + 12000; }   // 自動切替
@@ -327,6 +342,16 @@ function frame() {
   else if ($("tAuto").checked && cur && cur.people.length && now - autoPick > 30000) {   // 何もない時は注目の人物を順に映す
     autoPick = now; const p = cur.people[Math.floor(Math.random() * cur.people.length)]; target = { x: p.x, y: p.y }; targetUntil = now + 15000;
   }
+  if (BC) {                                                        // 配信用: 追っている間は寄り、終わったら元の大きさへ
+    const want = viewerFollow && follow ? baseS * FOLLOW_ZOOM : baseS;
+    if (Math.abs(view.s - want) > 1e-3) {
+      const r0 = window.devicePixelRatio || 1, aw0 = cv.width - BC_COL * r0;
+      const cx = view.x + aw0 / view.s / 2, cy = view.y + cv.height / view.s / 2;
+      view.s += (want - view.s) * 0.04;
+      view.x = cx - aw0 / view.s / 2; view.y = cy - cv.height / view.s / 2;
+    }
+    if (viewerFollow && follow && !(cur.people || []).some((q) => q.id === follow)) { follow = null; viewerFollow = false; }   // 亡くなった・載っていない
+  }
   if (focus) { const r = window.devicePixelRatio || 1, aw = BC ? cv.width - BC_COL * r : cv.width;
     const tx = focus[0] - aw / view.s / 2, ty = focus[1] - cv.height / view.s / 2; view.x += (tx - view.x) * 0.05; view.y += (ty - view.y) * 0.05; }
   ctx.imageSmoothingEnabled = false;
@@ -383,6 +408,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
+  if (BC) { pollSong(); setInterval(pollSong, 10000); }
   requestAnimationFrame(frame);
 })();
 </script>

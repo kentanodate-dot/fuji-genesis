@@ -4,6 +4,8 @@
 - 配信の画面（12/18 20:30 ユーザー指示）: ?hb=1（監督の画面）は配信用の配置。地図は右の列 320px を除いた横幅いっぱい、集計は右上、ひまりの立ち絵（viewer/chr、OpenTTD 配信と同じ）は右下で話す間は口が動く。19:46 に fuji-live を再起動して反映（世界は --resume で継続）
 - 枠 Blp_oCO-fYs は enableAutoStop=false に変更済み（送出の短い停止で配信が終わらない）。映像は setsar=1・16:9 を明示（YouTube の再生枠の黒帯の報告への対処、19:46）
 - fuji-live の次の自動終了は約 12/19 07:41。YouTube の 12 時間の上限（07:36）より前に枠を切り替える必要あり
+- 20:15 追加（ユーザー指示）: ①BGM（Kevin MacLeod 16 曲・CC BY 4.0、data/bgm に incompetech から取得、声の間は 3 割に下げる、画面右上と概要欄にクレジット）②音声のビットレート 0 の警告対策（-66dB の雑音）③コメントした人の出生: tools/yt_chat.py が 40 秒ごとに liveChat/messages を読み（API キーと書き込み認証を交互）、live の viewer_requests.jsonl へ → sim/live.py viewer_comments が初めての人・亡くなった人を富士山から生まれさせる（Sim.spawn_viewer・viewer_names・事件「出生」birth_kind=コメント）、生きている人の再コメントは事件「コメント」→ 観戦画面がその人を 3 倍に寄って追う（大きな事件 level 3 か次のコメントまで）。ひまりは BLESS「コメント」で迎える
+- 明朝の枠の切替: tools/yt_rotate.py（未実行・自動実行の予約はユーザーの許可待ち）
 - Studio の既定の枠 j9qpRjzubqo は enableAutoStart=true のため API で切り替え不可・設定も変更不可 → 使わずに ready のまま残した
 - 新しい枠を bind した後は送出（FFmpeg）を 1 回つなぎ直さないと testStarting から進まなかった（実測）
 - fuji-live は 11.9 時間で終わるが、drop-in（docs/fuji-live.restart.conf）で正常終了後 3 秒で再起動して続ける。YouTube の 12 時間の上限は公開開始から（約 12/19 07:30 JST）なので、その前に枠の切替が必要

@@ -226,7 +226,8 @@ class Live:
             np.add.at(dens, (np.clip(s.y[a] // DENSITY, 0, g - 1).astype(int), np.clip(s.x[a] // DENSITY, 0, g - 1).astype(int)), 1)
         from .names import name as pname
         brave = s.legends.slots.get("勇者")
-        notable = ([brave] if brave is not None else []) + list(s.legends.heroes) + list(s.display_names)
+        viewers = [i for i in getattr(s, "viewer_names", {}) if s.alive[i]]
+        notable = viewers + ([brave] if brave is not None else []) + list(s.legends.heroes) + list(s.display_names)
         notable += [t_["person"] for t_ in s.fantasy.titles]
         notable += [int(nn["leader"]) for nn in s.nations.list if nn["alive"]]
         people = []
@@ -237,7 +238,8 @@ class Live:
         for i in list(dict.fromkeys(notable))[:MAX_PEOPLE]:
             if 0 <= i < n and s.alive[i]:
                 role = "勇者" if i == brave else ("英雄" if i in s.legends.heroes else ("転生者" if i in s.display_names else
-                       ("王" if any(int(nn["leader"]) == i for nn in s.nations.list if nn["alive"]) else "")))
+                       ("王" if any(int(nn["leader"]) == i for nn in s.nations.list if nn["alive"]) else
+                       ("コメント" if i in getattr(s, "viewer_names", {}) else ""))))
                 people.append({"id": f"S{N}-P{i}", "name": pname(s, i), "x": int(s.x[i]), "y": int(s.y[i]), "sp": SPECIES[int(s.species[i])]["name"],
                                "hp": round(float(s.hp[i]), 1), "hero": i in s.legends.heroes, "ug": int(s.ug[i] > 0), "sea": bool(s.aboard[i]),
                                "age": round(float(s.age[i]) / 360, 1), "role": role, "titles": titles.get(i, []),
@@ -462,6 +464,7 @@ class Live:
                 continue
             self.tick()
             self.names()
+            self.viewer_comments()
             k += 1
             nxt += period
             wait = nxt - time.monotonic()
@@ -470,6 +473,28 @@ class Live:
             else:
                 nxt = time.monotonic()                     # 遅れたら追いつこうとしない（描画と負荷を守る）
         self.checkpoint()
+
+    def viewer_comments(self):
+        """配信のコメント（viewer_requests.jsonl。tools/yt_chat.py が書く）。初めての人・亡くなった人は富士山から生まれ、
+        生きている人がまたコメントしたら「コメント」の事件（観戦画面がその人を追う）。読んだ行数は状態に保存（再開しても二重にしない）。"""
+        p = self.out / "viewer_requests.jsonl"
+        if not p.exists():
+            return
+        s = self.sim
+        lines = p.read_text(encoding="utf-8").splitlines()
+        for ln in lines[s.viewer_req_n:]:
+            s.viewer_req_n += 1
+            try:
+                r = json.loads(ln)
+                key, name = str(r["author"]), str(r["name"])[:12]
+            except (json.JSONDecodeError, KeyError, TypeError):
+                continue
+            i = s.viewer_of.get(key)
+            if i is not None and s.alive[i]:
+                s.viewer_names[i] = name
+                s.event(f"「{name}」さんがコメントした", level=1, type="コメント", person=int(i), name=name)
+            else:
+                s.viewer_of[key] = s.spawn_viewer(name)
 
     def names(self):
         """命名の依頼（name_requests.jsonl）を名簿に反映する。依頼 ID で 1 回だけ。結果は name_results.jsonl。"""

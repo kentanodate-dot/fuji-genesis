@@ -18,7 +18,7 @@ SYLL = {
 
 def name(sim, i: int) -> str:
     i = int(i)
-    shown = getattr(sim, "display_names", {}).get(i)
+    shown = getattr(sim, "display_names", {}).get(i) or getattr(sim, "viewer_names", {}).get(i)
     if shown:
         return shown
     from .species import SPECIES

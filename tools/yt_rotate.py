@@ -28,7 +28,9 @@ OUT = ROOT / "data/broadcast"
 CUR = OUT / "youtube_broadcast_id"
 PARTS = OUT / "yt_parts.json"
 DESC = ("AI が動かす自作の世界ゲーム「富士創世記」の 24 時間ライブです。富士山から生まれた人々が村をつくり、国をつくり、戦い、神を信じ、"
-        "やがて終焉を迎えます。実況は AI のひまり。\n※ 世界も人物もすべて AI による自動生成です。")
+        "やがて終焉を迎えます。実況は AI のひまり。\n※ 世界も人物もすべて AI による自動生成です。"
+        "\n\nコメントすると、あなたの名前の人が富士山から生まれます。ひまりがしばらく追いかけます。"
+        "\n\nBGM: Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/")
 
 
 def log(msg):

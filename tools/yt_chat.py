@@ -1,0 +1,118 @@
+"""配信のチャットを読み、コメントした人を富士山から生まれさせる依頼を本体へ渡す（ユーザー指示 2026-12-18）。
+
+- 読むのは公式 YouTube Data API の liveChatMessages.list（読み取りだけ。書き込みはしない）
+- 割当量（1 日 10000 単位）を守るため、配信用の API キー（~/.config/openttd-stream/yt_api.env）と書き込み認証（tools/yt_auth.py）の
+  2 つの枠を交互に使い、POLL_S 秒ごとに読む（1 回 約 5 単位 → 各枠 1 日 約 5400 単位）
+- 依頼は live の viewer_requests.jsonl に 1 行ずつ: {"author": 鍵, "name": 表示名}。投稿者はチャンネル ID の HMAC で区別し、ID は残さない
+- 名前: 表示名の先頭の @ を外し、制御文字・URL を除いて 12 字まで。危ない語を含む時は「視聴者」
+- 配信者（チャンネルの持ち主）の書き込みは対象外。読んだメッセージ ID は chat_seen.json に保存（再起動しても二重にしない）
+秘密（鍵・トークン）は出力しない。
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from himari.commentator import UNSAFE
+
+API = "https://www.googleapis.com/youtube/v3/"
+KEYFILE = Path.home() / ".config/openttd-stream/yt_api.env"
+POLL_S = 40
+SEEN_MAX = 3000
+URLISH = re.compile(r"https?://|www\.|\.(com|jp|net|org)\b", re.I)
+
+
+def api_key() -> str | None:
+    try:
+        m = re.search(r"^YT_API_KEY=(.*)$", KEYFILE.read_text(), re.M)
+        return m.group(1).strip() if m else None
+    except OSError:
+        return None
+
+
+def clean_name(display: str) -> str:
+    n = "".join(ch for ch in (display or "").lstrip("@").strip() if ch.isprintable())[:12].strip()
+    if not n or URLISH.search(n) or UNSAFE.search(n) or "「" in n or "」" in n:
+        return "視聴者"
+    return n
+
+
+class Chat:
+    def __init__(self, out: Path, live_dir: Path, note=print):
+        self.out, self.live_dir, self.note = Path(out), Path(live_dir), note
+        kp = self.out / "chat_key"
+        if not kp.exists():
+            fd = os.open(kp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(secrets.token_hex(32))
+        self.secret = kp.read_text().strip().encode()
+        sp = self.out / "chat_seen.json"
+        self.seen = json.loads(sp.read_text()) if sp.exists() else []
+        self.chat_id, self.bid, self.turn = None, None, 0
+
+    def _get(self, path, **params):
+        self.turn += 1
+        headers = {}
+        key = api_key()
+        if self.turn % 2 == 0 or not key:                       # 交互に 2 つの枠を使う
+            from tools.yt_start import token
+            headers["Authorization"] = "Bearer " + token()
+        else:
+            params["key"] = key
+        req = urllib.request.Request(API + path + "?" + urllib.parse.urlencode(params), headers=headers)
+        return json.loads(urllib.request.urlopen(req, timeout=30).read())
+
+    def _chat_id(self):
+        bid = (self.out / "youtube_broadcast_id").read_text().strip()
+        if bid != self.bid or not self.chat_id:
+            items = self._get("videos", part="liveStreamingDetails", id=bid).get("items", [])
+            self.chat_id = items[0].get("liveStreamingDetails", {}).get("activeLiveChatId") if items else None
+            self.bid = bid
+        return self.chat_id
+
+    def author_key(self, channel_id: str) -> str:
+        return hmac.new(self.secret, channel_id.encode(), hashlib.sha256).hexdigest()[:20]
+
+    def poll(self) -> int:
+        cid = self._chat_id()
+        if not cid:
+            return 0
+        r = self._get("liveChat/messages", liveChatId=cid, part="snippet,authorDetails", maxResults=200)
+        seen, n = set(self.seen), 0
+        with open(self.live_dir / "viewer_requests.jsonl", "a", encoding="utf-8") as f:
+            for m in r.get("items", []):
+                if m["id"] in seen:
+                    continue
+                self.seen.append(m["id"])
+                a, sn = m.get("authorDetails", {}), m.get("snippet", {})
+                if a.get("isChatOwner") or sn.get("type") not in ("textMessageEvent", "superChatEvent", "superStickerEvent"):
+                    continue
+                f.write(json.dumps({"author": self.author_key(a.get("channelId", "")), "name": clean_name(a.get("displayName", ""))},
+                                   ensure_ascii=False) + "\n")
+                n += 1
+        self.seen = self.seen[-SEEN_MAX:]
+        (self.out / "chat_seen.json").write_text(json.dumps(self.seen))
+        return n
+
+    def run(self, stop):
+        while not stop.is_set():
+            try:
+                n = self.poll()
+                if n:
+                    self.note(f"チャット: 新しいコメント {n} 件を本体へ渡した")
+            except urllib.error.HTTPError as ex:
+                self.note(f"チャットの読み取りに失敗（HTTP {ex.code}）。続ける")
+                if ex.code in (403, 404):
+                    self.chat_id = None                          # 枠が替わった・チャットが閉じた: 次は探し直す
+            except (OSError, ValueError, KeyError) as ex:
+                self.note(f"チャットの読み取りに失敗（{type(ex).__name__}）。続ける")
+            stop.wait(POLL_S)

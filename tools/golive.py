@@ -29,6 +29,9 @@ OPENAI_FILE = Path.home() / ".config/td-stream/secret.env"
 RTMP_BASE = "rtmp://a.rtmp.youtube.com/live2"
 OUT_SR = 48000
 CHUNK_S = 0.02
+BGM_DIR = Path(__file__).resolve().parent.parent / "data/bgm"   # Kevin MacLeod（incompetech.com・CC BY 4.0。以前の配信と同じ曲）
+MUSIC_GAIN = 0.16          # BGM の大きさ（声の間はさらに 3 割に下げる）
+NOISE = 0.0005             # 約 -66dBFS。YouTube の「音声のビットレート 0」の警告への対処（実測で AAC 128kbps を保つ）
 
 
 def read_env(path: Path) -> dict:
@@ -56,11 +59,51 @@ class Voice:
     """ひまりの commentary.json を見て、新しい 1 言の声を名前付きパイプへ実時間で流す（話していない間は無音）。
     FFmpeg が起こし直されても（パイプが切れても）開き直して続ける。"""
 
-    def __init__(self, himari_dir: Path, fifo: Path, note):
+    def __init__(self, himari_dir: Path, fifo: Path, note, song_dir: Path | None = None):
         self.dir, self.fifo, self.note = himari_dir, fifo, note
+        self.song_dir = song_dir or himari_dir           # 曲名（観戦画面のクレジット）を書く所
         self.buf = np.zeros((0, 2), np.float32)
         self.last_n = self._current_n()                 # 起動前の 1 言は流さない
         self.stop = threading.Event()
+        self.music = np.zeros((0, 2), np.float32)
+        self.gain = MUSIC_GAIN
+        self.song = None
+        self.lock = threading.Lock()
+
+    def music_player(self):
+        """data/bgm の曲をシャッフルで流す（全曲が一巡するまで同じ曲を流さない）。曲名は song.json（クレジット用）。"""
+        import random
+        import subprocess
+        order = []
+        while not self.stop.is_set():
+            songs = sorted(BGM_DIR.glob("*.mp3")) if BGM_DIR.exists() else []
+            if not songs:
+                time.sleep(30)
+                continue
+            if not order:
+                order = random.sample(songs, len(songs))
+            path = order.pop()
+            self.song = path.stem
+            try:
+                (self.song_dir / "song.json").write_text(json.dumps({"title": path.stem, "by": "Kevin MacLeod", "t": time.time()},
+                                                                                  ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass
+            dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(path), "-af", "loudnorm=I=-20:TP=-2,afade=t=in:d=2", "-f", "s16le",
+                                    "-ar", str(OUT_SR), "-ac", "2", "-"], stdout=subprocess.PIPE)
+            while not self.stop.is_set():
+                if len(self.music) > OUT_SR * 4:
+                    time.sleep(0.2)
+                    continue
+                raw = dec.stdout.read(OUT_SR * 4)
+                if not raw:
+                    break
+                x = np.frombuffer(raw[: len(raw) // 4 * 4], np.int16).astype(np.float32).reshape(-1, 2) / 32768
+                with self.lock:
+                    self.music = np.concatenate([self.music, x])
+            dec.kill()
+            with self.lock:
+                self.music = np.concatenate([self.music, np.zeros((OUT_SR * 2, 2), np.float32)])   # 曲間 2 秒
 
     def _current_n(self):
         try:
@@ -85,6 +128,7 @@ class Voice:
 
     def run(self):
         n = int(OUT_SR * CHUNK_S)
+        rng = np.random.default_rng()
         while not self.stop.is_set():
             try:
                 with open(self.fifo, "wb", buffering=0) as f:   # FFmpeg が開くまで待つ
@@ -97,6 +141,14 @@ class Voice:
                         out, self.buf = self.buf[:n], self.buf[n:]
                         if len(out) < n:
                             out = np.concatenate([out, np.zeros((n - len(out), 2), np.float32)])
+                        with self.lock:
+                            m, self.music = self.music[:n], self.music[n:]
+                        if len(m) < n:
+                            m = np.concatenate([m, np.zeros((n - len(m), 2), np.float32)])
+                        target = MUSIC_GAIN * (0.3 if np.abs(out).max() > 0.01 else 1.0)   # 声の間は BGM を 3 割に
+                        self.gain += (target - self.gain) * 0.15
+                        out = out + m * self.gain
+                        out = out + rng.normal(0.0, NOISE, out.shape).astype(np.float32)   # 聞こえない雑音（無音で音声のビットレートが 0 にならないように）
                         f.write((np.clip(out, -1, 1) * 32767).astype(np.int16).tobytes())
                         t += CHUNK_S
                         time.sleep(max(0.0, t - time.monotonic()))
@@ -159,8 +211,13 @@ class Live(LR.Run):
             os.mkfifo(self.fifo)
         elif not stat.S_ISFIFO(self.fifo.stat().st_mode):
             raise SystemExit(f"{self.fifo} が名前付きパイプではない")
-        self.voice = Voice(self.out / "himari", self.fifo, self.note)
+        self.voice = Voice(self.out / "himari", self.fifo, self.note, song_dir=self.live_dir)
         threading.Thread(target=self.voice.run, daemon=True).start()
+        threading.Thread(target=self.voice.music_player, daemon=True).start()
+        from tools.yt_chat import Chat
+        if (self.out / "youtube_broadcast_id").exists() and self.rtmp:
+            self.chat = Chat(self.out, self.live_dir, self.note)
+            threading.Thread(target=self.chat.run, args=(self.voice.stop,), daemon=True).start()
         self.note(f"送出先: {'YouTube（RTMP）＋手元の録画' if self.rtmp else '手元の録画だけ（配信キーが無い）'}")
 
 

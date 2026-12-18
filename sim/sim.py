@@ -66,7 +66,7 @@ EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家
               "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通"}
 EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, "種族": 2}
 DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤", 11: "殺人", 12: "刑死"}
-EXTRA_EVENT_TYPES = {"出生"}                      # モジュールに結びつかない事件の種類（富士山の出生ごと。DATA_CONTRACT 15）
+EXTRA_EVENT_TYPES = {"出生", "コメント"}                     # モジュールに結びつかない事件の種類（富士山の出生ごと。DATA_CONTRACT 15）
 
 
 class Sim:
@@ -172,6 +172,9 @@ class Sim:
         from .survivors import Survivors
         self.survivors = Survivors(self)
         self.display_names: dict[int, str] = {}           # 転生した人の表示名（終焉の生存者の名前）
+        self.viewer_names: dict[int, str] = {}            # 配信のコメントから生まれた人の名前（人物の番号 → 名前）
+        self.viewer_of: dict[str, int] = {}               # コメントした人（鍵で区別）→ 生まれた人物の番号
+        self.viewer_req_n = 0                             # 読んだコメントの依頼の行数（再開しても二重に生まれない）
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -208,6 +211,8 @@ class Sim:
         from .finance import Finance
         if not hasattr(self, "display_names"):
             self.display_names = {}
+        if not hasattr(self, "viewer_names"):
+            self.viewer_names, self.viewer_of, self.viewer_req_n = {}, {}, 0
         for name, cls in (("underground", Underground), ("transport", Transport), ("info", Info), ("orgs", Orgs),
                           ("lifeai", Life), ("law", Law), ("climate", Climate), ("lineage", Lineage), ("fantasy", Fantasy),
                           ("survivors", Survivors), ("finance", Finance)):
@@ -309,6 +314,20 @@ class Sim:
         if self.stats["fuji_births"] == 1:
             self.event(level=3, text=f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
         self._birth_event(i, sp)
+
+    def spawn_viewer(self, name: str) -> int:
+        """配信のコメントをくれた人を富士山から生まれさせる（富士出生の 1 期の数とは別に数える。転生の枠には入れない）。"""
+        fx, fy = self.world.fuji
+        sp = self.peoples.fuji_species()
+        i = self.new_person(fx, fy, sp, float(ADULT[sp]))
+        self.fuji[i] = True
+        ty, tx = self.reach[self.rng.integers(0, len(self.reach))]
+        self.tx[i], self.ty[i] = tx, ty
+        self.stats["viewer_births"] = self.stats.get("viewer_births", 0) + 1
+        self.viewer_names[int(i)] = name
+        self.event(f"「{name}」さん（{SPECIES[sp]['name']}）がコメントから富士山に生まれた", level=2, type="出生", person=int(i),
+                   birth_no=None, name=name, species=SPECIES[sp]["name"], birth_kind="コメント", name_source="コメント", soul=None)
+        return int(i)
 
     def _birth_event(self, i, sp):
         """富士山の出生ごとの事件（実況用。GPT_DECISION:014-COMMENTARY-BIRTH）。名前は今の規則のまま（ここで付け直さない）。
