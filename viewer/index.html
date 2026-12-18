@@ -295,6 +295,9 @@ async function pollEvents() {
     if (e.level >= 2) { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }
     const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
+    if (evLoaded && recent && e.type === "訃報") {                                                   // コメントした人の死
+      banner(e.text); if (e.x !== undefined) { target = { x: e.x, y: e.y }; targetUntil = performance.now() + 12000; }
+    }
     if (evLoaded && recent && cur && e.person !== undefined && ((e.type === "出生" && e.name_source === "コメント") || e.type === "コメント")) {
       follow = String(e.person).startsWith("S") ? String(e.person) : `S${cur.season}-P${e.person}`; viewerFollow = true; target = null;                    // コメントした人を追う（次のコメントまで）
       banner(e.type === "出生" ? `「${e.name}」さんが富士山に生まれた！` : `「${e.name}」さんを追いかけます`);

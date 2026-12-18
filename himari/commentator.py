@@ -57,6 +57,7 @@ LATE_BIRTH = "少し前に「{name}」さんが富士山に生まれていまし
 FIRST_BIRTH = "この期の最初の{species}、「{name}」さんが富士山から生まれました"    # 各期の最初の出生（重要度 3 の事件と 1 回にまとめる）
 UNSAFE = re.compile(r"バカ|馬鹿|アホ|ダサ|ブス|キモ|ウザ|クソ|死|殺|変な名前|ひどい名前|笑える名前|ダメな名前|残念な名前")
 
+OBIT = "「{name}」さんが、{cause}で亡くなりました。{age}歳でした。コメントで生まれてくれてありがとう"   # コメントした人の死（定型・事実だけ）
 TEMPLATES = {
     "転生": "速報。終焉を生き延びた魂が、また生まれてきた。{text}",
     "終焉": "うわ、来た。{text}",
@@ -251,6 +252,8 @@ class Himari:
     @staticmethod
     def big(e) -> bool:
         """大きな事件（戦争・災害・英雄の誕生など）: 重要度 3、または重要度 2 で大きな出来事の言葉を含む。"""
+        if e.get("type") == "訃報":                       # コメントから生まれた人の死（必ず読む）
+            return True
         return e.get("level", 1) >= 3 or (e.get("level", 1) >= 2 and bool(BIG_WORDS.search(e.get("text", ""))))
 
     def announce(self, text: str, key: str):
@@ -404,6 +407,8 @@ class Himari:
             text, how = LATE_BIRTH.format(name=e.get("name", "")), "出生（古い・定型）"
         elif e.get("_birth") or e.get("_bkey"):              # 出生に関係する事件だけ（普通の事件は人物がいても下の普通の経路）
             text, how, usage, cost = self._birth_line(e)
+        elif e.get("type") == "訃報":
+            text, how = OBIT.format(name=e.get("name", ""), cause=e.get("cause", "不明な理由"), age=e.get("age", "?")), "訃報（定型）"
         elif e["_flash"]:
             text, how = TEMPLATES["転生"].format(text=e["text"]), "速報（定型）"
         else:

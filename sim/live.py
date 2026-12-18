@@ -57,6 +57,8 @@ CKPT_EVERY_S = 60.0             # 1 分ごとの自動セーブ（SPEC）
 BACKUP_EVERY_S = 3600.0         # 1 時間ごとの復旧用バックアップ（SPEC）
 BACKUPS_KEEP = 24
 EVENTS_MAX_ROWS = 500
+OBIT_CAUSE = {"寿命": "寿命", "餓死": "飢え", "病死": "病気", "戦死": "戦い", "魔物": "魔物の襲撃", "魔法の事故": "魔法の事故", "災害": "災害",
+              "魔力の枯渇": "魔力の枯渇", "海難": "海の事故", "落盤": "落盤", "殺人": "殺人", "刑死": "刑罰"}   # 訃報の読み（死因 → 「〜で亡くなった」）
 VIEWER_MAX = 30                 # 観戦画面に出すコメントした人の数（新しい順）
 MAX_PEOPLE = 400                # 1 回の状態に載せる人（注目の人物）
 MAX_MONSTERS = 300
@@ -467,6 +469,7 @@ class Live:
             self.tick()
             self.names()
             self.viewer_comments()
+            self.viewer_deaths()
             k += 1
             nxt += period
             wait = nxt - time.monotonic()
@@ -513,6 +516,22 @@ class Live:
                         "kills": int(s.kills[i]), "cause": None if alive else DEATH.get(int(s.cause[i])), "last": last.get(i),
                         "aboard": bool(s.aboard[i]) if alive else False})
         return out
+
+    def viewer_deaths(self):
+        """コメントから生まれた人が亡くなったら、1 回だけ「訃報」の事件（死因・年齢。事実だけ）。ひまりが読む。"""
+        s = self.sim
+        vn = getattr(s, "viewer_names", {})
+        if not vn:
+            return
+        told = s.__dict__.setdefault("viewer_dead_told", set())
+        from .sim import DEATH
+        for i, name in vn.items():
+            if i in told or s.alive[i]:
+                continue
+            told.add(i)
+            raw = DEATH.get(int(s.cause[i]), "")
+            cause, age = OBIT_CAUSE.get(raw, raw or "不明な理由"), int(float(s.age[i]) / 360)
+            s.event(f"「{name}」さんが{cause}で亡くなった（{age} 歳）", level=2, type="訃報", person=int(i), name=name, cause=cause, age=age)
 
     def viewer_comments(self):
         """配信のコメント（viewer_requests.jsonl。tools/yt_chat.py が書く）。初めての人・亡くなった人は富士山から生まれ、

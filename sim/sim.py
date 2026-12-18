@@ -66,7 +66,7 @@ EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家
               "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通"}
 EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, "種族": 2}
 DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤", 11: "殺人", 12: "刑死"}
-EXTRA_EVENT_TYPES = {"出生", "コメント"}                     # モジュールに結びつかない事件の種類（富士山の出生ごと。DATA_CONTRACT 15）
+EXTRA_EVENT_TYPES = {"出生", "コメント", "訃報"}                     # モジュールに結びつかない事件の種類（富士山の出生ごと。DATA_CONTRACT 15）
 
 
 class Sim:
