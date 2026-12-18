@@ -20,18 +20,13 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from broadcast.rotation import title
+from broadcast import yt_meta as M
 from tools.yt_start import API, broadcast, call, token
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data/broadcast"
 CUR = OUT / "youtube_broadcast_id"
 PARTS = OUT / "yt_parts.json"
-DESC = ("AI が動かす自作の世界ゲーム「富士創世記」の 24 時間ライブです。富士山から生まれた人々が村をつくり、国をつくり、戦い、神を信じ、"
-        "やがて終焉を迎えます。実況は AI のひまり。\n※ 世界も人物もすべて AI による自動生成です。"
-        "\n\nコメントすると、あなたの名前の人が富士山から生まれます。ひまりがしばらく追いかけます。"
-        "\n\nBGM: Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\nhttp://creativecommons.org/licenses/by/4.0/")
-
 
 def log(msg):
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} 枠の切替: {msg}"
@@ -84,15 +79,17 @@ def main():
     sid = old["contentDetails"]["boundStreamId"]
     season, year = world()
     nxt = {"part": cur["part"] + 1, "season": season, "y0": year}
-    t = title(nxt["part"], [{"season": season, "y0": year, "y1": year}])
+    t = M.title(nxt["part"], season)
+    prev_id = parts["parts"][-2]["id"] if len(parts["parts"]) >= 2 else None
     b = send(tok, "POST", "liveBroadcasts?part=snippet,status,contentDetails", {
-        "snippet": {"title": t, "description": DESC + f"\n前の Part: https://www.youtube.com/watch?v={cur['id']}",
+        "snippet": {"title": t, "description": M.description([{"season": season, "y0": year, "y1": year}], True, prev_id=cur["id"]),
                     "scheduledStartTime": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
         "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
         "contentDetails": {"enableAutoStart": False, "enableAutoStop": False, "recordFromStart": True, "enableDvr": True,
                            "latencyPreference": "low", "monitorStream": {"enableMonitorStream": True, "broadcastStreamDelayMs": 0}}})
     nxt["id"] = b["id"]
     log(f"Part{nxt['part']:02d} の枠を作った {b['id']}「{t}」")
+    log(f"サムネイル（GPT 制作）: {'設定した' if M.set_thumbnail(tok, b['id']) else '設定できなかった（Studio で設定が必要）'}")
     call(tok, "POST", "liveBroadcasts/bind", id=b["id"], part="id,contentDetails", streamId=sid)
     time.sleep(5)
     call(tok, "POST", "liveBroadcasts/transition", broadcastStatus="testing", id=b["id"], part="status")
@@ -113,10 +110,11 @@ def main():
     PARTS.write_text(json.dumps(parts, ensure_ascii=False, indent=1), encoding="utf-8")
     # 前の枠: タイトルを実際の年の範囲にして終える
     sn = old["snippet"]
+    spans = ([{"season": cur["season"], "y0": cur["y0"], "y1": year}] if cur["season"] == season else
+             [{"season": cur["season"], "y0": cur["y0"], "y1": cur.get("y1_last", year)}, {"season": season, "y0": 0, "y1": year}])
     send(tok, "PUT", "liveBroadcasts?part=snippet", {"id": cur["id"], "snippet": {
-        "title": title(cur["part"], [{"season": cur["season"], "y0": cur["y0"], "y1": year}] if cur["season"] == season else
-                       [{"season": cur["season"], "y0": cur["y0"], "y1": cur.get("y1_last", year)}, {"season": season, "y0": 0, "y1": year}]),
-        "description": (sn.get("description") or DESC) + f"\n続き: https://www.youtube.com/watch?v={b['id']}",
+        "title": M.title(cur["part"], cur["season"]),
+        "description": M.description(spans, False, prev_id=prev_id, next_id=b["id"]),
         "scheduledStartTime": sn["scheduledStartTime"]}})
     call(tok, "POST", "liveBroadcasts/transition", broadcastStatus="complete", id=cur["id"], part="status")
     log(f"Part{cur['part']:02d}（{cur['id']}）を終えた: {wait(tok, cur['id'], 'complete', 120)}")

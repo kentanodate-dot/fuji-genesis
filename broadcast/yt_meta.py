@@ -1,0 +1,65 @@
+"""YouTube の配信枠のタイトル・説明欄・サムネイル（GPT_TASK:028。各 Part で同じ形式を使う）。
+
+- タイトル: 『【コメント参加型】あなたが異世界に誕生するAI文明シミュレーション｜富士創世記 Part01【シーズン1】』（Part・期は実際の枠）
+- 説明欄: GPT とプロデューサーが Part01 に保存した文（冒頭の参加案内・時間の換算・BGM のクレジット・ハッシュタグ）に、
+  この枠の創世暦の範囲（実測）と前後の Part へのリンクを足す
+- サムネイル: GPT 制作の画像（broadcast/assets/thumbnail.jpg。Part01 の公式サムネイルを取得して保管）。描き直さない
+"""
+from __future__ import annotations
+
+import json
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+THUMB = Path(__file__).resolve().parent / "assets" / "thumbnail.jpg"
+UPLOAD = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set"
+
+HEAD = ("ライブチャットにコメントすると、あなたの名前のキャラクターが富士山から誕生！\n"
+        "AIが自律的に暮らし、文明を作る視聴者参加型の世界シミュレーションです。\n"
+        "生存・結婚・転生など、自分のキャラクターの歴史を見守ろう。\n\n"
+        "自作の世界ゲーム「富士創世記」長時間ライブ。富士山から生まれた人々が村をつくり、国をつくり、戦い、神を信じ、やがて終焉を迎えます。実況はAIのひまり。\n"
+        "コメントで参加すると、ひまりがあなたのキャラクターをしばらく追いかけます。\n\n"
+        "富士からは現実の1分間につき1人が誕生し、自然繁殖もします。\n"
+        "1分＝約61日 / 6分＝1年 / 1時間＝10年\n"
+        "12時間＝120年 / 24時間＝240年 / 5日＝1200年\n\n"
+        "※ 世界も人物もすべてAIによる自動生成です。")
+CREDIT = ("BGM: Kevin MacLeod (incompetech.com)\n"
+          "Licensed under Creative Commons: By Attribution 4.0 License\n"
+          "http://creativecommons.org/licenses/by/4.0/")
+TAGS = "#富士創世記 #視聴者参加型 #AIシミュレーション"
+
+
+def title(part: int, season: int) -> str:
+    return f"【コメント参加型】あなたが異世界に誕生するAI文明シミュレーション｜富士創世記 Part{part:02d}【シーズン{season}】"
+
+
+def span_text(spans: list[dict], live: bool) -> str:
+    """この枠の創世暦の範囲（実測）。spans = [{season, y0, y1}]。配信中は終わりを「配信中」にする。"""
+    out = []
+    for k, s in enumerate(spans):
+        end = "（配信中）" if live and k == len(spans) - 1 else f"{int(s['y1'])}年"
+        out.append(f"シーズン{s['season']} 創世{int(s['y0'])}年〜{end}")
+    return "この枠: " + " → ".join(out)
+
+
+def description(spans: list[dict], live: bool, prev_id: str | None = None, next_id: str | None = None) -> str:
+    links = []
+    if prev_id:
+        links.append(f"前の Part: https://www.youtube.com/watch?v={prev_id}")
+    if next_id:
+        links.append(f"続き: https://www.youtube.com/watch?v={next_id}")
+    return "\n\n".join([HEAD, span_text(spans, live)] + (["\n".join(links)] if links else []) + [CREDIT, TAGS])
+
+
+def set_thumbnail(tok: str, video_id: str) -> bool:
+    """GPT 制作のサムネイルをその枠に設定する（thumbnails.set）。画像が無い・失敗は False（配信は止めない）。"""
+    if not THUMB.exists():
+        return False
+    req = urllib.request.Request(f"{UPLOAD}?videoId={video_id}", data=THUMB.read_bytes(), method="POST",
+                                 headers={"Authorization": "Bearer " + tok, "Content-Type": "image/jpeg"})
+    try:
+        json.loads(urllib.request.urlopen(req, timeout=60).read())
+        return True
+    except (urllib.error.URLError, ValueError):
+        return False
