@@ -1,3 +1,10 @@
+# 本番配信（2026-12-18 11:32 JST 開始）— まずここを読む
+- プロデューサーの承認（12/18）: いきなり公開・本物の実況（gpt-6-luna＋AivisSpeech、月 3000 円・2850 円で有料の生成を停止）・既存の配信キー（OpenTTD と同じチャンネル）・12 時間の区切りは当面手動（OAuth は後で）
+- 実装: `tools/golive.py`（longrun の監督を流用。新しい世界 `data/broadcast/live`、声は名前付きパイプ→FFmpeg→RTMP＋手元に 10 分ごとの録画）。`tools/himari_loop.py --real`。`himari.commentator.aivis_voice`
+- 実行中: systemd ユーザーユニット `fuji-live`（`docs/fuji-live.service` と同じ。11.9 時間で自動終了）。確認 `systemctl --user status fuji-live`・`tail data/broadcast/longrun.log`・`ss -tn | grep 1935`。緊急停止 `systemctl --user stop fuji-live`
+- 手元試験: 配信なし 5 分（`FG_NO_RTMP=1`）で映像 30fps・AAC 48kHz・声あり・実況 5 言・費用 0.013 円。`python -m unittest tests.test_himari` 21 件 OK。コミット 551b9ec
+- 既知の課題: 配信枠は自動では作られない（読み取り専用の認証では作れない）。YouTube Studio で枠を作る・タイトルと公開を設定する必要あり（ユーザーに依頼済み）。再開時は同じユニットを start（世界は --resume で続く）
+
 # 引き継ぎ（最新・2026-12-18 11:10 JST 更新）— Claude Code → Codex でもこのまま続けられるように
 
 ## 1. 現在のブランチとコミット
