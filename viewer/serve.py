@@ -107,6 +107,12 @@ def make_handler(data: Path, commentary=None):
                 except FileNotFoundError:
                     pass  # 更新時に古い音声が整理された
                 return self._send(404, b'{}')
+            if u.path.startswith("/chr/"):                       # ひまりの立ち絵（viewer/chr の png だけ）
+                name = u.path[len("/chr/"):]
+                f = HERE / "chr" / name
+                if "/" in name or not name.endswith(".png") or not f.is_file():
+                    return self._send(404, b"not found", "text/plain")
+                return self._send(200, f.read_bytes(), TYPES[".png"])
             if u.path.startswith("/data/"):
                 name = u.path[len("/data/"):]
                 if name not in ALLOWED and not (name.startswith("map_S") and name.endswith(".json") and "/" not in name):

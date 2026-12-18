@@ -32,6 +32,13 @@
   #fps { position:absolute; right:14px; top:34px; font-size:11px; color:var(--dim); }
   #banner { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); max-width:86%; padding:14px 22px; border-radius:8px; background:#000c; border:1px solid var(--accent); color:var(--accent); font-size:22px; display:none; text-align:center; }
   #stale { position:absolute; left:12px; top:56px; font-size:12px; color:var(--war); display:none; }
+  /* 配信用（?bc=1・1280x720）: 地図は右の列（集計とひまり）を除いた所の中央。字幕は地図の下、ひまりは右下 */
+  body.bc #side { right:10px; top:50px; width:300px; max-height:390px; }
+  body.bc #fps, body.bc #toggleSide { display:none; }
+  body.bc #ticker { right:320px; }
+  body.bc #sub { left:calc((100% - 320px) / 2); bottom:78px; font-size:20px; max-width:calc(100% - 360px); }
+  #himari { display:none; }
+  body.bc #himari { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; filter:drop-shadow(0 2px 6px #0008); }
   @media (max-width:720px) {
     #side { left:8px; right:8px; width:auto; top:auto; bottom:86px; max-height:42%; }
     #toggleSide { display:block; bottom:90px; }
@@ -42,6 +49,7 @@
 </head>
 <body>
 <canvas id="map"></canvas>
+<img id="himari" src="/chr/normal.png" alt="">
 <div class="bar">
   <h1>富士創世記</h1>
   <span><span class="k">期</span> <span class="v" id="season">-</span></span>
@@ -87,11 +95,16 @@ const seen = new Set(), ticker = [];
 const dens = document.createElement("canvas"); dens.width = dens.height = 64;
 const lay = document.createElement("canvas"); lay.width = lay.height = 32;
 
+const QS = new URLSearchParams(location.search);
+const BC = QS.get("bc") === "1" || QS.get("hb") === "1";           // 配信用の配置（監督が開く画面 ?hb=1 も配信用）
+if (BC) document.body.classList.add("bc");
+const BC_COL = 320;                                                 // 配信用: 右の列（集計・ひまり）の幅
 function fit() {
   const r = window.devicePixelRatio || 1;
   cv.width = Math.floor(innerWidth * r); cv.height = Math.floor(innerHeight * r);
-  const s = Math.min(cv.width, cv.height) / W;
-  view = { x: (W - cv.width / s) / 2, y: (W - cv.height / s) / 2, s };
+  const aw = BC ? cv.width - BC_COL * r : cv.width;                 // 地図に使う幅
+  const s = (BC ? Math.max(aw, cv.height) : Math.min(aw, cv.height)) / W;   // 配信用は横幅いっぱい（黒い帯を出さない）
+  view = { x: (W - aw / s) / 2, y: (W - cv.height / s) / 2, s };
 }
 addEventListener("resize", fit); fit();
 if (innerWidth <= 720) $("side").classList.add("closed");          // スマホでは集計を閉じておく（重ならない）
@@ -180,6 +193,20 @@ async function updateTalk() {
   talkPending = true;
   try { await pollTalk(); } finally { talkPending = false; }
 }
+let flap = null;
+const CHR = {};                                                    // 立ち絵は 1 回だけ読んで使い回す（口の動きで何度も取りに行かない）
+if (BC) for (const n of ["normal", "normal_talk", "happy", "happy_talk", "surprised"])
+  fetch("/chr/" + n + ".png").then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) CHR[n] = URL.createObjectURL(b); }).catch(() => {});
+const chr = (n) => CHR[n] || "/chr/" + n + ".png";
+function talkFace(line) {                                          // 話している間は口を動かす（配信用の立ち絵）
+  const img = $("himari");
+  clearInterval(flap); flap = null;
+  const face = line && /戦|死|滅|噴火|飢|崩/.test(line.text || "") ? "surprised" : line && /生まれ|誕生|建国|発明/.test(line.text || "") ? "happy" : "normal";
+  if (!line) { img.src = chr("normal"); return; }
+  const talk = face === "surprised" ? "normal_talk" : face + "_talk";
+  let open = false;
+  flap = setInterval(() => { open = !open; img.src = chr(open ? talk : face); }, 160);
+}
 async function pollTalk() {                                      // ひまりの実況（字幕と画面の切り替え）
   const c = await getJSON("/data/commentary.json");
   if (!c || !c.line || (lastLine && lastLine.t === c.line.t)) return;
@@ -190,7 +217,8 @@ async function pollTalk() {                                      // ひまりの
   lastLine = c.line;
   const s = $("sub"); s.textContent = "ひまり「" + c.line.text + "」"; s.style.display = "block";
   clearTimeout(subtitleTimer);
-  subtitleTimer = setTimeout(() => (s.style.display = "none"), 1000 * (c.line.duration_s || 8));
+  talkFace(c.line);
+  subtitleTimer = setTimeout(() => { s.style.display = "none"; talkFace(null); }, 1000 * (c.line.duration_s || 8));
   if ($("tAuto").checked && c.line.focus) { target = c.line.focus; targetUntil = performance.now() + 10000; }
 }
 async function pollLayers() { const l = await getJSON("/data/layers.json"); if (l) { layers = l; drawLayer(); } }
@@ -299,7 +327,8 @@ function frame() {
   else if ($("tAuto").checked && cur && cur.people.length && now - autoPick > 30000) {   // 何もない時は注目の人物を順に映す
     autoPick = now; const p = cur.people[Math.floor(Math.random() * cur.people.length)]; target = { x: p.x, y: p.y }; targetUntil = now + 15000;
   }
-  if (focus) { const tx = focus[0] - cv.width / view.s / 2, ty = focus[1] - cv.height / view.s / 2; view.x += (tx - view.x) * 0.05; view.y += (ty - view.y) * 0.05; }
+  if (focus) { const r = window.devicePixelRatio || 1, aw = BC ? cv.width - BC_COL * r : cv.width;
+    const tx = focus[0] - aw / view.s / 2, ty = focus[1] - cv.height / view.s / 2; view.x += (tx - view.x) * 0.05; view.y += (ty - view.y) * 0.05; }
   ctx.imageSmoothingEnabled = false;
   const [ox, oy] = toS(0, 0), sz = W * view.s;
   if (terrain) ctx.drawImage(terrain, ox, oy, sz, sz);
