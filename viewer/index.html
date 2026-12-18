@@ -245,6 +245,31 @@ function vLine(v) {                                              // コメント
   }
   return parts.join("・");
 }
+function drawViewerPins(now) {                                   // コメントした人: 地図の上に名前つきの目印（いつも出す）。画面の外なら端に矢印
+  const r0 = window.devicePixelRatio || 1;
+  const aw = BC ? cv.width - BC_COL * r0 : cv.width, pad = 14 * r0, top = 46 * r0, bottom = cv.height - 70 * r0;
+  const pulse = (Math.sin(now / 300) + 1) / 2;
+  ctx.font = `bold ${13 * r0}px sans-serif`; ctx.textBaseline = "middle";
+  const placed = [];
+  for (const p of cur.people) {
+    if (p.role !== "コメント") continue;
+    const [wx, wy] = lerpPos(p.id, p, "people");
+    let [x, y] = toS(wx, wy);
+    const off = x < pad || x > aw - pad || y < top || y > bottom;
+    if (off) { x = Math.max(pad, Math.min(aw - pad, x)); y = Math.max(top, Math.min(bottom, y)); }
+    ctx.beginPath(); ctx.arc(x, y, (off ? 5 : 6 + pulse * 3) * r0, 0, 7);
+    ctx.fillStyle = "#ff7ab6"; ctx.fill(); ctx.lineWidth = 2 * r0; ctx.strokeStyle = "#fff"; ctx.stroke();
+    const label = (off ? "→ " : "") + p.name;
+    const w = ctx.measureText(label).width + 10 * r0, lx = Math.min(x + 9 * r0, aw - w - 2);
+    let ly = y - 14 * r0;
+    while (placed.some((q) => lx < q[0] + q[2] && q[0] < lx + w && Math.abs(ly - q[1]) < 19 * r0)) ly -= 20 * r0;   // 名札が重ならないよう上へ
+    placed.push([lx, ly, w]);
+    if (ly < y - 15 * r0) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(lx, ly + 9 * r0); ctx.strokeStyle = "#ffd1e6"; ctx.lineWidth = 1 * r0; ctx.stroke(); }
+    ctx.fillStyle = p.id === follow ? "#ff7ab6" : "#0b1016d9"; ctx.fillRect(lx, ly - 9 * r0, w, 18 * r0);
+    ctx.fillStyle = p.id === follow ? "#0b1016" : "#ffd1e6"; ctx.fillText(label, lx + 5 * r0, ly);
+  }
+  ctx.textBaseline = "alphabetic";
+}
 function updateViewers() {
   const vs = (cur && cur.viewers) || [];
   $("viewersBox").hidden = !vs.length;
@@ -416,6 +441,7 @@ function frame() {
     ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, 7); ctx.fillStyle = p.id === follow ? "#fff" : p.hero ? "#f2c14e" : "#9fd3ff"; ctx.fill();
     if ((view.s >= 3 || p.id === follow) && p.name) { ctx.font = "11px sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(p.name, x + 5, y - 4); }
   }
+  drawViewerPins(now);
   if ($("tBattle").checked) {
     const blink = (Math.sin(now / 200) + 1) / 2;
     for (const b of cur.battles) { if (!inView(b.x, b.y)) continue; const [x, y] = toS(b.x, b.y); ctx.beginPath(); ctx.arc(x, y, 6 + blink * 8, 0, 7); ctx.strokeStyle = `rgba(255,107,91,${0.4 + blink * 0.6})`; ctx.lineWidth = 2; ctx.stroke(); }
