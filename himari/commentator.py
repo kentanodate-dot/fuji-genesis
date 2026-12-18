@@ -57,6 +57,7 @@ LATE_BIRTH = "少し前に「{name}」さんが富士山に生まれていまし
 FIRST_BIRTH = "この期の最初の{species}、「{name}」さんが富士山から生まれました"    # 各期の最初の出生（重要度 3 の事件と 1 回にまとめる）
 UNSAFE = re.compile(r"バカ|馬鹿|アホ|ダサ|ブス|キモ|ウザ|クソ|死|殺|変な名前|ひどい名前|笑える名前|ダメな名前|残念な名前")
 
+REBORN = "「{name}」さん、おかえり！前は{age}歳で{cause}で亡くなったけど、{gen}代目として富士山から生まれ変わったよ"   # コメントした人の生まれ変わり
 OBIT = "「{name}」さんが、{cause}で亡くなりました。{age}歳でした。コメントで生まれてくれてありがとう"   # コメントした人の死（定型・事実だけ）
 TEMPLATES = {
     "転生": "速報。終焉を生き延びた魂が、また生まれてきた。{text}",
@@ -352,6 +353,8 @@ class Himari:
             return TEMPLATES["転生"].format(text=e["text"]) if e.get("_flash") else e["text"], "速報（定型）", {}, 0.0
         if e.get("_first") and kind == "通常":
             return FIRST_BIRTH.format(name=name, species=e.get("species", "")), "出生（最初・定型）", {}, 0.0
+        if kind == "コメント" and (e.get("gen") or 1) >= 2:
+            return REBORN.format(name=name, age=e.get("prev_age", "?"), cause=e.get("prev_cause") or "不明な理由", gen=e["gen"]), "出生（生まれ変わり・定型）", {}, 0.0
         if kind != "通常":                               # 命名済み・転生: 名前を尊重する（ボケない・生成しない）
             key = "英雄の魂" if kind == "英雄の魂の転生" else (src if src in BLESS else "運営")
             return BLESS[key].format(name=name), "出生（祝福・定型）", {}, 0.0

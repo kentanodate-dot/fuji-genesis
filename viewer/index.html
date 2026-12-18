@@ -279,10 +279,10 @@ function drawViewerPins(now) {                                   // コメント
 function updateViewers() {
   const vs = (cur && cur.viewers) || [];
   $("viewersBox").hidden = !vs.length;
-  $("viewers").innerHTML = vs.slice(0, 8).map((v) => `<div class="v${v.alive ? "" : " dead"}"><b>${esc(v.name)}</b> <span class="d">${esc(v.sp)}・${v.age} 歳</span><br>${esc(vLine(v))}</div>`).join("");
+  $("viewers").innerHTML = vs.slice(0, 8).map((v) => `<div class="v${v.alive ? "" : " dead"}"><b>${esc(v.name)}</b> <span class="d">${(v.gen || 1) >= 2 ? v.gen + "代目・" : ""}${esc(v.sp)}・${v.age} 歳</span><br>${esc(vLine(v))}</div>`).join("");
   const c = $("vcard"), v = viewerFollow && follow ? vs.find((x) => x.id === follow) : null;
   c.hidden = !(BC && v);
-  if (v) c.innerHTML = `<div class="t">${esc(v.name)} さん</div><div class="d">${esc(v.sp)}・${v.age} 歳・コメントから誕生</div>` +
+  if (v) c.innerHTML = `<div class="t">${esc(v.name)} さん</div><div class="d">${esc(v.sp)}・${v.age} 歳・${(v.gen || 1) >= 2 ? v.gen + "代目（生まれ変わり）" : "コメントから誕生"}</div>` +
     `<div>${esc(vLine(v))}</div><div class="d">目標: ${esc(v.goal || "—")}${v.goal_met ? "（かなえた）" : ""}${v.kills ? `・倒した数 ${v.kills}` : ""}</div>` +
     (v.last ? `<div class="d">最近: ${esc(v.last)}</div>` : "");
 }
@@ -306,7 +306,7 @@ async function pollEvents() {
     }
     if (evLoaded && recent && cur && e.person !== undefined && ((e.type === "出生" && e.name_source === "コメント") || e.type === "コメント")) {
       follow = String(e.person).startsWith("S") ? String(e.person) : `S${cur.season}-P${e.person}`; viewerFollow = true; target = null;                    // コメントした人を追う（次のコメントまで）
-      banner(e.type === "出生" ? `「${e.name}」さんが富士山に生まれた！` : `「${e.name}」さんを追いかけます`);
+      banner(e.type === "出生" ? ((e.gen || 1) >= 2 ? `「${e.name}」さんが生まれ変わった！（${e.gen}代目）` : `「${e.name}」さんが富士山に生まれた！`) : `「${e.name}」さんを追いかけます`);
     }
     if (e.level >= 3 && evLoaded && recent) {
       banner(e.text);                                       // 速報（転生速報・世界初など）

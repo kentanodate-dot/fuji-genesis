@@ -491,7 +491,8 @@ class Live:
         from .sim import DEATH
         from .species import SPECIES
         N = s.season
-        ids = list(vn)[-VIEWER_MAX:][::-1]
+        current = set(getattr(s, "viewer_of", {}).values())         # コメントした人ごとに今の代だけ（生まれ変わった前の代は出さない）
+        ids = [i for i in vn if i in current][-VIEWER_MAX:][::-1]
         last = {}
         for e in reversed(s.events[-3000:]):                    # 最近の出来事（その人が関わった事件。出生・コメントは除く）
             p = e.get("person")
@@ -514,7 +515,7 @@ class Live:
                         "job": JOBS[int(s.job[i])] if 0 <= int(s.job[i]) < len(JOBS) else None,
                         "spouse": pname(s, sp) if sp >= 0 else None, "kids": kids, "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i]),
                         "kills": int(s.kills[i]), "cause": None if alive else DEATH.get(int(s.cause[i])), "last": last.get(i),
-                        "aboard": bool(s.aboard[i]) if alive else False})
+                        "aboard": bool(s.aboard[i]) if alive else False, "gen": int(getattr(s, "viewer_gen", {}).get(i, 1))})
         return out
 
     def viewer_deaths(self):
@@ -540,6 +541,7 @@ class Live:
         if not p.exists():
             return
         s = self.sim
+        from .sim import DEATH
         lines = p.read_text(encoding="utf-8").splitlines()
         for ln in lines[s.viewer_req_n:]:
             s.viewer_req_n += 1
@@ -552,6 +554,11 @@ class Live:
             if i is not None and s.alive[i]:
                 s.viewer_names[i] = name
                 s.event(f"「{name}」さんがコメントした", level=1, type="コメント", person=int(i), name=name)
+            elif i is not None:                            # 亡くなった人がまたコメント: 生まれ変わり（何代目か・前の死因と年齢）
+                gens = s.__dict__.setdefault("viewer_gen", {})
+                raw = DEATH.get(int(s.cause[i]), "")
+                prev = {"cause": OBIT_CAUSE.get(raw, raw or "不明な理由"), "age": int(float(s.age[i]) / 360)}
+                s.viewer_of[key] = s.spawn_viewer(name, gen=gens.get(i, 1) + 1, prev=prev)
             else:
                 s.viewer_of[key] = s.spawn_viewer(name)
 

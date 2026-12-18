@@ -315,7 +315,7 @@ class Sim:
             self.event(level=3, text=f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
         self._birth_event(i, sp)
 
-    def spawn_viewer(self, name: str) -> int:
+    def spawn_viewer(self, name: str, gen: int = 1, prev: dict | None = None) -> int:
         """配信のコメントをくれた人を富士山から生まれさせる（富士出生の 1 期の数とは別に数える。転生の枠には入れない）。"""
         fx, fy = self.world.fuji
         sp = self.peoples.fuji_species()
@@ -325,8 +325,13 @@ class Sim:
         self.tx[i], self.ty[i] = tx, ty
         self.stats["viewer_births"] = self.stats.get("viewer_births", 0) + 1
         self.viewer_names[int(i)] = name
-        self.event(f"「{name}」さん（{SPECIES[sp]['name']}）がコメントから富士山に生まれた", level=2, type="出生", person=int(i),
-                   birth_no=None, name=name, species=SPECIES[sp]["name"], birth_kind="コメント", name_source="コメント", soul=None)
+        self.__dict__.setdefault("viewer_gen", {})[int(i)] = gen
+        if gen >= 2 and prev:                           # 生まれ変わり（前の人生は事実だけ: 死因・年齢）
+            text = f"「{name}」さん（{SPECIES[sp]['name']}）が生まれ変わって富士山に生まれた（{gen} 代目。前は {prev['age']} 歳で{prev['cause']}）"
+        else:
+            text = f"「{name}」さん（{SPECIES[sp]['name']}）がコメントから富士山に生まれた"
+        self.event(text, level=2, type="出生", person=int(i), birth_no=None, name=name, species=SPECIES[sp]["name"], birth_kind="コメント",
+                   name_source="コメント", soul=None, gen=gen, prev_cause=(prev or {}).get("cause"), prev_age=(prev or {}).get("age"))
         return int(i)
 
     def _birth_event(self, i, sp):
