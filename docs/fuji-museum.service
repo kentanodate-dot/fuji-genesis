@@ -1,0 +1,12 @@
+[Unit]
+Description=富士創世記 世界歴史博物館（読み取り専用・127.0.0.1:8841。外部は Caddy の museum.128.22.162.32.sslip.io 経由）
+
+[Service]
+WorkingDirectory=/home/ubuntu/services/fuji-genesis
+ExecStart=/home/ubuntu/services/fuji-genesis/.venv/bin/python museum/serve.py --cache /home/ubuntu/services/fuji-genesis/data/broadcast/museum --port 8841
+MemoryMax=512M
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
