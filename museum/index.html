@@ -6,37 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>富士創世記 世界歴史博物館</title>
 <style>
-  :root { --bg:#f6f1e7; --card:#fffdf8; --ink:#2b2520; --dim:#7a6e62; --line:#e3d8c6; --accent:#9c4a1a; --gold:#b7892e; --rumor:#7d5fa8; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#17130f; --card:#211b16; --ink:#efe6d8; --dim:#a8998a; --line:#3a3027; --accent:#e08a4f; --gold:#d6ae5b; --rumor:#b49be0; } }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif; line-height:1.6; }
-  header { padding:16px max(16px, env(safe-area-inset-left)) 8px; border-bottom:1px solid var(--line); }
-  header a { color:inherit; text-decoration:none; }
-  header h1 { margin:0; font-size:20px; letter-spacing:.12em; color:var(--accent); }
-  header .sub { font-size:12px; color:var(--dim); letter-spacing:.2em; }
-  main { max-width:760px; margin:0 auto; padding:12px max(16px, env(safe-area-inset-left)) 40px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:10px 0; }
-  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; }
-  .stats b { display:block; font-size:22px; font-family:system-ui,sans-serif; font-variant-numeric:tabular-nums; }
-  .stats span { font-size:12px; color:var(--dim); }
-  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  .tile { display:block; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 8px; text-align:center; color:var(--ink); text-decoration:none; font-size:14px; }
-  .tile i { display:block; font-style:normal; font-size:22px; color:var(--gold); }
-  input[type=search] { width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:16px; }
-  h2 { font-size:16px; margin:18px 0 6px; color:var(--accent); letter-spacing:.06em; }
-  table { width:100%; border-collapse:collapse; font-size:14px; } td, th { padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
-  th { color:var(--dim); font-weight:normal; font-size:12px; }
-  a { color:var(--accent); }
-  .dim { color:var(--dim); font-size:12px; } .rumor { color:var(--rumor); } .tag { display:inline-block; font-size:11px; padding:0 6px; border:1px solid var(--line); border-radius:10px; color:var(--dim); margin-right:4px; }
-  .pager { display:flex; justify-content:space-between; margin:10px 0; } .pager a { padding:6px 10px; }
-  .wrap { overflow-x:auto; } img.map { width:100%; height:auto; image-rendering:pixelated; border-radius:8px; border:1px solid var(--line); }
-  .tree { font-family:system-ui,sans-serif; font-size:14px; } .tree div { margin:2px 0; }
-  .empty { color:var(--dim); padding:10px 0; }
+:root{color-scheme:light;--bg:#f4f2ec;--card:#fffdf8;--ink:#172b34;--dim:#64737a;--line:#deddd3;--accent:#22615d;--gold:#b8975b;--rumor:#765b9a;--night:#112e37;--shadow:0 10px 34px #24333b0b}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;line-height:1.7;font-size:15px}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #b8975b;outline-offset:3px}header{background:#fffdf8;border-bottom:1px solid var(--line);padding:22px max(22px,env(safe-area-inset-left));position:relative}.head{max-width:1120px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:22px}.brand{display:flex;align-items:center;gap:13px;color:var(--ink)}.brand-mark{width:42px;height:42px;border-radius:12px;background:var(--night);color:#e7d0a2;display:grid;place-items:center;font:700 22px Georgia,serif}.brand h1{margin:0;font:700 23px/1.2 "Yu Mincho","Hiragino Mincho ProN",serif;letter-spacing:.075em}.brand small{display:block;font-size:11px;letter-spacing:.12em;color:var(--dim);margin-top:4px}.nav{display:flex;gap:24px;font-size:14px;font-weight:600;white-space:nowrap}.nav a{color:var(--ink)}
+main{max-width:1120px;margin:auto;padding:32px max(20px,env(safe-area-inset-left)) 76px}.hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 85% 0%,#365a5c 0%,transparent 55%),var(--night);color:#fffdf7;border-radius:20px;padding:38px 40px;min-height:240px;display:flex;flex-direction:column;justify-content:center;box-shadow:var(--shadow)}.hero:after{content:"";position:absolute;inset:auto -5% -65% 52%;height:130%;border:1px solid #d6bb8133;border-radius:50%;box-shadow:0 0 0 28px #d6bb810b,0 0 0 56px #d6bb810b,0 0 0 84px #d6bb810b;pointer-events:none}.hero>*{position:relative;z-index:1}.hero .eyebrow{font-size:12px;font-weight:650;color:#e4cc99;letter-spacing:.12em}.hero h2{font:700 clamp(29px,4.6vw,46px)/1.3 "Yu Mincho","Hiragino Mincho ProN",serif;margin:14px 0 4px;color:#fffdf7;letter-spacing:.025em}.hero p{max-width:560px;margin:7px 0;color:#d9e3e3}.hero .live{display:inline-flex;align-items:center;gap:8px;color:#f3e3c4;font-size:13px;font-weight:650;margin-top:12px}.live:before{content:"";width:8px;height:8px;border-radius:50%;background:#71d6ab;box-shadow:0 0 0 4px #71d6ab20}
+h2{font-size:23px;margin:30px 0 14px;line-height:1.35;letter-spacing:.025em}h3{font-size:17px;margin:0;line-height:1.5}.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:36px}.section-head h2{margin:0 0 14px}.section-head .dim{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:19px 22px;margin:12px 0;box-shadow:var(--shadow)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);padding:0;overflow:hidden;text-align:left}.stats>div{background:var(--card);padding:16px 19px}.stats b{display:block;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.3}.stats span{font-size:12px;color:var(--dim)}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:17px 16px;color:var(--ink);font-size:14px;font-weight:650;min-height:80px}.tile:hover{border-color:var(--accent);text-decoration:none}.tile i{font:700 22px "Yu Mincho",serif;color:var(--accent)}.day-nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:3px 0 8px}.day-nav a{flex:1 0 auto;padding:9px 17px;min-width:90px;border:1px solid var(--line);border-radius:10px;text-align:center;background:var(--card);color:var(--ink);font-weight:650;font-size:13px}.day-nav a[aria-current=true]{background:var(--night);color:#fff;border-color:var(--night)}.day-nav a:hover{text-decoration:none;border-color:var(--accent)}
+.episode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;padding:23px 24px;margin:10px 0;border-left:3px solid #b8975b}.episode a.ep-title{font-weight:750;color:var(--ink);font-size:20px;line-height:1.55;display:inline-block;margin:7px 0}.episode p{margin:6px 0;overflow-wrap:anywhere}.episode .meta{display:flex;gap:9px;flex-wrap:wrap;align-items:center;color:var(--dim);font-size:12px}.pill{font-size:11px;line-height:1.6;color:var(--accent);background:#e7f0e9;border-radius:5px;padding:2px 8px;font-weight:700}.action{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #c9d4ce;border-radius:9px;padding:9px 15px;white-space:nowrap;background:#f8fbf6;color:var(--accent);font-weight:650;font-size:13px}.action:hover{background:#e7f0e9;text-decoration:none}.ep-aside{display:flex;gap:9px;flex-direction:column;justify-content:center}.highlight-list{padding:0;margin:14px 0;list-style:none}.highlight-list li{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.highlight-list time{font-size:12px;display:inline-block;color:var(--accent);min-width:90px;font-weight:650;margin-right:8px}.episode-img{display:block;max-width:100%;border-radius:11px;max-height:300px;object-fit:cover}.searchbar{display:flex;gap:10px;margin:16px 0}.searchbar input{flex:1;min-width:0}input[type=search]{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:16px}.searchbar button{border:0;border-radius:10px;padding:0 18px;background:var(--night);color:white;font-size:14px;font-weight:650;cursor:pointer}.season-list a{display:block;padding:12px 0;border-bottom:1px solid var(--line)}.season-list a:last-child{border:0}.dim{color:var(--dim);font-size:13px}.rumor{color:var(--rumor)}.tag{display:inline-block;font-size:11px;padding:1px 7px;border:1px solid var(--line);border-radius:5px;color:var(--dim);margin-right:5px}.empty{padding:18px;color:var(--dim);background:var(--card);border:1px dashed #c9cec7;border-radius:12px;line-height:1.75}.pager{display:flex;justify-content:space-between;align-items:center;margin:15px 0}.pager a{padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:7px}.wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:12px 13px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-weight:650;color:var(--dim);font-size:12px;background:#eeefe9;white-space:nowrap}tr:last-child td{border-bottom:0}img.map{width:100%;height:auto;image-rendering:pixelated;border-radius:13px;border:1px solid var(--line)}.tree{font-size:14px}.tree div{margin:8px 0}.back{font-size:13px;font-weight:600}.footer{max-width:1120px;margin:auto;padding:20px 22px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+@media(max-width:700px){header{padding:14px 16px}.head{gap:10px;align-items:flex-start;flex-direction:column}.brand h1{font-size:20px}.brand-mark{width:37px;height:37px}.nav{gap:22px;width:100%;overflow-x:auto;font-size:13px}main{padding:18px 15px 48px}.hero{padding:27px 23px;min-height:205px;border-radius:15px}.hero h2{font-size:30px}.section-head{margin-top:28px}.section-head h2{font-size:20px}.stats>div{padding:13px 11px}.stats b{font-size:22px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{min-height:69px;padding:13px}.card{padding:16px}.episode{grid-template-columns:1fr;gap:12px;padding:17px}.episode a.ep-title{font-size:18px}.ep-aside{flex-direction:row;flex-wrap:wrap;justify-content:flex-start}.day-nav a{min-width:73px;padding:8px 10px}.highlight-list time{min-width:auto;display:block}.searchbar button{padding:0 13px}.section-head .dim{font-size:11px}h2{font-size:20px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<header><a href="#home"><h1>富士創世記</h1><div class="sub">世界歴史博物館</div></a></header>
-<main id="app"><p class="empty">読み込み中…</p></main>
+<header><div class="head"><a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">富</span><span><h1>富士創世記</h1><small>世界歴史博物館</small></span></a><nav class="nav" aria-label="メインメニュー"><a href="#home">ホーム</a><a href="#archive">放送記録</a><a href="#collections">名鑑・資料</a></nav></div></header>
+<main id="app" aria-live="polite"><p class="empty">読み込み中…</p></main><footer class="footer">富士創世記 世界歴史博物館</footer>
 <script>
 "use strict";
 const app = document.getElementById("app");
@@ -44,8 +25,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const year = (t) => `創世暦 ${Math.floor((t || 0) / 360)} 年`;
 const cache = new Map();
 async function api(p) {
-  if (cache.has(p)) return cache.get(p);
-  try { const r = await fetch("/api/" + p); const d = r.ok ? await r.json() : null; cache.set(p, d); return d; } catch { return null; }
+  if (p !== "index" && p !== "broadcasts" && cache.has(p)) return cache.get(p);
+  try { const r = await fetch("/api/" + p); const d = r.ok ? await r.json() : null; if (d && p !== "index" && p !== "broadcasts") cache.set(p, d); return d; } catch { return null; }
 }
 const plink = (id, name) => id ? `<a href="#person/${esc(id)}">${esc(name || id)}</a>` : "—";
 const empty = (msg) => `<p class="empty">${esc(msg || "まだ記録がありません")}</p>`;
@@ -53,22 +34,91 @@ function pager(base, page, pages) {
   return `<div class="pager">${page > 0 ? `<a href="#${base}/${page - 1}">← 前へ</a>` : "<span></span>"}<span class="dim">${page + 1} / ${pages}</span>${page + 1 < pages ? `<a href="#${base}/${page + 1}">次へ →</a>` : "<span></span>"}</div>`;
 }
 
+// Broadcast archive contract: {current: {season,day,part,year,stats,video_url}, completed: [...]}.
+// Each completed entry: {id,season,day,part,start_t,end_t,start_wall,end_wall,title,summary,highlights:[{t,type,text}],stats:{population,nations,settlements,births,deaths},video_url,map_url}. All fields derived from actual records.
+const num = (v) => (typeof v === "number" && Number.isFinite(v)) ? v.toLocaleString("ja-JP") : "—";
+const validInt = (v) => Number.isSafeInteger(v) && v > 0;
+const episodeId = (v) => typeof v === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(v);
+const video = (url) => {
+  try { const u = new URL(url); if (u.protocol === "https:" && (u.hostname === "www.youtube.com" || u.hostname === "youtube.com" || u.hostname === "youtu.be")) return esc(u.href); } catch {}
+  return "";
+};
+const safeMap = (url) => typeof url === "string" && /^\/img\/broadcast\/[A-Za-z0-9_-]+\.png$/.test(url) ? esc(url) : "";
+const date = (v) => {
+  if (v == null) return "時刻未確認";
+  const dt = new Date(typeof v === "number" ? v * 1000 : v);
+  return Number.isNaN(dt.getTime()) ? "時刻未確認" : new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(dt);
+};
+const period = (s) => Number.isFinite(s.start_t) && Number.isFinite(s.end_t) ? year(s.start_t)+" 〜 "+year(s.end_t) : "年代未確認";
+const validEpisode = (r) => r && episodeId(r.id) && validInt(r.season) && validInt(r.day) && validInt(r.part);
+const statsBlock = (r) => {
+  const data = r || {};
+  const items = [["人口（終了時）",data.population],["国家（終了時）",data.nations],["集落（終了時）",data.settlements],["出生（放送内）",data.births],["死亡（放送内）",data.deaths],["重大事件（放送内）",data.events]];
+  const available = items.filter(([_,v]) => typeof v === "number" && Number.isFinite(v));
+  return available.length ? '<div class="card stats">'+available.map(([label,v])=>'<div><b>'+num(v)+'</b><span>'+esc(label)+'</span></div>').join("")+'</div>' : "";
+};
+async function broadcastData() {
+  const d = await api("broadcasts");
+  const current = d && d.current && validInt(d.current.season) && validInt(d.current.day) ? d.current : null;
+  const completed = d && Array.isArray(d.completed) ? d.completed.filter(validEpisode).sort((a,b)=>b.season-a.season || b.part-a.part) : [];
+  return {current,completed,available:!!d};
+}
+const titleOf = (r) => r.title || ("Part"+String(r.part).padStart(2,"0")+" 放送記録");
+function episodeCard(r) {
+  const watch=video(r.video_url), href="#broadcast/"+esc(r.id);
+  return '<article class="card episode"><div><div class="meta"><span class="pill">放送終了</span><span>第'+r.season+'クール・'+r.day+'日目 / Part'+String(r.part).padStart(2,"0")+'</span></div>'+
+    '<a class="ep-title" href="'+href+'">'+esc(titleOf(r))+'</a>'+
+    '<div class="dim">'+esc(period(r))+' · '+esc(date(r.start_wall))+' 〜 '+esc(date(r.end_wall))+'（JST）</div>'+
+    '<p>'+esc(r.summary || "この放送の内容は記録原本の確認後に掲載します。")+'</p></div><div class="ep-aside"><a class="action" href="'+href+'">放送の内容を見る →</a>'+(watch?'<a class="action" href="'+watch+'" target="_blank" rel="noopener noreferrer">YouTubeアーカイブ ↗</a>':"")+'</div></article>';
+}
+function dayNav(n,day) {
+  return '<nav class="day-nav" aria-label="日別放送記録">'+[0,1,2,3,4,5].map(i=>'<a href="#archive/'+n+'/'+i+'"'+(i===day?' aria-current="true"':'')+'>'+(i?i+"日目":"全日程")+'</a>').join("")+'</nav>';
+}
+function collections(n) {
+  const rows=[["people/"+n+"/0","人物名鑑","人"],["nations/"+n,"国家名鑑","国"],["timeline/"+n+"/0","歴史年表","暦"],["items/"+n,"神器","器"],["species/"+n,"種族","種"],["gods/"+n,"神々","神"],["rank/"+n,"ランキング","冠"],["wars/"+n,"戦争・災害","戦"],["roster/"+n,"終焉の名簿","終"],["map/"+n,"過去の地図","図"],["info/"+n,"事実と噂","録"],["titles/"+n,"称号","章"]];
+  return '<form class="searchbar" onsubmit="location.hash=\'search/\'+encodeURIComponent(this.q.value);return false"><input type="search" name="q" aria-label="人物・国家・神器の名前で探す" placeholder="人物・国家・神器を検索"><button type="submit">検索</button></form><div class="grid">'+rows.map(([href,label,icon])=>'<a class="tile" href="#'+href+'"><i aria-hidden="true">'+icon+'</i>'+label+'</a>').join("")+'</div>';
+}
+function seasonLinks(seasons) {
+  return seasons.length ? '<div class="card season-list">'+seasons.slice().reverse().map(m=>'<a href="#season/'+Number(m.season)+'"><strong>第'+Number(m.season)+'クール</strong> <span class="dim">人物 '+num(m.people)+'・国家 '+num(m.nations)+'・事件 '+num(m.events)+'</span></a>').join("")+'</div>' : empty("クール終了後の完全な歴史資料は、まだありません。");
+}
 const routes = {
   async home() {
-    const idx = await api("index");
-    if (!idx || !idx.seasons.length) return empty("まだ歴史がありません（期が終わると記録されます）");
-    const last = idx.seasons[idx.seasons.length - 1], n = last.season;
-    const gods = (await api(`s/${n}/gods`)) || [];
-    return `<div class="card"><div class="dim">いちばん新しい記録</div><b>第 ${n} 期</b>（${year(last.first_t)} 〜 ${year(last.last_t)}）</div>
-      <div class="card stats"><div><b>${last.people.toLocaleString()}</b><span>生きた人</span></div><div><b>${last.nations}</b><span>国家</span></div><div><b>${gods.length}</b><span>神々</span></div></div>
-      <form onsubmit="location.hash='search/'+encodeURIComponent(this.q.value);return false"><input type="search" name="q" placeholder="人物・国家・神器の名前で探す"></form>
-      <div class="grid" style="margin-top:12px">
-        <a class="tile" href="#people/${n}/0"><i>人</i>人物名鑑</a><a class="tile" href="#nations/${n}"><i>国</i>国家名鑑</a><a class="tile" href="#timeline/${n}/0"><i>年</i>年表</a>
-        <a class="tile" href="#items/${n}"><i>器</i>神器</a><a class="tile" href="#species/${n}"><i>種</i>種族</a><a class="tile" href="#gods/${n}"><i>神</i>神々</a>
-        <a class="tile" href="#rank/${n}"><i>順</i>ランキング</a><a class="tile" href="#wars/${n}"><i>戦</i>戦争・災害</a><a class="tile" href="#roster/${n}"><i>終</i>終焉の名簿</a>
-        <a class="tile" href="#map/${n}"><i>図</i>過去の地図</a><a class="tile" href="#info/${n}"><i>噂</i>事実と噂</a><a class="tile" href="#titles/${n}"><i>称</i>称号</a>
-      </div>
-      <h2>過去のシーズン</h2><div class="card">${idx.seasons.slice().reverse().map((m) => `<div><a href="#season/${m.season}">第 ${m.season} 期</a> <span class="dim">人 ${m.people.toLocaleString()}・国 ${m.nations}・事件 ${m.events.toLocaleString()}・終焉の生存者 ${m.roster}</span></div>`).join("")}</div>`;
+    const [idx,d]=await Promise.all([api("index"),broadcastData()]);
+    const seasons=idx && Array.isArray(idx.seasons) ? idx.seasons : [];
+    const latest=d.completed[0], cur=d.current, n=(cur?.season || latest?.season || seasons.at(-1)?.season);
+    const day=cur?.day || latest?.day;
+    const rows=n?d.completed.filter(x=>x.season===n).slice(0,3):[];
+    const watch=video(cur?.video_url);
+    return '<section class="hero"><div class="eyebrow">世界歴史博物館</div><h2>'+(n&&day?'第'+n+'クール・'+day+'日目':n?'第'+n+'クール':'富士創世記の歴史')+'</h2><p>'+(cur?('創世暦 '+num(cur.year)+' 年'+(validInt(cur.part)?' · Part'+String(cur.part).padStart(2,"0"):"")):latest?'直近の放送記録':'放送が終了するごとに、世界の出来事をこの場所に記録します。')+'</p>'+(watch?'<a class="live" href="'+watch+'" target="_blank" rel="noopener noreferrer">現在のライブ配信を視聴 ↗</a>':"")+'</section>'+
+      '<div class="section-head"><h2>放送アーカイブ</h2><a href="#archive">すべての放送 →</a></div>'+
+      (n?dayNav(n,day||0):"")+(rows.length?rows.map(episodeCard).join(""):empty(d.available?"このクールの終了済み放送記録は、まだ掲載されていません。":"放送単位の記録を取得できません。公開され次第ここに表示します。"))+
+      '<div class="section-head"><h2>名鑑・歴史資料</h2></div>'+(seasons.length?collections(seasons.at(-1).season):empty("クール全体の名鑑は歴史資料の準備が完了すると公開します。"))+
+      '<h2>過去のクール</h2>'+seasonLinks(seasons);
+  },
+  async archive(n,day) {
+    const d=await broadcastData(), latest=d.completed[0], season=Number(n)||d.current?.season||latest?.season;
+    const sel=Number(day)||0, all=d.completed.filter(x=>!season||x.season===season);
+    const known=[...new Set(d.completed.map(x=>x.season).concat(d.current?[d.current.season]:[]))].sort((a,b)=>b-a);
+    const rows=all.filter(x=>!sel||x.day===sel);
+    return '<a class="back" href="#home">← ホーム</a><h2>放送アーカイブ</h2>'+
+      (known.length?'<nav class="day-nav" aria-label="クールの選択">'+known.map(k=>'<a href="#archive/'+k+'/0"'+(k===season?' aria-current="true"':'')+'>第'+k+'クール</a>').join("")+'</nav>':"")+
+      (season?dayNav(season,sel):"")+(rows.length?rows.map(episodeCard).join(""):empty("該当する終了済み放送記録はありません。"));
+  },
+  async broadcast(id) {
+    if (!episodeId(id)) return empty("放送記録が見つかりません");
+    const d=await broadcastData(),r=d.completed.find(x=>x.id===id);
+    if(!r)return empty("放送記録が見つかりません");
+    const events=Array.isArray(r.highlights)?r.highlights.filter(e=>e&&typeof e.text==="string"):[];
+    const watch=video(r.video_url),img=safeMap(r.map_url);
+    return '<a class="back" href="#archive/'+r.season+'/'+r.day+'">← 放送アーカイブ</a><section class="hero" style="margin-top:16px"><div class="eyebrow">第'+r.season+'クール・'+r.day+'日目 / Part'+String(r.part).padStart(2,"0")+'</div><h2>'+esc(titleOf(r))+'</h2><p>'+esc(period(r))+'</p><p>'+esc(date(r.start_wall))+' 〜 '+esc(date(r.end_wall))+'（JST）</p></section>'+
+      '<h2>放送内容</h2><div class="card">'+esc(r.summary||"放送内容は確認中です。")+'</div>'+statsBlock(r.stats)+
+      (img?'<h2>放送終了時の世界地図</h2><img class="episode-img" src="'+img+'" alt="放送終了時の世界地図">':"")+
+      '<h2>主な出来事</h2>'+(events.length?'<div class="card"><ol class="highlight-list">'+events.map(e=>'<li>'+(Number.isFinite(e.t)?'<time>'+esc(year(e.t))+'</time>':"")+(e.type?'<span class="tag">'+esc(e.type)+'</span>':"")+esc(e.text)+'</li>').join("")+'</ol></div>':empty("確認済みの出来事はまだ掲載されていません。"))+
+      (watch?'<a class="action" href="'+watch+'" target="_blank" rel="noopener noreferrer">YouTubeで放送を振り返る ↗</a>':"");
+  },
+  async collections(){
+    const idx=await api("index"),seasons=idx&&Array.isArray(idx.seasons)?idx.seasons:[];
+    return '<a class="back" href="#home">← ホーム</a><h2>名鑑・歴史資料</h2>'+(seasons.length?collections(seasons.at(-1).season):empty("クール単位の完全な歴史資料はまだ公開されていません。"))+'<h2>過去のクール</h2>'+seasonLinks(seasons);
   },
   async season(n) {
     const idx = await api("index"), m = idx && idx.seasons.find((x) => x.season == n);
@@ -159,14 +209,17 @@ const routes = {
     return `<h2>「${esc(q)}」の検索</h2><div class="card">${(d && d.hits.length) ? d.hits.map((h) => `<div><span class="tag">${esc(h.t)}</span>${h.t === "人物" ? plink(h.id, h.k) : h.t === "国" ? `<a href="#nations/${h.season}">${esc(h.k)}</a>` : `<a href="#items/${h.season}">${esc(h.k)}</a>`} <span class="dim">第 ${h.season} 期</span></div>`).join("") : empty("見つかりませんでした")}</div>`;
   },
 };
+let renderVersion=0;
 async function render() {
+  const version=++renderVersion;
   const [name, ...args] = (location.hash.slice(1) || "home").split("/");
   const fn = routes[name] || routes.home;
   app.innerHTML = '<p class="empty">読み込み中…</p>';
-  try { app.innerHTML = await fn(...args); } catch (e) { app.innerHTML = empty("表示できませんでした"); }
+  try { const html=await fn(...args); if(version!==renderVersion)return; app.innerHTML=html; } catch (e) { if(version!==renderVersion)return; app.innerHTML=empty("表示できませんでした"); }
   scrollTo(0, 0);
 }
 addEventListener("hashchange", render); render();
 </script>
 </body>
 </html>
+
