@@ -3,6 +3,8 @@
 - タイトル・説明・サムネイルは broadcast/yt_meta.py（GPT_TASK:028 の形式・GPT 制作のサムネイル broadcast/assets/thumbnail.jpg）。切替のたびに自動で設定
 - 029・028-3（89f3e09）: 流れる速報（viewer の #flow・最大 4 レーン）・大きなカード（結婚/出産/就職/転職/昇進/参戦/生涯）・自作の結婚式 BGM（broadcast/assets/wedding.mp3・tools/make_wedding_bgm.py・golive の Voice.wedding_watch でフェード）・コメントした人のランキング（state.json の viewer_rank）。sim/combat.py の戦闘の記録に参加者 people を追加（結果は変えない）。sim/live.py viewer_watch が差分で事件を出す
 - 博物館: https://museum.128.22.162.32.sslip.io（fuji-museum・127.0.0.1:8841・Caddy はオーナーが sudo で追加済み）。第1期が終わるまで空
+- 030（c857ca6）: 博物館は GPT のデザイン（be20d37 を取り込み）。/api/broadcasts = 終わった枠は data/broadcast/museum/broadcasts.json（tools/broadcast_archive.py。yt_parts.json の開始/終了時刻＋metrics.jsonl で世界の時刻へ対応＋events.jsonl）、配信中は本体の state。fuji-museum に --live --parts を追加。枠の切替（yt_rotate）で統計 snap_start/snap_end と終了時の地図を保存して作り直す。Part01・Part02 は国・集落・出生・死亡が未取得（null）
+- 029-ADD: 配信画面の右下（地図側）に昼夜の天体時計。state.json の day_phase（同じ時刻から）。10 秒以上状態が来なければ「通信待ち」
 - 未実装: 名場面ショート（028-3）・日常の行動の速報（本体に人の「今の行動」の状態が無いので出していない）
 - **公開中: https://www.youtube.com/watch?v=Blp_oCO-fYs**（シマリス チャンネル・public・live。19:36:09 JST 開始。API で作った枠。視聴ページで isLiveNow:true を確認）
 - 書き込み認証（scope youtube、オーナー承認 12/18）: `tools/yt_auth.py` → `~/.config/fuji-genesis/youtube_write.json`（0600・秘密は出さない）。開始は `tools/yt_start.py <枠ID>`（ready/testing → live）
