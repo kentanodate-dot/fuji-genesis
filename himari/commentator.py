@@ -47,7 +47,7 @@ BIRTH_FRESH_S = 180       # 出生はこの秒数より古くなったら、ま�
 BIRTH_BACKLOG = 3         # 出生がこれより多くたまったら、古い分はまとめる
 BLESS = {                 # 命名済み・転生の人は名前を尊重する（ボケない・由来を作らない）。生成を使わない定型
     "視聴者": "「{name}」さんが富士山に生まれました。みんなが付けてくれた名前です。どんな人生を歩むのでしょう",
-    "コメント": "「{name}」さん、コメントありがとう！富士山から生まれたよ。どんな人生になるか、しばらく追いかけてみるね",
+    "コメント": "「{name}」さん、コメントありがとう。そろそろ転生の準備はできた？富士山から生まれたよ。しばらく追いかけてみるね",
     "運営": "「{name}」さんが富士山に生まれました。どんな人生を歩むのでしょう。栄光あれ",
     "既定": "「{name}」が、終焉を生き延びた魂として富士山に生まれました。どんな人生を歩むのでしょう。栄光あれ",
     "英雄の魂": "前の時代の英雄の魂を宿して「{name}」さんが生まれました。栄光あれ",
@@ -57,7 +57,8 @@ LATE_BIRTH = "少し前に「{name}」さんが富士山に生まれていまし
 FIRST_BIRTH = "この期の最初の{species}、「{name}」さんが富士山から生まれました"    # 各期の最初の出生（重要度 3 の事件と 1 回にまとめる）
 UNSAFE = re.compile(r"バカ|馬鹿|アホ|ダサ|ブス|キモ|ウザ|クソ|死|殺|変な名前|ひどい名前|笑える名前|ダメな名前|残念な名前")
 
-REBORN = "「{name}」さん、おかえり！前は{age}歳で{cause}で亡くなったけど、{gen}代目として富士山から生まれ変わったよ"   # コメントした人の生まれ変わり
+REBORN = "「{name}」さん、コメントありがとう。そろそろ転生の準備はできた？前は{age}歳で{cause}で亡くなったけど、{gen}代目として富士山から生まれ変わったよ"
+COMMENT_ALIVE = "「{name}」さん、コメントありがとう！今のあなたはまだこの世界で生きているよ"   # 生きている人の再コメント（新しく生まれない）   # コメントした人の生まれ変わり
 OBIT = "「{name}」さんが、{cause}で亡くなりました。{age}歳でした。コメントで生まれてくれてありがとう"   # コメントした人の死（定型・事実だけ）
 TEMPLATES = {
     "転生": "速報。終焉を生き延びた魂が、また生まれてきた。{text}",
@@ -253,7 +254,7 @@ class Himari:
     @staticmethod
     def big(e) -> bool:
         """大きな事件（戦争・災害・英雄の誕生など）: 重要度 3、または重要度 2 で大きな出来事の言葉を含む。"""
-        if e.get("type") == "訃報":                       # コメントから生まれた人の死（必ず読む）
+        if e.get("type") in ("訃報", "コメント"):          # コメントから生まれた人の死・生きている人のコメント（必ず読む。同じ人は 60 秒に 1 回）
             return True
         return e.get("level", 1) >= 3 or (e.get("level", 1) >= 2 and bool(BIG_WORDS.search(e.get("text", ""))))
 
@@ -319,8 +320,9 @@ class Himari:
 
     def _order(self):
         """速報・重要度 3 → 大きな事件 → 出生（出生は生まれた順）。速報と出生はあふれさせない。"""
-        rank = lambda e: 0 if (e["_flash"] or e.get("_announce")) else 1 if (e.get("_lvl3") or (e.get("level", 1) >= 3 and not e.get("_birth"))) else 3 if e.get("_birth") else 2
-        key = lambda e: (rank(e), e.get("eseq", 0) if e.get("_birth") else -e["_t"])
+        rank = lambda e: (0 if (e["_flash"] or e.get("_announce")) else 1 if (e.get("_lvl3") or (e.get("level", 1) >= 3 and not e.get("_birth")))
+                          else 3 if (e.get("_birth") and e.get("name_source") != "コメント") else 2)   # コメントから生まれた人は普通の出生より先
+        key = lambda e: (rank(e), e.get("eseq", 0) if (e.get("_birth") or e.get("type") in ("コメント", "訃報")) else -e["_t"])   # 視聴者の出来事は起きた順
         keep = [e for e in self.queue if rank(e) != 2]
         mid = sorted([e for e in self.queue if rank(e) == 2], key=key)[:QUEUE_MAX]
         self.queue = sorted(keep + mid, key=key)
@@ -410,6 +412,8 @@ class Himari:
             text, how = LATE_BIRTH.format(name=e.get("name", "")), "出生（古い・定型）"
         elif e.get("_birth") or e.get("_bkey"):              # 出生に関係する事件だけ（普通の事件は人物がいても下の普通の経路）
             text, how, usage, cost = self._birth_line(e)
+        elif e.get("type") == "コメント":
+            text, how = COMMENT_ALIVE.format(name=e.get("name", "")), "コメントのお礼（定型）"
         elif e.get("type") == "訃報":
             text, how = OBIT.format(name=e.get("name", ""), cause=e.get("cause", "不明な理由"), age=e.get("age", "?")), "訃報（定型）"
         elif e["_flash"]:

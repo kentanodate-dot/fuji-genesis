@@ -67,6 +67,7 @@ OBIT_CAUSE = {"寿命": "寿命", "餓死": "飢え", "病死": "病気", "戦�
               "魔力の枯渇": "魔力の枯渇", "海難": "海の事故", "落盤": "落盤", "殺人": "殺人", "刑死": "刑罰"}   # 訃報の読み（死因 → 「〜で亡くなった」）
 REAL_S_PER_T = 1.0             # 現実の 6 分 = 創世暦 1 年（360）
 VIEWER_DEAD_SHOW_S = 3600      # 亡くなった人は現実の 1 時間で「コメントした人の今」から外す（ランキングの歴代には残る）
+COMMENT_GAP_T = 60              # 同じ人のコメントのお礼は世界の時刻で 60（現実 約 1 分）に 1 回
 ACT_KEEP = 15                   # 日常の行動は人ごとに直近 15 件だけ（ライブ用）
 VIEWER_MAX = 30                 # 観戦画面に出すコメントした人の数（新しい順）
 MAX_PEOPLE = 400                # 1 回の状態に載せる人（注目の人物）
@@ -729,14 +730,19 @@ class Live:
             i = s.viewer_of.get(key)
             if i is not None and s.alive[i]:
                 s.viewer_names[i] = name
-                s.event(f"「{name}」さんがコメントした", level=1, type="コメント", person=int(i), name=name)
+                last = s.__dict__.setdefault("viewer_said_t", {})
+                if s.t - last.get(i, -10**9) >= COMMENT_GAP_T:    # 生まれた直後・直前のお礼から 60 秒以内の連投はまとめる（事件を出さない）
+                    last[i] = s.t
+                    s.event(f"「{name}」さんがコメントした", level=1, type="コメント", person=int(i), name=name)
             elif i is not None:                            # 亡くなった人がまたコメント: 生まれ変わり（何代目か・前の死因と年齢）
                 gens = s.__dict__.setdefault("viewer_gen", {})
                 raw = DEATH.get(int(s.cause[i]), "")
                 prev = {"cause": OBIT_CAUSE.get(raw, raw or "不明な理由"), "age": int(float(s.age[i]) / 360)}
                 s.viewer_of[key] = s.spawn_viewer(name, gen=gens.get(i, 1) + 1, prev=prev)
+                s.__dict__.setdefault("viewer_said_t", {})[s.viewer_of[key]] = s.t
             else:
                 s.viewer_of[key] = s.spawn_viewer(name)
+                s.__dict__.setdefault("viewer_said_t", {})[s.viewer_of[key]] = s.t
 
     def names(self):
         """命名の依頼（name_requests.jsonl）を名簿に反映する。依頼 ID で 1 回だけ。結果は name_results.jsonl。"""
