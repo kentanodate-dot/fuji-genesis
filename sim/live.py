@@ -262,7 +262,8 @@ class Live:
                 role = "勇者" if i == brave else ("英雄" if i in s.legends.heroes else ("転生者" if i in s.display_names else
                        ("王" if any(int(nn["leader"]) == i for nn in s.nations.list if nn["alive"]) else
                        ("コメント" if i in getattr(s, "viewer_names", {}) else ""))))
-                people.append({"id": f"S{N}-P{i}", "name": pname(s, i), "x": int(s.x[i]), "y": int(s.y[i]), "sp": SPECIES[int(s.species[i])]["name"],
+                act = self._people_act(i)
+                people.append({"act": act[0], "act_t": act[1], "id": f"S{N}-P{i}", "name": pname(s, i), "x": int(s.x[i]), "y": int(s.y[i]), "sp": SPECIES[int(s.species[i])]["name"],
                                "hp": round(float(s.hp[i]), 1), "hero": i in s.legends.heroes, "ug": int(s.ug[i] > 0), "sea": bool(s.aboard[i]),
                                "age": round(float(s.age[i]) / 360, 1), "role": role, "titles": titles.get(i, []),
                                "kills": int(s.kills[i])})
@@ -502,6 +503,27 @@ class Live:
             else:
                 nxt = time.monotonic()                     # 遅れたら追いつこうとしない（描画と負荷を守る）
         self.checkpoint()
+
+    def _people_act(self, i) -> tuple:
+        """画面に載せる人の直近の実際の行動（035-A）: 採集・狩りの数、空腹の減少（食事）の前回との差だけ。本体の計算は変えない。
+        ライブ用の有限の記録（画面に載る人だけ・保存しない）。行動が無ければ前の行動を世界の時刻つきで返す（画面が鮮度で消す）。"""
+        s = self.sim
+        rec = self.__dict__.setdefault("_pact", {})
+        cur = (int(s.gathered[i]), int(s.hunted[i]), float(s.hunger[i]))
+        old = rec.get(i)
+        kind, t = (old[3], old[4]) if old else (None, None)
+        if old:
+            if cur[1] > old[1]:
+                kind, t = "狩り", int(s.t)
+            elif cur[0] > old[0]:
+                kind, t = "採集", int(s.t)
+            elif cur[2] < old[2] - 0.05:
+                kind, t = "食事", int(s.t)
+        rec[i] = (*cur, kind, t)
+        if len(rec) > 3000:
+            for k in list(rec)[:1000]:
+                rec.pop(k, None)
+        return kind, t
 
     def participants(self) -> dict:
         """コメント参加者の名鑑（博物館用・公開してよい値だけ）: 全世代（亡くなった代も）の生涯・家族・出来事・職の変遷・転生の前後。

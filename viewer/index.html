@@ -387,12 +387,18 @@ function drawSprite(p, x, y, wx, wy, now) {
   if (base === "龍族") { ctx.fillStyle = "#c2483a"; ctx.fillRect(x - u, y - 3.8 * u, 0.6 * u, 0.8 * u); ctx.fillRect(x + 0.4 * u, y - 3.8 * u, 0.6 * u, 0.8 * u); }   // 角
   if (viewer || p.hero || p.id === follow) { ctx.strokeStyle = viewer ? "#ff7ab6" : "#f2c14e"; ctx.lineWidth = 1.5; ctx.strokeRect(x - 2 * u, y - 3.5 * u, 4 * u, 7 * u); }
   if (viewer) drawActBubble(p, x, y, u, now);
+  else if (p.act && cur && cur.t - p.act_t <= 60 && bubbleBudget-- > 0) drawActBubble(p, x, y, u * 0.8, now, p.act);   // 一般の住民（実際の採集・狩り・食事だけ・1 画面に最大 30）
 }
 const bubbleSeen = {};
-function drawActBubble(p, x, y, u, now) {                         // 頭上の行動のマーク（033-ADD）: 実際に記録された直近の行動だけ（世界の時刻で 60 以内）。台座つき・縁取り
-  const v = ((cur && cur.viewers) || []).find((q) => q.id === p.id), a = v && (v.acts || []).at(-1);
-  if (!a || (v.now_t - a.t) > 60) return;
-  const kind = (a.kinds || []).find((k) => ACT_ICON[k] && k !== "移動") || ((a.kinds || []).includes("移動") ? "移動" : null);
+let bubbleBudget = 30;
+function drawActBubble(p, x, y, u, now, generalKind) {                         // 頭上の行動のマーク（033-ADD）: 実際に記録された直近の行動だけ（世界の時刻で 60 以内）。台座つき・縁取り
+  let a, kind;
+  if (generalKind) { a = { t: p.act_t }; kind = generalKind; }
+  else {
+    const v = ((cur && cur.viewers) || []).find((q) => q.id === p.id); a = v && (v.acts || []).at(-1);
+    if (!a || (v.now_t - a.t) > 60) return;
+    kind = (a.kinds || []).find((k) => ACT_ICON[k] && k !== "移動") || ((a.kinds || []).includes("移動") ? "移動" : null);
+  }
   const ic = kind === "移動" ? "👣" : kind && ACT_ICON[kind];
   if (!ic) return;
   const key = p.id + "|" + a.t + "|" + kind;
@@ -769,7 +775,8 @@ function frame() {
   if (layers && $("tRel").checked) for (const g of (layers.religion || [])) { if (!inView(g.x, g.y)) continue; const [x, y] = toS(g.x, g.y); ctx.fillStyle = "#ffe08a"; ctx.font = "11px sans-serif"; ctx.fillText(`✦${g.god}`, x - 10, y - 8); }
   if ($("tShip").checked) { ctx.fillStyle = "#4fb3e8"; for (const sh of cur.ships) { const [wx, wy] = lerpPos(sh.id, sh, "ships"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy); ctx.beginPath(); ctx.moveTo(x, y - r * 2); ctx.lineTo(x + r * 1.5, y + r); ctx.lineTo(x - r * 1.5, y + r); ctx.fill(); } }
   if ($("tMon").checked) for (const m of cur.monsters) { if (!inView(m.x, m.y)) continue; const [x, y] = toS(m.x, m.y); ctx.fillStyle = m.kind === "ドラゴン" ? "#ff3b3b" : m.kind === "大海蛇" ? "#2ec4b6" : "#ff9f6b"; ctx.fillRect(x - r / 2, y - r / 2, r, r); }
-  const close = BC && view.s >= baseS * 2.5;                       // 寄った時は人をドット絵で（引きは点のまま）
+  const close = BC && view.s >= baseS * 2.5;
+  bubbleBudget = 30;                       // 寄った時は人をドット絵で（引きは点のまま）
   for (const p of cur.people) {
     const [wx, wy] = lerpPos(p.id, p, "people"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy);
     if (close) { drawSprite(p, x, y, wx, wy, now); continue; }
