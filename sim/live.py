@@ -65,6 +65,8 @@ def SPECIES_NAME(s, i):
 
 OBIT_CAUSE = {"寿命": "寿命", "餓死": "飢え", "病死": "病気", "戦死": "戦い", "魔物": "魔物の襲撃", "魔法の事故": "魔法の事故", "災害": "災害",
               "魔力の枯渇": "魔力の枯渇", "海難": "海の事故", "落盤": "落盤", "殺人": "殺人", "刑死": "刑罰"}   # 訃報の読み（死因 → 「〜で亡くなった」）
+REAL_S_PER_T = 1.0             # 現実の 6 分 = 創世暦 1 年（360）
+VIEWER_DEAD_SHOW_S = 3600      # 亡くなった人は現実の 1 時間で「コメントした人の今」から外す（ランキングの歴代には残る）
 VIEWER_MAX = 30                 # 観戦画面に出すコメントした人の数（新しい順）
 MAX_PEOPLE = 400                # 1 回の状態に載せる人（注目の人物）
 MAX_MONSTERS = 300
@@ -531,7 +533,12 @@ class Live:
         from .species import SPECIES
         N = s.season
         current = set(getattr(s, "viewer_of", {}).values())         # コメントした人ごとに今の代だけ（生まれ変わった前の代は出さない）
-        ids = [i for i in vn if i in current][-VIEWER_MAX:][::-1]
+        dead_wall = s.__dict__.setdefault("viewer_dead_wall", {})   # 亡くなった（と気づいた）現実の時刻
+        now = time.time()
+        for i in vn:
+            if not s.alive[i] and i not in dead_wall:          # 世界の時刻の差から現実の時刻へ（1 年 360 = 現実 6 分 → 世界の時刻 1 = 1 秒）
+                dead_wall[i] = now - max(0.0, float(s.t - s.died_t[i])) * REAL_S_PER_T
+        ids = [i for i in vn if i in current and (s.alive[i] or now - dead_wall.get(i, now) < VIEWER_DEAD_SHOW_S)][-VIEWER_MAX:][::-1]
         last = {}
         for e in reversed(s.events[-3000:]):                    # 最近の出来事（その人が関わった事件。出生・コメントは除く）
             p = e.get("person")
