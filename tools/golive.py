@@ -29,6 +29,7 @@ OPENAI_FILE = Path.home() / ".config/td-stream/secret.env"
 RTMP_BASE = "rtmp://a.rtmp.youtube.com/live2"
 OUT_SR = 48000
 CHUNK_S = 0.02
+RTMP_LOST_S = 20           # YouTube への接続がこの秒数切れていたら送出をつなぎ直す
 BGM_DIR = Path(__file__).resolve().parent.parent / "data/bgm"   # Kevin MacLeod（incompetech.com・CC BY 4.0。以前の配信と同じ曲）
 MUSIC_GAIN = 0.16          # BGM の大きさ（声の間はさらに 3 割に下げる）
 WEDDING = Path(__file__).resolve().parent.parent / "broadcast/assets/wedding.mp3"   # 自作の結婚式の曲（tools/make_wedding_bgm.py）
@@ -247,6 +248,28 @@ class Live(LR.Run):
             cmd = cmd[: i + 2] + ["--real"]                    # 時計はずらさない（--clock-offset を外す）
             kw["env"] = {**os.environ, "FG_HIMARI_REAL": "1", "OPENAI_API_KEY": key}
         super().start(name, cmd, **kw)
+
+    def watch(self):
+        """監督の 5 秒ごとの監視に、YouTube（RTMP）の接続の確認を足す（12/20 04:02 に接続だけ切れて 18 分止まった対策）。
+        FFmpeg は接続が切れても録画を続ける（tee の onfail=ignore）ので、プロセスの生死では気づけない。20 秒以上 1935 番の接続が無ければつなぎ直す。"""
+        super().watch()
+        if not self.rtmp or not self.alive("ffmpeg"):
+            return
+        try:
+            out = subprocess.run(["ss", "-tn", "state", "established", "( dport = :1935 )"], capture_output=True, text=True, timeout=5).stdout
+            ok = len(out.strip().splitlines()) > 1
+        except (OSError, subprocess.SubprocessError):
+            return
+        now = time.time()
+        if ok:
+            self._rtmp_lost = None
+            return
+        if getattr(self, "_rtmp_lost", None) is None:
+            self._rtmp_lost = now
+        elif now - self._rtmp_lost >= RTMP_LOST_S:
+            self.alert(f"YouTube への接続が {int(now - self._rtmp_lost)} 秒切れていた → 送出をつなぎ直す")
+            self._rtmp_lost = None
+            self.restart_ffmpeg()
 
     def start_rotation(self):
         self.rot = _NoRotation()
