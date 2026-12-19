@@ -70,6 +70,7 @@ VIEWER_DEAD_SHOW_S = 3600      # 亡くなった人は現実の 1 時間で「�
 COMMENT_GAP_T = 60              # 同じ人のコメントのお礼は世界の時刻で 60（現実 約 1 分）に 1 回
 ACT_KEEP = 15                   # 日常の行動は人ごとに直近 15 件だけ（ライブ用）
 VIEWER_MAX = 30                 # 観戦画面に出すコメントした人の数（新しい順）
+GENERAL_PEOPLE = 200            # 状態に載せる一般の住民の数（観戦画面のドット絵用）
 MAX_PEOPLE = 400                # 1 回の状態に載せる人（注目の人物）
 MAX_MONSTERS = 300
 
@@ -253,6 +254,9 @@ class Live:
         titles = {}
         for t_ in s.fantasy.titles:
             titles.setdefault(t_["person"], []).append(t_["title"])
+        alive_idx = np.flatnonzero(s.alive[:n])                         # 一般の住民も一部（寄った画面で暮らしが見えるように・033-2）。番号の間引きなので毎回ほぼ同じ人
+        step_ = max(1, alive_idx.size // GENERAL_PEOPLE)
+        notable += [int(i) for i in alive_idx[::step_][:GENERAL_PEOPLE]]
         for i in list(dict.fromkeys(notable))[:MAX_PEOPLE]:
             if 0 <= i < n and s.alive[i]:
                 role = "勇者" if i == brave else ("英雄" if i in s.legends.heroes else ("転生者" if i in s.display_names else

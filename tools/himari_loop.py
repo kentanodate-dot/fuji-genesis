@@ -12,6 +12,49 @@ from pathlib import Path
 from himari.commentator import Himari, aivis_voice, openai_llm
 
 
+AMBIENT_S = 80                                         # 何も話さない時間がこれを超えたら、世界の様子を短く解説（033-4・定型・費用なし）
+
+
+def _read(p: Path):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def ambient(live: Path, k: int, hist: dict) -> str | None:
+    """平穏な時の解説。実際の state・stats・参加者の記録だけから作る（変化が無ければ誇張しない）。話題は順番に回す。"""
+    st, stats, parts = _read(live / "state.json"), _read(live / "stats.json") or {}, _read(live / "participants.json") or {}
+    if not st:
+        return None
+    sts = sorted(st.get("settlements") or [], key=lambda x: -x.get("pop", 0))
+    nations = stats.get("nations") or []
+    alive = [r for r in parts.get("people", []) if r.get("alive")]
+    topics = []
+    prev = hist.get("pop")
+    diff = "" if prev is None else (f"少し前より{st['pop'] - prev:+d}人。" if st["pop"] != prev else "人の数はあまり変わっていないね。")
+    topics.append(f"今は創世{int(st['year'])}年。人口は{st['pop']}人、集落は{len(sts)}、国は{len(nations)}つだよ。{diff}")
+    if sts:
+        top = sts[0]
+        topics.append(f"いちばん大きい集落は{top['name']}で、{top['pop']}人が暮らしてるよ。")
+    if alive:
+        r = alive[k % len(alive)]
+        where = r.get("settlement") or "旅の途中"
+        job = r.get("job") if r.get("job") and r.get("job") != "なし" else "まだ仕事なし"
+        fam = f"{r['spouse']['name']}と結婚していて、" if r.get("spouse") else ""
+        topics.append(f"{r['name']}さんは今、{where}にいるよ。{fam}{job}。{r.get('age', 0):.0f}歳。")
+    if nations:
+        n_ = max(nations, key=lambda x: x.get("pop", 0))
+        topics.append(f"{n_['name']}は{n_.get('pop', 0)}人、{n_.get('settlements', 0)}つの集落をまとめる{n_.get('gov', '')}の国だよ。")
+    topics.append("コメントすると、あなたの名前の人が富士山から生まれるよ。亡くなっても、また書けば生まれ変われるよ。")
+    hist["pop"] = st["pop"]
+    text = topics[k % len(topics)]
+    if text == hist.get("last"):
+        text = topics[(k + 1) % len(topics)]
+    hist["last"] = text
+    return text
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--live", required=True)
@@ -42,6 +85,7 @@ def main():
     h = Himari(Path(a.out), rosters_fn=rosters, name_fn=name_fn, clock=lambda: time.time() + a.clock_offset, world=world,
                llm=openai_llm() if a.real else None, voice=aivis_voice if a.real else None)
     k = 0
+    amb_k, amb_hist = 0, {}
     while True:
         try:
             r = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{a.port}/api/events?after={h.cursor}", timeout=10).read())
@@ -56,6 +100,13 @@ def main():
                     h.announce(m["text"], m["key"])
                 except (ValueError, KeyError):
                     pass
+        last = _read(Path(a.out) / "commentary.json")
+        quiet = time.time() - ((last or {}).get("line") or {}).get("t", 0)
+        if a.real and not h.queue and quiet >= AMBIENT_S:    # 静かな時の解説（本番だけ）
+            txt = ambient(live, amb_k, amb_hist)
+            amb_k += 1
+            if txt:
+                h.announce(txt, f"amb-{int(time.time())}")
         h.speak()
         k += 1
         if k % 120 == 0 and not a.real:                               # 30 分ごとに模擬のコメント

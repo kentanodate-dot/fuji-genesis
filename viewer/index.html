@@ -41,13 +41,15 @@
   #song { display:none; }
   #viewers .v { padding:4px 0; border-bottom:1px solid var(--line); line-height:1.45; }
   #viewers .v b { color:var(--accent); } #viewers .v.dead { opacity:.55; } #viewers .v .d { color:var(--dim); font-size:12px; }
-  #flow, #bigcard, #dayclock { display:none; }
+  #flow, #bigcard, #dayclock, #cam { display:none; }
+  body.bc #cam { display:block; position:absolute; left:14px; bottom:96px; padding:3px 10px; border-radius:12px; background:#0b1016cc; color:#cfe0ff;
+    font-size:13px; pointer-events:none; max-width:420px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   body.bc #dayclock { display:block; position:absolute; right:336px; bottom:2px; width:270px; height:90px; pointer-events:none; }
   #dcv { width:270px; height:90px; display:block; }
   #dctext { position:absolute; left:0; right:0; bottom:0px; text-align:center; font-size:31px; font-weight:900; letter-spacing:.2em;
             -webkit-text-stroke:5px #0b1016; paint-order:stroke fill; }
   #dctext.day { color:#ffe27a; } #dctext.night { color:#cfe0ff; } #dctext.stale { color:#8a96a3; font-size:16px; letter-spacing:0; }
-  body.bc #flow { display:block; position:absolute; left:0; width:calc(100% - 320px); top:112px; height:132px; overflow:hidden; pointer-events:none; }
+  body.bc #flow { display:block; position:absolute; left:0; width:calc(100% - 320px); top:132px; height:132px; overflow:hidden; pointer-events:none; }
   #flow .f { position:absolute; left:100%; white-space:nowrap; font-size:21px; font-weight:800; color:#fff;
              -webkit-text-stroke:5px #0b1016; paint-order:stroke fill; text-shadow:0 2px 4px #000a; will-change:transform; }
   #flow .c-w { color:#ffffff; } #flow .c-y { color:#ffe066; } #flow .c-p { color:#ff9ccf; } #flow .c-r { color:#ff6b5b; }
@@ -59,11 +61,12 @@
   #bigcard .k { font-size:15px; color:var(--bc, #ff9ccf); font-weight:700; letter-spacing:.1em; }
   #bigcard .h { font-size:28px; font-weight:800; margin:4px 0 6px; } #bigcard .b { font-size:16px; line-height:1.6; } #bigcard .d { color:var(--dim); font-size:13px; }
   #invite { display:none; }
+  #invite small { display:block; font-size:15px; font-weight:700; letter-spacing:.02em; margin-top:1px; opacity:.85; }
   body.bc #invite { display:block; position:absolute; left:calc((100% - 320px) / 2); transform:translateX(-50%); top:50px; white-space:nowrap;
     padding:8px 22px; border-radius:30px; background:linear-gradient(90deg,#ff7ab6,#ffb36b); color:#1a0d14; font-size:26px; font-weight:800;
     box-shadow:0 3px 12px #0009; pointer-events:none; animation:inv 2.4s ease-in-out infinite; }
   @keyframes inv { 0%,100% { transform:translateX(-50%) scale(1); } 50% { transform:translateX(-50%) scale(1.04); } }
-  #vcard { position:absolute; left:14px; top:108px; width:340px; padding:10px 14px; border-radius:8px; background:#0b1016e6; border:1px solid var(--accent);
+  #vcard { position:absolute; left:14px; top:270px; width:340px; padding:10px 14px; border-radius:8px; background:#0b1016e6; border:1px solid var(--accent);
            font-size:14px; line-height:1.6; pointer-events:none; }
   #vcard .t { color:var(--accent); font-weight:700; font-size:17px; } #vcard .d { color:var(--dim); font-size:12px; }
   body.bc #song { display:block; position:absolute; right:10px; top:18px; width:300px; font-size:11px; color:#c9d4e0 !important; background:#0b1016d9; border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); text-align:right; pointer-events:none; }
@@ -82,9 +85,10 @@
 <div id="song"></div>
 <div id="vcard" hidden></div>
 <div id="flow"></div>
+<div id="cam"></div>
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
-<div id="invite">💬 コメントすると、あなたの名前の人が富士山から生まれるよ！</div>
+<div id="invite">💬 コメントすると、あなたの名前の人が富士山から生まれるよ！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生 ／ 生きている間は1人だけ</small></div>
 <div class="bar">
   <h1>富士創世記</h1>
   <span><span class="k">期</span> <span class="v" id="season">-</span></span>
@@ -365,6 +369,42 @@ function vLine(v) {                                              // コメント
   }
   return parts.join("・");
 }
+// ---- 人が暮らす画面（033-2）: 種族ごとの色の小さなドット絵。動いている時だけ足を動かす。参加者には実際の行動のアイコン（記録のある行動だけ）
+const SP_COLOR = { "人間": ["#f1c9a5", "#4f7cc9"], "獣人": ["#c98a4b", "#8a5a2b"], "エルフ": ["#f5e1c8", "#3f9e5a"], "ドワーフ": ["#e0a98a", "#9c5a2e"],
+  "魔族": ["#b49ad8", "#5b2f7a"], "龍族": ["#9fd0a0", "#c2483a"], "不死族": ["#d9dde2", "#56606b"] };
+const ACT_ICON = { "採集": "🌿", "狩り": "🏹", "食事": "🍖", "生産": "🔨", "研究": "📖", "戦闘": "⚔", "商業": "💰", "統率": "🚩", "魔法": "✨", "技術": "💡", "交流": "💬", "移住": "🏠", "航海": "⛵", "地下": "⛏" };
+const lastPos = {};
+function drawSprite(p, x, y, wx, wy, now) {
+  const base = Object.keys(SP_COLOR).find((k) => (p.sp || "").includes(k)) || "人間", [skin, cloth] = SP_COLOR[base];
+  const lp = lastPos[p.id], moving = lp && Math.hypot(lp[0] - wx, lp[1] - wy) > 0.002; lastPos[p.id] = [wx, wy];
+  const u = Math.max(2.5, Math.min(7, view.s / 1.6)), step = moving ? Math.floor(now / 180) % 2 : 0, viewer = p.role === "コメント";
+  ctx.fillStyle = "#0008"; ctx.fillRect(x - 2 * u, y + 3 * u, 4 * u, u);                                   // 影
+  ctx.fillStyle = cloth; ctx.fillRect(x - 1.5 * u, y - u, 3 * u, 3 * u);                                   // 体
+  ctx.fillStyle = "#3a2a20"; ctx.fillRect(x - 1.5 * u + (step ? u : 0), y + 2 * u, u, u); ctx.fillRect(x + 0.5 * u - (step ? u : 0), y + 2 * u, u, u);   // 足（歩く）
+  ctx.fillStyle = skin; ctx.fillRect(x - u, y - 3 * u, 2 * u, 2 * u);                                      // 頭
+  if (base === "エルフ" || base === "魔族") { ctx.fillRect(x - 1.6 * u, y - 2.6 * u, 0.6 * u, 0.6 * u); ctx.fillRect(x + u, y - 2.6 * u, 0.6 * u, 0.6 * u); }   // 耳
+  if (base === "龍族") { ctx.fillStyle = "#c2483a"; ctx.fillRect(x - u, y - 3.8 * u, 0.6 * u, 0.8 * u); ctx.fillRect(x + 0.4 * u, y - 3.8 * u, 0.6 * u, 0.8 * u); }   // 角
+  if (viewer || p.hero || p.id === follow) { ctx.strokeStyle = viewer ? "#ff7ab6" : "#f2c14e"; ctx.lineWidth = 1.5; ctx.strokeRect(x - 2 * u, y - 3.5 * u, 4 * u, 7 * u); }
+  if (viewer) {                                                                                           // 実際の直近の行動（世界の時刻で 60 以内）
+    const v = ((cur && cur.viewers) || []).find((q) => q.id === p.id), a = v && (v.acts || []).at(-1);
+    if (a && (v.now_t - a.t) <= 60) { const ic = (a.kinds || []).map((k) => ACT_ICON[k]).find(Boolean); if (ic) { ctx.font = `${Math.round(5 * u)}px sans-serif`; ctx.fillText(ic, x + 2 * u, y - 3 * u); } }
+  }
+}
+function drawNight(now) {                                         // 昼夜の時計と同じ位相で地図を暗く、夜は集落に灯り（演出。データは変えない）
+  if (!cur || cur.day_phase === undefined) return;
+  const age = (performance.now() - curAt) / 1000, ph = (cur.day_phase + Math.min(age, 3) / (cur.day_period_s || 120)) % 1;
+  const dark = Math.max(0, 0.5 - 0.5 * Math.cos(2 * Math.PI * ph)) * 0.42;
+  if (dark < 0.01) return;
+  ctx.fillStyle = `rgba(8,14,40,${dark})`; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.globalCompositeOperation = "lighter";
+  for (const st of cur.settlements) {
+    const [x, y] = toS(st.x, st.y); if (x < -60 || y < -60 || x > cv.width + 60 || y > cv.height + 60) continue;
+    const rad = Math.max(6, Math.sqrt(st.pop) * view.s * 0.9), g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(255,190,90,${dark * 1.4})`); g.addColorStop(1, "rgba(255,190,90,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
 function drawViewerPins(now) {                                   // コメントした人: 地図の上に名前つきの目印（いつも出す）。画面の外なら端に矢印
   const r0 = window.devicePixelRatio || 1;
   const aw = BC ? cv.width - BC_COL * r0 : cv.width, pad = 14 * r0, top = 46 * r0, bottom = cv.height - 70 * r0;
@@ -465,7 +505,7 @@ async function pollEvents() {
     if (evLoaded && recent) flowPush(e);                                                             // 流れる速報（読み込み直後の古い事件は出さない）
     if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報"].includes(e.type)) {
       cardPush(e);                                                                                    // 大きなカード
-      if (e.x !== undefined) { target = { x: e.x, y: e.y }; targetUntil = performance.now() + 12000; }
+      if (e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + 12000; }
       if (e.type === "参戦" && e.alive !== false && cur) { follow = String(e.person); viewerFollow = true; }
       if (e.type === "訃報" && follow === String(e.person)) { follow = null; viewerFollow = false; }
     }
@@ -475,7 +515,7 @@ async function pollEvents() {
     }
     if (e.level >= 3 && evLoaded && recent) {
       banner(e.text);                                       // 速報（転生速報・世界初など）
-      if ($("tAuto").checked && e.x !== undefined) { target = { x: e.x, y: e.y }; targetUntil = performance.now() + 12000; }   // 自動切替
+      if ($("tAuto").checked && e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + 12000; }   // 自動切替
     }
   }
   evLoaded = true;
@@ -492,7 +532,7 @@ function updateBar() {
   ph.className = "phase" + (cur.phase === "平時" ? "" : " end");
 }
 function updatePeople() {
-  const ppl = cur.people.slice(0, 14);
+  const ppl = cur.people.filter((p) => p.role || p.hero || (p.titles && p.titles.length)).slice(0, 14);   // 注目の人物だけ（一般の住民は除く）
   $("people").innerHTML = ppl.length ? ppl.map((p) => `<div class="who" data-id="${p.id}">${p.hero ? "★ " : ""}${esc(p.name || p.id)}<span class="role">${esc(p.role || "")}${p.titles && p.titles.length ? "・" + esc(p.titles.join("・")) : ""}</span></div>`).join("") : '<div class="k">まだいない</div>';
   for (const d of document.querySelectorAll(".who")) d.onclick = () => { follow = d.dataset.id; showCard(); };
   showCard();
@@ -557,30 +597,63 @@ function lerpPos(id, b, key) {
   const k = Math.min(1, (performance.now() - curAt) / 10000);
   return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k];
 }
-let frames = 0, fpsAt = performance.now(), autoPick = 0;
+let frames = 0, fpsAt = performance.now(), autoPick = 0, lastCam = "";
+// ---- 自動カメラ（GPT_TASK:033-1）: 全体 → 集落 → 参加者 → 人物 → 全体 を 15〜30 秒ごと。事件・参加者の追跡が割り込む。実際の位置だけを映す
+const SHOT_S = 20000, ZOOM = { all: 1, settle: 3.5, viewer: 5, person: 4.5, event: 4 };
+let shot = null, shotK = 0, camLabel = "";
+function nextShot(now) {
+  const order = ["all", "settle", "viewer", "person", "settle", "viewer"];
+  for (let k = 0; k < order.length; k++) {
+    const kind = order[(shotK + k) % order.length];
+    if (kind === "all") { shotK += k + 1; return { kind, x: null, y: null, z: ZOOM.all, until: now + 15000, label: "世界の全体" }; }
+    if (kind === "settle" && cur.settlements.length) {
+      const sts = cur.settlements.slice().sort((a, b) => b.pop - a.pop).slice(0, 8), st = sts[Math.floor(Math.random() * sts.length)];
+      shotK += k + 1; return { kind, x: st.x, y: st.y, z: ZOOM.settle, until: now + SHOT_S, label: `${st.name}（${st.pop}人）` };
+    }
+    if (kind === "viewer") {
+      const vs = cur.people.filter((p) => p.role === "コメント");
+      if (vs.length) { const p = vs[Math.floor(Math.random() * vs.length)]; shotK += k + 1; return { kind, id: p.id, z: ZOOM.viewer, until: now + 25000, label: `${p.name} さん（コメント参加者）` }; }
+    }
+    if (kind === "person" && cur.people.length) {
+      const p = cur.people[Math.floor(Math.random() * cur.people.length)];
+      shotK += k + 1; return { kind, id: p.id, z: ZOOM.person, until: now + SHOT_S, label: `${p.name}${p.role ? "（" + p.role + "）" : ""}` };
+    }
+  }
+  shotK++; return { kind: "all", z: 1, until: now + 15000, label: "世界の全体" };
+}
+function director(now) {                                           // 注目の位置と寄り方を返す（優先: 参加者の追跡 > 事件 > 通常の巡回）
+  if (follow && viewerFollow) { const p = cur.people.find((q) => q.id === follow); if (p) { camLabel = `${p.name} さんを追跡中`; return [lerpPos(p.id, p, "people"), ZOOM.viewer]; } }
+  if (target && now < targetUntil) { camLabel = target.label || "事件の現場"; return [[target.x, target.y], ZOOM.event]; }
+  if (!shot || now > shot.until) shot = nextShot(now);
+  camLabel = shot.label;
+  if (shot.id) { const p = cur.people.find((q) => q.id === shot.id); if (!p) { shot = null; return [null, 1]; } return [lerpPos(p.id, p, "people"), shot.z]; }
+  return [shot.x === null ? null : [shot.x, shot.y], shot.z];
+}
 function frame() {
   frames++; drawn++;
   const now = performance.now();
   if (now - fpsAt > 1000) { $("fps").textContent = `${frames} fps`; frames = 0; fpsAt = now; }
   ctx.fillStyle = "#0b1016"; ctx.fillRect(0, 0, cv.width, cv.height);
-  let focus = null;
-  if (follow && cur) { const p = cur.people.find((q) => q.id === follow); if (p) focus = lerpPos(p.id, p, "people"); }
+  let focus = null, wantZ = 1;
+  if (BC && cur && $("tAuto").checked) { [focus, wantZ] = director(now); }
+  else if (follow && cur) { const p = cur.people.find((q) => q.id === follow); if (p) focus = lerpPos(p.id, p, "people"); }
   else if (target && now < targetUntil) focus = [target.x, target.y];
   else if ($("tAuto").checked && cur && cur.people.length && now - autoPick > 30000) {   // 何もない時は注目の人物を順に映す
     autoPick = now; const p = cur.people[Math.floor(Math.random() * cur.people.length)]; target = { x: p.x, y: p.y }; targetUntil = now + 15000;
   }
   if (BC) {                                                        // 配信用: 追っている間は寄り、終わったら元の大きさへ
-    const want = viewerFollow && follow ? baseS * FOLLOW_ZOOM : baseS;
+    const want = baseS * wantZ;
     if (Math.abs(view.s - want) > 1e-3) {
       const r0 = window.devicePixelRatio || 1, aw0 = cv.width - BC_COL * r0;
       const cx = view.x + aw0 / view.s / 2, cy = view.y + cv.height / view.s / 2;
-      view.s += (want - view.s) * 0.04;
+      view.s += (want - view.s) * 0.02;                                // ゆっくり寄る・引く
       view.x = cx - aw0 / view.s / 2; view.y = cy - cv.height / view.s / 2;
     }
     if (viewerFollow && follow && !(cur.people || []).some((q) => q.id === follow)) { follow = null; viewerFollow = false; }   // 亡くなった・載っていない
   }
+  if (!focus && BC && cur && $("tAuto").checked) focus = [W / 2, W / 2];                     // 全体: 地図の真ん中
   if (focus) { const r = window.devicePixelRatio || 1, aw = BC ? cv.width - BC_COL * r : cv.width;
-    const tx = focus[0] - aw / view.s / 2, ty = focus[1] - cv.height / view.s / 2; view.x += (tx - view.x) * 0.05; view.y += (ty - view.y) * 0.05; }
+    const tx = focus[0] - aw / view.s / 2, ty = focus[1] - cv.height / view.s / 2; view.x += (tx - view.x) * 0.03; view.y += (ty - view.y) * 0.03; }
   ctx.imageSmoothingEnabled = false;
   const [ox, oy] = toS(0, 0), sz = W * view.s;
   if (terrain) ctx.drawImage(terrain, ox, oy, sz, sz);
@@ -588,6 +661,7 @@ function frame() {
   if (cur && $("tDens").checked) { ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.85; ctx.drawImage(dens, ox, oy, sz, sz); ctx.globalAlpha = 1; }
   if (layers && ($("tMana").checked || $("tRes").checked)) { ctx.imageSmoothingEnabled = true; ctx.drawImage(lay, ox, oy, sz, sz); }
   if (!cur) { requestAnimationFrame(frame); return; }
+  if (BC) drawNight(now);                                          // 地図だけ暗く（人・集落の印はその上に描く）
   const inView = (x, y) => { const [sx, sy] = toS(x, y); return sx > -40 && sy > -40 && sx < cv.width + 40 && sy < cv.height + 40; };
   const r = Math.max(1.5, view.s * 0.9);
   if (stats && $("tRoad").checked) {
@@ -599,7 +673,7 @@ function frame() {
   if (layers && $("tRes").checked) for (const o of (layers.ores || [])) { if (!inView(o.x, o.y)) continue; const [x, y] = toS(o.x, o.y); ctx.fillStyle = o.deep ? "#8a6d3b" : "#e0b050"; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
   for (const st of cur.settlements) {
     if (!inView(st.x, st.y)) continue;
-    const [x, y] = toS(st.x, st.y), rad = Math.max(2, Math.sqrt(st.pop) * view.s * 0.35);
+    const [x, y] = toS(st.x, st.y), rad = Math.min(BC ? 12 : 1e9, Math.max(2, Math.sqrt(st.pop) * view.s * 0.35));   // 寄っても人を隠さない大きさまで
     const hk = st.nation ? Number(String(st.nation).split("-N")[1]) + 7 : Number(String(st.id).split("-ST")[1]);   // 勢力の色（sim/png.py と同じ式）
     ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = `hsla(${(hk * 137.508) % 360},75%,58%,0.85)`; ctx.fill();
     ctx.lineWidth = 1.5; ctx.strokeStyle = st.ug ? "#b48cff" : st.port ? "#4fb3e8" : "#f2f2f2"; ctx.stroke();
@@ -611,11 +685,15 @@ function frame() {
   if (layers && $("tRel").checked) for (const g of (layers.religion || [])) { if (!inView(g.x, g.y)) continue; const [x, y] = toS(g.x, g.y); ctx.fillStyle = "#ffe08a"; ctx.font = "11px sans-serif"; ctx.fillText(`✦${g.god}`, x - 10, y - 8); }
   if ($("tShip").checked) { ctx.fillStyle = "#4fb3e8"; for (const sh of cur.ships) { const [wx, wy] = lerpPos(sh.id, sh, "ships"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy); ctx.beginPath(); ctx.moveTo(x, y - r * 2); ctx.lineTo(x + r * 1.5, y + r); ctx.lineTo(x - r * 1.5, y + r); ctx.fill(); } }
   if ($("tMon").checked) for (const m of cur.monsters) { if (!inView(m.x, m.y)) continue; const [x, y] = toS(m.x, m.y); ctx.fillStyle = m.kind === "ドラゴン" ? "#ff3b3b" : m.kind === "大海蛇" ? "#2ec4b6" : "#ff9f6b"; ctx.fillRect(x - r / 2, y - r / 2, r, r); }
+  const close = BC && view.s >= baseS * 2.5;                       // 寄った時は人をドット絵で（引きは点のまま）
   for (const p of cur.people) {
     const [wx, wy] = lerpPos(p.id, p, "people"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy);
+    if (close) { drawSprite(p, x, y, wx, wy, now); continue; }
+    if (BC && !p.role && !p.hero) continue;                        // 引きの画面では一般の住民は描かない（点が多すぎる）
     ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, 7); ctx.fillStyle = p.id === follow ? "#fff" : p.hero ? "#f2c14e" : "#9fd3ff"; ctx.fill();
     if ((view.s >= 3 || p.id === follow) && p.name) { ctx.font = "11px sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(p.name, x + 5, y - 4); }
   }
+  if (BC) { const t = camLabel ? "🎥 " + camLabel : ""; if (t !== lastCam) { $("cam").textContent = t; lastCam = t; } }
   drawViewerPins(now);
   if ($("tBattle").checked) {
     const blink = (Math.sin(now / 200) + 1) / 2;
