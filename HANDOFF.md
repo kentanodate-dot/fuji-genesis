@@ -1,4 +1,9 @@
 # 本番配信（2026-12-18 11:32 JST 送出開始・19:36 JST 公開ライブ開始）— まずここを読む
+- **12/19 08:40 の最新**: 公開中は Part02 https://www.youtube.com/watch?v=LdhlaGQCmEQ（07:11〜）。Part01 Blp_oCO-fYs は complete。次の切替は systemd タイマー fuji-yt-rotate2（12/19 18:50 JST・tools/yt_rotate.py）
+- タイトル・説明・サムネイルは broadcast/yt_meta.py（GPT_TASK:028 の形式・GPT 制作のサムネイル broadcast/assets/thumbnail.jpg）。切替のたびに自動で設定
+- 029・028-3（89f3e09）: 流れる速報（viewer の #flow・最大 4 レーン）・大きなカード（結婚/出産/就職/転職/昇進/参戦/生涯）・自作の結婚式 BGM（broadcast/assets/wedding.mp3・tools/make_wedding_bgm.py・golive の Voice.wedding_watch でフェード）・コメントした人のランキング（state.json の viewer_rank）。sim/combat.py の戦闘の記録に参加者 people を追加（結果は変えない）。sim/live.py viewer_watch が差分で事件を出す
+- 博物館: https://museum.128.22.162.32.sslip.io（fuji-museum・127.0.0.1:8841・Caddy はオーナーが sudo で追加済み）。第1期が終わるまで空
+- 未実装: 名場面ショート（028-3）・日常の行動の速報（本体に人の「今の行動」の状態が無いので出していない）
 - **公開中: https://www.youtube.com/watch?v=Blp_oCO-fYs**（シマリス チャンネル・public・live。19:36:09 JST 開始。API で作った枠。視聴ページで isLiveNow:true を確認）
 - 書き込み認証（scope youtube、オーナー承認 12/18）: `tools/yt_auth.py` → `~/.config/fuji-genesis/youtube_write.json`（0600・秘密は出さない）。開始は `tools/yt_start.py <枠ID>`（ready/testing → live）
 - 配信の画面（12/18 20:30 ユーザー指示）: ?hb=1（監督の画面）は配信用の配置。地図は右の列 320px を除いた横幅いっぱい、集計は右上、ひまりの立ち絵（viewer/chr、OpenTTD 配信と同じ）は右下で話す間は口が動く。19:46 に fuji-live を再起動して反映（世界は --resume で継続）
