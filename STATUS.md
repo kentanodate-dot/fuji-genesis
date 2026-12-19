@@ -10,6 +10,7 @@
 - 031-B（ef00e5b）: 博物館の参加者名鑑 #participants・#participant/<id>（/api/participants・/api/participant/<id>。本体が live の participants.json を 1 分ごとに書く）。転生の前後は viewer_prev（12/19 18:13 以降の転生から）
 - 032（d79b8bb）: コメントへのひまりのお礼（初参加/転生「そろそろ転生の準備はできた？」・生きている人「まだこの世界で生きているよ」）、同じ人は 60 秒に 1 回、投稿者は HMAC の鍵で識別し生きている間は新しく生まれない
 - **シーズン1のバランスの変更（a1e9492・12/20 プロデューサー承認）**: 結婚は 2 人とも子を作れる年齢の時だけ（life.fertile）、参加者は結婚 10 倍・毎回出会い（VIEWER_MARRY_X）、参加者の夫婦の出産 3 倍（VIEWER_FERT_X・settle.py）、参加者は空腹 10 で食べる（VIEWER_EAT_AT）。戻す時は tag before-s1-balance-20261220
+- 033（bbbb6c2）: viewer の自動カメラ director()（全体→集落→参加者→人物 20 秒前後・事件と参加者の追跡が割り込み・寄りはゆっくり）、寄った時の drawSprite（種族の色・歩く足・参加者の行動アイコン）、drawNight（day_phase で地図を暗く・集落の灯り）、#cam（今映しているもの）、参加ルールの小さな案内。sim/live.py は一般の住民 200 人を state の people に（GENERAL_PEOPLE）。tools/himari_loop.py の ambient（80 秒話さない時に世界・集落・参加者・国・参加方法を順に）
 - 031-E（次クールのバランス）は保留（GPT_DECISION:031-E-HOLD）。残り: 031-B（博物館の参加者名鑑）・031-D（実配信の検証）
 - 未実装: 日常の行動の速報（本体に人の「今の行動」の状態が無いので出していない）
 - **公開中: https://www.youtube.com/watch?v=Blp_oCO-fYs**（シマリス チャンネル・public・live。19:36:09 JST 開始。API で作った枠。視聴ページで isLiveNow:true を確認）
