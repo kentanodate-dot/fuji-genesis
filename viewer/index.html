@@ -36,7 +36,7 @@
   body.bc #side { right:10px; top:50px; width:300px; max-height:390px; }
   body.bc #fps, body.bc #toggleSide { display:none; }
   body.bc #ticker { right:320px; }
-  body.bc #sub { left:calc((100% - 320px) / 2); bottom:96px; font-size:20px; max-width:calc(100% - 360px); }
+  body.bc #sub { left:50%; bottom:96px; font-size:20px; max-width:400px; }   /* 縦型（中央の切り抜き 約 405px）にも収まる */
   #himari { display:none; }
   #song { display:none; }
   #viewers .v { padding:4px 0; border-bottom:1px solid var(--line); line-height:1.45; }
@@ -44,7 +44,7 @@
   #flow, #bigcard, #dayclock, #cam { display:none; }
   body.bc #cam { display:block; position:absolute; left:14px; bottom:96px; padding:3px 10px; border-radius:12px; background:#0b1016cc; color:#cfe0ff;
     font-size:13px; pointer-events:none; max-width:420px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  body.bc #dayclock { display:block; position:absolute; right:336px; bottom:2px; width:270px; height:90px; pointer-events:none; }
+  body.bc #dayclock { display:block; position:absolute; left:calc(50% - 135px); bottom:2px; width:270px; height:90px; pointer-events:none; }
   #dcv { width:270px; height:90px; display:block; }
   #dctext { position:absolute; left:0; right:0; bottom:0px; text-align:center; font-size:31px; font-weight:900; letter-spacing:.2em;
             -webkit-text-stroke:5px #0b1016; paint-order:stroke fill; }
@@ -61,9 +61,9 @@
   #bigcard .k { font-size:15px; color:var(--bc, #ff9ccf); font-weight:700; letter-spacing:.1em; }
   #bigcard .h { font-size:28px; font-weight:800; margin:4px 0 6px; } #bigcard .b { font-size:16px; line-height:1.6; } #bigcard .d { color:var(--dim); font-size:13px; }
   #invite { display:none; }
-  #invite small { display:block; font-size:15px; font-weight:700; letter-spacing:.02em; margin-top:1px; opacity:.85; }
-  body.bc #invite { display:block; position:absolute; left:calc((100% - 320px) / 2); transform:translateX(-50%); top:50px; white-space:nowrap;
-    padding:8px 22px; border-radius:30px; background:linear-gradient(90deg,#ff7ab6,#ffb36b); color:#1a0d14; font-size:26px; font-weight:800;
+  #invite small { display:block; font-size:13px; font-weight:700; letter-spacing:.02em; margin-top:1px; opacity:.85; }
+  body.bc #invite { display:block; position:absolute; left:50%; transform:translateX(-50%); top:46px; white-space:normal; width:400px; text-align:center; line-height:1.3;
+    padding:6px 14px; border-radius:18px; background:linear-gradient(90deg,#ff7ab6,#ffb36b); color:#1a0d14; font-size:23px; font-weight:800;
     box-shadow:0 3px 12px #0009; pointer-events:none; animation:inv 2.4s ease-in-out infinite; }
   @keyframes inv { 0%,100% { transform:translateX(-50%) scale(1); } 50% { transform:translateX(-50%) scale(1.04); } }
   #vcard { position:absolute; left:14px; top:270px; width:340px; padding:10px 14px; border-radius:8px; background:#0b1016e6; border:1px solid var(--accent);
@@ -88,7 +88,7 @@
 <div id="cam"></div>
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
-<div id="invite">💬 コメントすると、あなたの名前の人が富士山から生まれるよ！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生 ／ 生きている間は1人だけ</small></div>
+<div id="invite">💬 コメントすると<br>あなたの名前の人が富士山に誕生！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生<br>生きている間は1人だけ</small></div>
 <div class="bar">
   <h1>富士創世記</h1>
   <span><span class="k">期</span> <span class="v" id="season">-</span></span>
@@ -666,7 +666,7 @@ function frame() {
     if (viewerFollow && follow && !(cur.people || []).some((q) => q.id === follow)) { follow = null; viewerFollow = false; }   // 亡くなった・載っていない
   }
   if (!focus && BC && cur && $("tAuto").checked) focus = [W / 2, W / 2];                     // 全体: 地図の真ん中
-  if (focus) { const r = window.devicePixelRatio || 1, aw = BC ? cv.width - BC_COL * r : cv.width;
+  if (focus) { const r = window.devicePixelRatio || 1, aw = BC ? cv.width : cv.width;      // 配信用は画面の真ん中に（縦型＝中央の切り抜きでも映る）
     const tx = focus[0] - aw / view.s / 2, ty = focus[1] - cv.height / view.s / 2; view.x += (tx - view.x) * 0.03; view.y += (ty - view.y) * 0.03; }
   ctx.imageSmoothingEnabled = false;
   const [ox, oy] = toS(0, 0), sz = W * view.s;
