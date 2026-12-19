@@ -1,4 +1,5 @@
 # 本番配信（2026-12-18 11:32 JST 送出開始・19:36 JST 公開ライブ開始）— まずここを読む
+- **12/20 06:40**: 公開中は Part04 https://www.youtube.com/watch?v=jG1T1jncmwc（06:31〜）。Part03 は complete・博物館に出生 827・死亡 632 つきで掲載。次の切替は未予約（約 18:30・プロデューサーの承認が要る）
 - **12/19 08:40 の最新**: 公開中は Part02 https://www.youtube.com/watch?v=LdhlaGQCmEQ（07:11〜）。Part01 Blp_oCO-fYs は complete。次の切替は systemd タイマー fuji-yt-rotate2（12/19 18:50 JST・tools/yt_rotate.py）
 - タイトル・説明・サムネイルは broadcast/yt_meta.py（GPT_TASK:028 の形式・GPT 制作のサムネイル broadcast/assets/thumbnail.jpg）。切替のたびに自動で設定
 - 029・028-3（89f3e09）: 流れる速報（viewer の #flow・最大 4 レーン）・大きなカード（結婚/出産/就職/転職/昇進/参戦/生涯）・自作の結婚式 BGM（broadcast/assets/wedding.mp3・tools/make_wedding_bgm.py・golive の Voice.wedding_watch でフェード）・コメントした人のランキング（state.json の viewer_rank）。sim/combat.py の戦闘の記録に参加者 people を追加（結果は変えない）。sim/live.py viewer_watch が差分で事件を出す
@@ -11,6 +12,7 @@
 - 032（d79b8bb）: コメントへのひまりのお礼（初参加/転生「そろそろ転生の準備はできた？」・生きている人「まだこの世界で生きているよ」）、同じ人は 60 秒に 1 回、投稿者は HMAC の鍵で識別し生きている間は新しく生まれない
 - **シーズン1のバランスの変更（a1e9492・12/20 プロデューサー承認）**: 結婚は 2 人とも子を作れる年齢の時だけ（life.fertile）、参加者は結婚 10 倍・毎回出会い（VIEWER_MARRY_X）、参加者の夫婦の出産 3 倍（VIEWER_FERT_X・settle.py）、参加者は空腹 10 で食べる（VIEWER_EAT_AT）。戻す時は tag before-s1-balance-20261220
 - 033（bbbb6c2）: viewer の自動カメラ director()（全体→集落→参加者→人物 20 秒前後・事件と参加者の追跡が割り込み・寄りはゆっくり）、寄った時の drawSprite（種族の色・歩く足・参加者の行動アイコン）、drawNight（day_phase で地図を暗く・集落の灯り）、#cam（今映しているもの）、参加ルールの小さな案内。sim/live.py は一般の住民 200 人を state の people に（GENERAL_PEOPLE）。tools/himari_loop.py の ambient（80 秒話さない時に世界・集落・参加者・国・参加方法を順に）
+- 035: viewer の演出（fxEvent・fxPop・drawScenery・drawFx）・配信用の描画 30fps・一般の住民の直近の行動（sim/live.py _people_act → state people[].act/act_t）。034: 縦型は API の枠にも自動で付く（中央の切り抜き）→ 注目・案内・字幕・時計を画面の中央に
 - 031-E（次クールのバランス）は保留（GPT_DECISION:031-E-HOLD）。残り: 031-B（博物館の参加者名鑑）・031-D（実配信の検証）
 - 未実装: 日常の行動の速報（本体に人の「今の行動」の状態が無いので出していない）
 - **公開中: https://www.youtube.com/watch?v=Blp_oCO-fYs**（シマリス チャンネル・public・live。19:36:09 JST 開始。API で作った枠。視聴ページで isLiveNow:true を確認）
