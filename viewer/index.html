@@ -372,7 +372,7 @@ function vLine(v) {                                              // コメント
 // ---- 人が暮らす画面（033-2）: 種族ごとの色の小さなドット絵。動いている時だけ足を動かす。参加者には実際の行動のアイコン（記録のある行動だけ）
 const SP_COLOR = { "人間": ["#f1c9a5", "#4f7cc9"], "獣人": ["#c98a4b", "#8a5a2b"], "エルフ": ["#f5e1c8", "#3f9e5a"], "ドワーフ": ["#e0a98a", "#9c5a2e"],
   "魔族": ["#b49ad8", "#5b2f7a"], "龍族": ["#9fd0a0", "#c2483a"], "不死族": ["#d9dde2", "#56606b"] };
-const ACT_ICON = { "採集": "🌿", "狩り": "🏹", "食事": "🍖", "生産": "🔨", "研究": "📖", "戦闘": "⚔", "商業": "💰", "統率": "🚩", "魔法": "✨", "技術": "💡", "交流": "💬", "移住": "🏠", "航海": "⛵", "地下": "⛏" };
+const ACT_ICON = { "採集": "🧺", "農業": "🌾", "狩り": "🏹", "食事": "🍖", "生産": "🔨", "研究": "📖", "戦闘": "⚔", "商業": "💰", "統率": "🚩", "魔法": "✨", "技術": "💡", "交流": "💬", "移住": "🏠", "航海": "⛵", "地下": "⛏" };
 const lastPos = {};
 function drawSprite(p, x, y, wx, wy, now) {
   const base = Object.keys(SP_COLOR).find((k) => (p.sp || "").includes(k)) || "人間", [skin, cloth] = SP_COLOR[base];
@@ -385,10 +385,24 @@ function drawSprite(p, x, y, wx, wy, now) {
   if (base === "エルフ" || base === "魔族") { ctx.fillRect(x - 1.6 * u, y - 2.6 * u, 0.6 * u, 0.6 * u); ctx.fillRect(x + u, y - 2.6 * u, 0.6 * u, 0.6 * u); }   // 耳
   if (base === "龍族") { ctx.fillStyle = "#c2483a"; ctx.fillRect(x - u, y - 3.8 * u, 0.6 * u, 0.8 * u); ctx.fillRect(x + 0.4 * u, y - 3.8 * u, 0.6 * u, 0.8 * u); }   // 角
   if (viewer || p.hero || p.id === follow) { ctx.strokeStyle = viewer ? "#ff7ab6" : "#f2c14e"; ctx.lineWidth = 1.5; ctx.strokeRect(x - 2 * u, y - 3.5 * u, 4 * u, 7 * u); }
-  if (viewer) {                                                                                           // 実際の直近の行動（世界の時刻で 60 以内）
-    const v = ((cur && cur.viewers) || []).find((q) => q.id === p.id), a = v && (v.acts || []).at(-1);
-    if (a && (v.now_t - a.t) <= 60) { const ic = (a.kinds || []).map((k) => ACT_ICON[k]).find(Boolean); if (ic) { ctx.font = `${Math.round(5 * u)}px sans-serif`; ctx.fillText(ic, x + 2 * u, y - 3 * u); } }
-  }
+  if (viewer) drawActBubble(p, x, y, u, now);
+}
+const bubbleSeen = {};
+function drawActBubble(p, x, y, u, now) {                         // 頭上の行動のマーク（033-ADD）: 実際に記録された直近の行動だけ（世界の時刻で 60 以内）。台座つき・縁取り
+  const v = ((cur && cur.viewers) || []).find((q) => q.id === p.id), a = v && (v.acts || []).at(-1);
+  if (!a || (v.now_t - a.t) > 60) return;
+  const kind = (a.kinds || []).find((k) => ACT_ICON[k] && k !== "移動") || ((a.kinds || []).includes("移動") ? "移動" : null);
+  const ic = kind === "移動" ? "👣" : kind && ACT_ICON[kind];
+  if (!ic) return;
+  const key = p.id + "|" + a.t + "|" + kind;
+  if (bubbleSeen[p.id] !== key) { bubbleSeen[p.id] = key; bubbleSeen[p.id + "@"] = now; }   // 変わった時だけ弾む
+  const pop = Math.max(0, 1 - (now - (bubbleSeen[p.id + "@"] || 0)) / 400), sz = Math.max(16, 6 * u) * (1 + 0.3 * pop);
+  const bx = x, by = y - 4 * u - sz * 0.75;
+  ctx.fillStyle = "#fffaf0f0"; ctx.strokeStyle = "#0b1016"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(bx, by, sz * 0.62, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx - sz * 0.15, by + sz * 0.55); ctx.lineTo(bx, by + sz * 0.8); ctx.lineTo(bx + sz * 0.15, by + sz * 0.55); ctx.fill();
+  ctx.font = `${Math.round(sz * 0.72)}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
+  ctx.fillText(ic, bx, by + 1); ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
 }
 function drawNight(now) {                                         // 昼夜の時計と同じ位相で地図を暗く、夜は集落に灯り（演出。データは変えない）
   if (!cur || cur.day_phase === undefined) return;
