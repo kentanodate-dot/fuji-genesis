@@ -67,6 +67,7 @@ OBIT_CAUSE = {"寿命": "寿命", "餓死": "飢え", "病死": "病気", "戦�
               "魔力の枯渇": "魔力の枯渇", "海難": "海の事故", "落盤": "落盤", "殺人": "殺人", "刑死": "刑罰"}   # 訃報の読み（死因 → 「〜で亡くなった」）
 REAL_S_PER_T = 1.0             # 現実の 6 分 = 創世暦 1 年（360）
 VIEWER_DEAD_SHOW_S = 3600      # 亡くなった人は現実の 1 時間で「コメントした人の今」から外す（ランキングの歴代には残る）
+ACT_KEEP = 15                   # 日常の行動は人ごとに直近 15 件だけ（ライブ用）
 VIEWER_MAX = 30                 # 観戦画面に出すコメントした人の数（新しい順）
 MAX_PEOPLE = 400                # 1 回の状態に載せる人（注目の人物）
 MAX_MONSTERS = 300
@@ -484,6 +485,7 @@ class Live:
             self.names()
             self.viewer_comments()
             self.viewer_watch()
+            self.viewer_actions()
             self.viewer_deaths()
             k += 1
             nxt += period
@@ -564,8 +566,72 @@ class Live:
                         "job": JOBS[int(s.job[i])] if 0 <= int(s.job[i]) < len(JOBS) else None,
                         "spouse": pname(s, sp) if sp >= 0 else None, "kids": kids, "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i]),
                         "kills": int(s.kills[i]), "cause": None if alive else DEATH.get(int(s.cause[i])), "last": last.get(i), "partners": partners,
-                        "aboard": bool(s.aboard[i]) if alive else False, "gen": int(getattr(s, "viewer_gen", {}).get(i, 1))})
+                        "aboard": bool(s.aboard[i]) if alive else False, "gen": int(getattr(s, "viewer_gen", {}).get(i, 1)),
+                        "acts": getattr(s, "viewer_acts", {}).get(i, [])[-5:], "now_t": int(s.t)})
         return out
+
+    def viewer_actions(self):
+        """コメントした人の日常の行動（GPT_TASK:031-A）。本体が実際に記録した値の増減だけから作る（職業や目標から推測しない・
+        本体の計算は変えない）: 採集・狩りの数、空腹の減少（食事）、住む集落の変化（移住）、移動、10 分野の経験の増加（研究・生産・商業など）、
+        覚えた技術、所持金、船の上・地下、友・敵の変化。人ごとに直近 ACT_KEEP 件だけ（ライブ用・永久には残さない）。"""
+        s = self.sim
+        vn = getattr(s, "viewer_names", {})
+        if not vn:
+            return
+        from .config import TERRAINS
+        from .growth import FIELDS
+        from .names import name as pname
+        prev = s.__dict__.setdefault("viewer_act_prev", {})
+        acts = s.__dict__.setdefault("viewer_acts", {})
+        for i in vn:
+            if not s.alive[i]:
+                continue
+            h = int(s.settle.home[i])
+            cur = {"g": int(s.gathered[i]), "h": int(s.hunted[i]), "hu": float(s.hunger[i]), "home": h, "x": int(s.x[i]), "y": int(s.y[i]),
+                   "exp": [round(float(v), 2) for v in s.exp[i]], "know": int(s.know[i]), "cash": float(s.cash[i]), "ab": bool(s.aboard[i]),
+                   "ug": int(s.ug[i]), "fr": int(s.friend[i]), "rv": int(s.rival[i])}
+            old = prev.get(i)
+            prev[i] = cur
+            if old is None:
+                continue
+            what = []
+            if cur["g"] > old["g"]:
+                what.append(("採集", f"採集した（{cur['g'] - old['g']} 回）"))
+            if cur["h"] > old["h"]:
+                what.append(("狩り", f"狩りをした（{cur['h'] - old['h']} 回）"))
+            if cur["hu"] < old["hu"] - 0.05:
+                what.append(("食事", "食事をした"))
+            if cur["home"] != old["home"] and cur["home"] >= 0:
+                what.append(("移住", f"{s.settle.list[cur['home']]['name']}に住み始めた"))
+            for k, f in enumerate(FIELDS):
+                if k < len(old["exp"]) and cur["exp"][k] > old["exp"][k] + 1e-6 and f not in ("繁殖", "環境適応"):
+                    what.append((f, f"{f}の経験を積んだ"))
+            if cur["know"] != old["know"] and bin(cur["know"]).count("1") > bin(old["know"]).count("1"):
+                what.append(("技術", "新しい技術を覚えた"))
+            if cur["ab"] and not old["ab"]:
+                what.append(("航海", "船に乗った"))
+            if cur["ug"] and not old["ug"]:
+                what.append(("地下", "地下（坑道）に入った"))
+            if cur["fr"] != old["fr"] and cur["fr"] >= 0:
+                what.append(("交流", f"{pname(s, cur['fr'])}と友だちになった"))
+            if cur["rv"] != old["rv"] and cur["rv"] >= 0:
+                what.append(("交流", f"{pname(s, cur['rv'])}と仲が悪くなった"))
+            if abs(cur["cash"] - old["cash"]) >= 1:
+                what.append(("お金", f"所持金が{'増えた' if cur['cash'] > old['cash'] else '減った'}（{cur['cash'] - old['cash']:+.0f}）"))
+            moved = abs(cur["x"] - old["x"]) + abs(cur["y"] - old["y"])
+            if not what and moved:
+                what.append(("移動", "移動中"))
+            if not what:
+                continue
+            ter = TERRAINS[int(s.world.terrain[cur["y"], cur["x"]])] if 0 <= cur["y"] < s.world.terrain.shape[0] else ""
+            where = s.settle.list[h]["name"] if h >= 0 and abs(s.settle.list[h]["x"] - cur["x"]) + abs(s.settle.list[h]["y"] - cur["y"]) <= 3 else ter
+            rec = {"t": int(s.t), "kinds": [k for k, _ in what], "text": "・".join(dict.fromkeys(t_ for _, t_ in what)), "where": where}
+            lst = acts.get(i, [])
+            if lst and lst[-1]["text"] == rec["text"] and (lst[-1]["where"] == rec["where"] or rec["kinds"] == ["移動"]):
+                lst[-1] = {**lst[-1], "t": rec["t"], "where": rec["where"], "n": lst[-1].get("n", 1) + 1}    # 同じ行動が続く時は 1 件にまとめる
+                acts[i] = lst
+            else:
+                acts[i] = (lst + [rec])[-ACT_KEEP:]
 
     def viewer_watch(self):
         """コメントから生まれた人の結婚・子の誕生・就職/転職/昇進・参戦を、前の状態との差で 1 回ずつ事件にする（GPT_TASK:029）。

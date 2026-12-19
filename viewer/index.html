@@ -302,7 +302,7 @@ function flowPush(e) {
   if (!viewer && (e.level || 1) < 2) return;                     // 普通の人は重要な事件だけ
   if (flowQ.length >= FLOW_MAX) flowQ.splice(viewer ? flowQ.findIndex((q) => !q.viewer) : 0, 1);   // あふれたら普通の人の古い分から
   flowQ.push({ text: e.text, color: flowColor(e), viewer, t: performance.now() });
-  flowQ.sort((a, b) => b.viewer - a.viewer);                       // コメントした人を先に
+  flowQ.sort((a, b) => (b.viewer - a.viewer) || ((a.daily ? 1 : 0) - (b.daily ? 1 : 0)));   // コメントした人の大事な出来事 → 日常 → 普通の人
 }
 function flowTick() {
   const now = performance.now(), box = $("flow");
@@ -402,15 +402,44 @@ function updateRank() {                                          // コメント
   $("rank").innerHTML = R[`${k}_${sc}`].map((r) => `<div class="v${r.alive ? "" : " dead"}"><b>${r.rank}位</b> ${esc(r.name)}` +
     `<span class="d">${r.gen >= 2 ? "（" + r.gen + "代目）" : ""}${r.alive ? "" : "・故人"}</span> ${r[k]}${unit}</div>`).join("");
 }
+// ---- 日常の行動（031-A）: 本体の記録の増減から作った行動だけ。古いものは「以前の行動」、無ければ「行動未取得」
+const ACT_FRESH = 120;                                            // 世界の時刻で 120（現実 約 2 分）より前は「以前の行動」
+function actLine(v) {
+  const a = (v.acts || []).at(-1);
+  if (!a) return "行動未取得";
+  const ago = (v.now_t ?? a.t) - a.t;
+  return `${ago > ACT_FRESH ? "以前の行動: " : "いま: "}${a.text}${a.n > 1 ? `（×${a.n}）` : ""}・${a.where || "場所不明"}`;
+}
+const actSeen = new Set(); let actPrimed = false; const actLast = {};
+function flowActs(vs) {                                           // 新しい行動を流れる速報へ（移動だけは流さない・人ごとに 30 秒に 1 回）
+  const now = performance.now();
+  for (const v of vs) {
+    for (const a of v.acts || []) {
+      const key = `${v.id}|${a.t}|${a.text}`;
+      if (actSeen.has(key)) continue;
+      actSeen.add(key);
+      if (!actPrimed || (a.kinds || []).every((k) => k === "移動") || (actLast[v.id] !== undefined && now - actLast[v.id] < 30000)) continue;
+      actLast[v.id] = now;
+      flowQ.push({ text: `${v.name}：${a.text}（${a.where || "場所不明"}）`, color: "w", viewer: true, t: now, daily: true });
+    }
+  }
+  flowQ.sort((a, b) => (b.viewer - a.viewer) || ((a.daily ? 1 : 0) - (b.daily ? 1 : 0)));
+  while (flowQ.length > FLOW_MAX) { const k = flowQ.findLastIndex((q) => q.daily); flowQ.splice(k >= 0 ? k : flowQ.length - 1, 1); }   // あふれたら日常から捨てる
+  if (actSeen.size > 3000) actSeen.clear();
+  actPrimed = true;                                               // 読み込み直後の分は流さない（再読み込みで再通知しない）
+}
 function updateViewers() {
   const vs = (cur && cur.viewers) || [];
   $("viewersBox").hidden = !vs.length;
-  $("viewers").innerHTML = vs.slice(0, 8).map((v) => `<div class="v${v.alive ? "" : " dead"}"><b>${esc(v.name)}</b> <span class="d">${(v.gen || 1) >= 2 ? v.gen + "代目・" : ""}${esc(v.sp)}・${v.age} 歳</span><br>${esc(vLine(v))}</div>`).join("");
+  $("viewers").innerHTML = vs.slice(0, 8).map((v) => `<div class="v${v.alive ? "" : " dead"}"><b>${esc(v.name)}</b> <span class="d">${(v.gen || 1) >= 2 ? v.gen + "代目・" : ""}${esc(v.sp)}・${v.age} 歳</span><br>${esc(vLine(v))}` +
+    (v.alive ? `<br><span class="d">${esc(actLine(v))}</span>` : "") + `</div>`).join("");
+  if (BC) flowActs(vs.filter((v) => v.alive));
   const c = $("vcard"), v = viewerFollow && follow ? vs.find((x) => x.id === follow) : null;
   c.hidden = !(BC && v);
   if (v) c.innerHTML = `<div class="t">${esc(v.name)} さん</div><div class="d">${esc(v.sp)}・${v.age} 歳・${(v.gen || 1) >= 2 ? v.gen + "代目（生まれ変わり）" : "コメントから誕生"}</div>` +
     `<div>${esc(vLine(v))}</div><div class="d">目標: ${esc(v.goal || "—")}${v.goal_met ? "（かなえた）" : ""}${v.kills ? `・倒した数 ${v.kills}` : ""}</div>` +
-    (v.last ? `<div class="d">最近: ${esc(v.last)}</div>` : "");
+    (v.last ? `<div class="d">最近の出来事: ${esc(v.last)}</div>` : "") +
+    `<div class="d">${(v.acts || []).slice(-3).reverse().map((a) => esc(a.text + (a.n > 1 ? `（×${a.n}）` : "") + "・" + (a.where || ""))).join("<br>") || "行動未取得"}</div>`;
 }
 async function pollSong() {                                     // BGM のクレジット（CC BY 4.0）
   const g = await getJSON("/data/song.json");
