@@ -7,6 +7,8 @@
 - 029-ADD: 配信画面の右下（地図側）に昼夜の天体時計。state.json の day_phase（同じ時刻から）。10 秒以上状態が来なければ「通信待ち」
 - 名場面ショート（028-3）: tools/clips.py。fuji-clips.timer（10 分ごとに録画から前後 40 秒を data/broadcast/clips へ）・fuji-short.timer（毎日 23:40 に data/broadcast/shorts へ縦 9:16 の候補と題名・説明・タグの案）。投稿はしない（プロデューサーの承認待ち）
 - 031-A（b8b1247）: 日常の行動 = sim/live.py viewer_actions（採集・狩り・食事・移住・経験の増加・技術・船・地下・友/敵・所持金・移動の増減から。人ごとに直近 15 件・state の viewers[].acts）。画面は右の欄の「いま/以前の行動」・追跡カード・流れる速報（移動は流さない）
+- 031-B（ef00e5b）: 博物館の参加者名鑑 #participants・#participant/<id>（/api/participants・/api/participant/<id>。本体が live の participants.json を 1 分ごとに書く）。転生の前後は viewer_prev（12/19 18:13 以降の転生から）
+- 032（d79b8bb）: コメントへのひまりのお礼（初参加/転生「そろそろ転生の準備はできた？」・生きている人「まだこの世界で生きているよ」）、同じ人は 60 秒に 1 回、投稿者は HMAC の鍵で識別し生きている間は新しく生まれない
 - 031-E（次クールのバランス）は保留（GPT_DECISION:031-E-HOLD）。残り: 031-B（博物館の参加者名鑑）・031-D（実配信の検証）
 - 未実装: 日常の行動の速報（本体に人の「今の行動」の状態が無いので出していない）
 - **公開中: https://www.youtube.com/watch?v=Blp_oCO-fYs**（シマリス チャンネル・public・live。19:36:09 JST 開始。API で作った枠。視聴ページで isLiveNow:true を確認）
