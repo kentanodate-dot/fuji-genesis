@@ -410,7 +410,8 @@ function actLine(v) {
   const ago = (v.now_t ?? a.t) - a.t;
   return `${ago > ACT_FRESH ? "以前の行動: " : "いま: "}${a.text}${a.n > 1 ? `（×${a.n}）` : ""}・${a.where || "場所不明"}`;
 }
-const actSeen = new Set(); let actPrimed = false; const actLast = {};
+const actSeen = new Set(); let actPrimed = false; const actLast = {}, actWhere = {};
+const ACT_GAP_MS = 10000;                                         // 日常の行動は 1 人 10 秒に 1 回まで（本体が行動を記録する間隔と同じ）
 function flowActs(vs) {                                           // 新しい行動を流れる速報へ（移動だけは流さない・人ごとに 30 秒に 1 回）
   const now = performance.now();
   for (const v of vs) {
@@ -418,9 +419,10 @@ function flowActs(vs) {                                           // 新しい�
       const key = `${v.id}|${a.t}|${a.text}`;
       if (actSeen.has(key)) continue;
       actSeen.add(key);
-      if (!actPrimed || (a.kinds || []).every((k) => k === "移動") || (actLast[v.id] !== undefined && now - actLast[v.id] < 30000)) continue;
-      actLast[v.id] = now;
-      flowQ.push({ text: `${v.name}：${a.text}（${a.where || "場所不明"}）`, color: "w", viewer: true, t: now, daily: true });
+      const moveOnly = (a.kinds || []).every((k) => k === "移動");
+      if (!actPrimed || (moveOnly && a.where === actWhere[v.id]) || (actLast[v.id] !== undefined && now - actLast[v.id] < ACT_GAP_MS)) continue;
+      actLast[v.id] = now; actWhere[v.id] = a.where;
+      flowQ.push({ text: moveOnly ? `${v.name}：${a.where || "どこか"}へ移動` : `${v.name}：${a.text}（${a.where || "場所不明"}）`, color: "w", viewer: true, t: now, daily: true });
     }
   }
   flowQ.sort((a, b) => (b.viewer - a.viewer) || ((a.daily ? 1 : 0) - (b.daily ? 1 : 0)));
