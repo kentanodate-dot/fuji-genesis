@@ -202,6 +202,7 @@ async function updateState() {
   const st = await getJSON("/data/state.json");
   if (st && st.seq !== lastSeq) {
     if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png", terrain); prev = null; follow = null; banner(`第${st.season}期が始まった`); }
+    if (BC && cur && cur.season === st.season) fxPop(cur, st);
     prev = cur; cur = st; curAt = performance.now(); lastSeq = st.seq; lastWall = st.wall;
     drawDensity(st); updateBar(); updatePeople(); updateViewers(); updateRank();
   }
@@ -404,6 +405,71 @@ function drawActBubble(p, x, y, u, now) {                         // 頭上の�
   ctx.font = `${Math.round(sz * 0.72)}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
   ctx.fillText(ic, bx, by + 1); ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
 }
+// ---- 演出（GPT_TASK:035）: 実際の事件・人口の変化の場所に短い演出。上限つき（FX_MAX）。景色（雲の影・海のきらめき）は見た目だけ
+const FX_MAX = 120, fx = [], evRecent = [];
+function fxAdd(x, y, kind, text, dur = 4000) {
+  if (x === undefined || y === undefined) return;
+  if (fx.length >= FX_MAX) fx.shift();
+  fx.push({ x, y, kind, text, t0: performance.now(), dur });
+}
+const FX_OF = (e) => {
+  if (e.type === "出生" && e.name_source === "コメント") return ["pillar", null, 5000];
+  if (e.type === "結婚") return ["heart", "💕", 6000];
+  if (e.type === "出産") return ["spark", "👶", 5000];
+  if (["昇進", "就職", "転職"].includes(e.type)) return ["star", "⭐", 4000];
+  if (e.type === "参戦" || e.type === "戦闘") return ["clash", "⚔", 4000];
+  if (e.type === "訃報") return ["candle", "🕯", 6000];
+  if (e.type === "技術") return ["bulb", "💡", 5000];
+  if (e.type === "国家" || /建国|村になった|国に加わった|加わった/.test(e.text || "")) return ["flag", "🚩", 5000];
+  if (e.type === "集落") return ["ring", null, 3000];
+  if (e.type === "宗教") return ["ring", "✦", 4000];
+  return null;
+};
+function fxEvent(e) { const f = FX_OF(e); if (f) fxAdd(e.x, e.y, f[0], f[1], f[2]); evRecent.push(e); if (evRecent.length > 80) evRecent.shift(); }
+function fxPop(prevSt, st) {                                     // 集落の人口の実際の増減（大きい順に 3 つまで）
+  if (!prevSt || !st) return;
+  const old = new Map((prevSt.settlements || []).map((q) => [q.id, q.pop]));
+  const ch = (st.settlements || []).map((q) => [q, q.pop - (old.get(q.id) ?? q.pop)]).filter(([, d]) => d !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
+  for (const [q, d] of ch) fxAdd(q.x, q.y, "num", (d > 0 ? "+" : "") + d + "人", 2500);
+}
+function drawFx(now) {
+  for (let k = fx.length - 1; k >= 0; k--) {
+    const f = fx[k], a = (now - f.t0) / f.dur;
+    if (a >= 1) { fx.splice(k, 1); continue; }
+    const [x, y] = toS(f.x, f.y); if (x < -80 || y < -120 || x > cv.width + 80 || y > cv.height + 80) continue;
+    const fade = a < 0.15 ? a / 0.15 : 1 - Math.max(0, (a - 0.6) / 0.4);
+    ctx.globalAlpha = Math.max(0, fade);
+    if (f.kind === "pillar") { const g = ctx.createLinearGradient(x, y - 160, x, y); g.addColorStop(0, "rgba(255,240,180,0)"); g.addColorStop(1, "rgba(255,220,120,0.85)"); ctx.fillStyle = g; ctx.fillRect(x - 10, y - 160, 20, 160); }
+    else if (f.kind === "ring") { ctx.strokeStyle = "#ffe9b0"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 8 + a * 40, 0, 7); ctx.stroke(); }
+    else if (f.kind === "num") { ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016"; const yy = y - 16 - a * 30;
+      ctx.strokeText(f.text, x, yy); ctx.fillStyle = f.text.startsWith("+") ? "#9dff9d" : "#ff9a8a"; ctx.fillText(f.text, x, yy); ctx.textAlign = "start"; }
+    if (f.kind === "clash" || f.kind === "flag" || f.kind === "bulb" || f.kind === "star") { ctx.strokeStyle = f.kind === "clash" ? "#ff6b5b" : "#ffe27a"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 10 + a * 50, 0, 7); ctx.stroke(); }
+    if (f.text && f.kind !== "num") {
+      const n = f.kind === "heart" || f.kind === "spark" ? 5 : 1;
+      ctx.font = "26px sans-serif"; ctx.textAlign = "center";
+      for (let i = 0; i < n; i++) { const ang = i * 1.256 + a * 2, rr = n > 1 ? 18 + a * 30 : 0; ctx.fillText(f.text, x + Math.cos(ang) * rr, y - 26 - a * 40 + Math.sin(ang) * rr * 0.5); }
+      ctx.textAlign = "start";
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+let sea = null;                                                   // 海のきらめき（地形の画像から海のマスを拾う・1 回だけ）
+function seaPoints() {
+  if (sea || !terrain) return;
+  try { const c = document.createElement("canvas"); c.width = W; c.height = W; const g = c.getContext("2d"); g.drawImage(terrain, 0, 0, W, W);
+    const d = g.getImageData(0, 0, W, W).data, pts = [];
+    for (let k = 0; k < 4000 && pts.length < 600; k++) { const x = Math.floor(Math.random() * W), y = Math.floor(Math.random() * W), i = (y * W + x) * 4;
+      if (d[i + 2] > 110 && d[i] < 60 && d[i + 1] < 110) pts.push([x, y, Math.random() * 6.28]); }
+    sea = pts; } catch { sea = []; }
+}
+function drawScenery(now) {
+  seaPoints();
+  if (sea && view.s > baseS * 1.5) { ctx.fillStyle = "#cfeaff"; for (const [x, y, ph] of sea) { const tw = Math.sin(now / 700 + ph); if (tw < 0.85) continue;
+    const [sx, sy] = toS(x, y); if (sx < 0 || sy < 0 || sx > cv.width || sy > cv.height) continue; ctx.globalAlpha = (tw - 0.85) * 6; ctx.fillRect(sx, sy, 2, 2); } ctx.globalAlpha = 1; }
+  ctx.fillStyle = "rgba(0,0,0,0.07)";                              // 雲の影（ゆっくり流れる）
+  for (let k = 0; k < 5; k++) { const wx = ((now / 400 + k * 113) % (W + 160)) - 80, wy = (k * 97 + 40) % W; const [sx, sy] = toS(wx, wy), rr = 40 * view.s;
+    ctx.beginPath(); ctx.ellipse(sx, sy, rr, rr * 0.55, 0, 0, 7); ctx.fill(); }
+}
 function drawNight(now) {                                         // 昼夜の時計と同じ位相で地図を暗く、夜は集落に灯り（演出。データは変えない）
   if (!cur || cur.day_phase === undefined) return;
   const age = (performance.now() - curAt) / 1000, ph = (cur.day_phase + Math.min(age, 3) / (cur.day_period_s || 120)) % 1;
@@ -516,7 +582,7 @@ async function pollEvents() {
     if (e.level >= 2) { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }
     const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
-    if (evLoaded && recent) flowPush(e);                                                             // 流れる速報（読み込み直後の古い事件は出さない）
+    if (evLoaded && recent) { flowPush(e); if (BC) fxEvent(e); }                                                             // 流れる速報（読み込み直後の古い事件は出さない）
     if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報"].includes(e.type)) {
       cardPush(e);                                                                                    // 大きなカード
       if (e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + 12000; }
@@ -622,7 +688,8 @@ function nextShot(now) {
     if (kind === "all") { shotK += k + 1; return { kind, x: null, y: null, z: ZOOM.all, until: now + 15000, label: "世界の全体" }; }
     if (kind === "settle" && cur.settlements.length) {
       const sts = cur.settlements.slice().sort((a, b) => b.pop - a.pop).slice(0, 8), st = sts[Math.floor(Math.random() * sts.length)];
-      shotK += k + 1; return { kind, x: st.x, y: st.y, z: ZOOM.settle, until: now + SHOT_S, label: `${st.name}（${st.pop}人）` };
+      const recentHere = evRecent.slice().reverse().find((e) => e.x !== undefined && Math.hypot(e.x - st.x, e.y - st.y) < 12 && e.type !== "出生");
+      shotK += k + 1; return { kind, x: st.x, y: st.y, z: ZOOM.settle, until: now + SHOT_S, label: `${st.name}（${st.pop}人）` + (recentHere ? `・最近: ${recentHere.text.slice(0, 24)}` : "・平穏な暮らし") };
     }
     if (kind === "viewer") {
       const vs = cur.people.filter((p) => p.role === "コメント");
@@ -643,9 +710,12 @@ function director(now) {                                           // 注目の�
   if (shot.id) { const p = cur.people.find((q) => q.id === shot.id); if (!p) { shot = null; return [null, 1]; } return [lerpPos(p.id, p, "people"), shot.z]; }
   return [shot.x === null ? null : [shot.x, shot.y], shot.z];
 }
+let lastDraw = 0;
 function frame() {
-  frames++; drawn++;
   const now = performance.now();
+  if (BC && now - lastDraw < 32) { requestAnimationFrame(frame); return; }    // 配信用は 30fps（録画・送出と同じ。負荷を半分に）
+  lastDraw = now;
+  frames++; drawn++;
   if (now - fpsAt > 1000) { $("fps").textContent = `${frames} fps`; frames = 0; fpsAt = now; }
   ctx.fillStyle = "#0b1016"; ctx.fillRect(0, 0, cv.width, cv.height);
   let focus = null, wantZ = 1;
@@ -675,7 +745,7 @@ function frame() {
   if (cur && $("tDens").checked) { ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.85; ctx.drawImage(dens, ox, oy, sz, sz); ctx.globalAlpha = 1; }
   if (layers && ($("tMana").checked || $("tRes").checked)) { ctx.imageSmoothingEnabled = true; ctx.drawImage(lay, ox, oy, sz, sz); }
   if (!cur) { requestAnimationFrame(frame); return; }
-  if (BC) drawNight(now);                                          // 地図だけ暗く（人・集落の印はその上に描く）
+  if (BC) { drawScenery(now); drawNight(now); }                    // 景色と夜（人・集落の印はその上に描く）
   const inView = (x, y) => { const [sx, sy] = toS(x, y); return sx > -40 && sy > -40 && sx < cv.width + 40 && sy < cv.height + 40; };
   const r = Math.max(1.5, view.s * 0.9);
   if (stats && $("tRoad").checked) {
@@ -708,6 +778,7 @@ function frame() {
     if ((view.s >= 3 || p.id === follow) && p.name) { ctx.font = "11px sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(p.name, x + 5, y - 4); }
   }
   if (BC) { const t = camLabel ? "🎥 " + camLabel : ""; if (t !== lastCam) { $("cam").textContent = t; lastCam = t; } }
+  if (BC) drawFx(now);
   drawViewerPins(now);
   if ($("tBattle").checked) {
     const blink = (Math.sin(now / 200) + 1) / 2;
