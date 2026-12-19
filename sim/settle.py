@@ -417,7 +417,7 @@ class Settlements:
     def _breed(self, st, mem, adult, fed):
         """繁殖年齢の女性が、出産間隔を空けて子を産む（種族の繁殖能力・食料・住宅・幸福度）。"""
         s = self.sim
-        from .sim import FERT, FERT_END, INTERVAL, YEAR
+        from .sim import FERT, FERT_END, INTERVAL, VIEWER_FERT_X, YEAR
         space = self.rooms(st) - mem.size
         if space <= 0 or adult.size < 2:
             return
@@ -429,6 +429,12 @@ class Settlements:
             return
         p = PARAMS["birth_rate"] * FERT[s.species[mothers]] * fed * st["happy"]
         p *= 1 + s.ability[mothers, G.F_FERT] / 500
+        vn = getattr(s, "viewer_names", None)
+        if vn:                                                  # コメント参加者の夫婦は子ができやすい（12/20 プロデューサー承認。世界の出生率は変えない）
+            keys = np.fromiter(vn.keys(), np.int64, len(vn))
+            sp_ = s.spouse[mothers]
+            pair = (sp_ >= 0) & (np.isin(mothers, keys) | np.isin(sp_, keys))
+            p = np.where(pair, p * VIEWER_FERT_X, p)
         give = mothers[s.rng.random(mothers.size) < np.minimum(1.0, p)][:space]
         for mother in give:
             same_sp = fathers[s.species[fathers] == s.species[mother]]

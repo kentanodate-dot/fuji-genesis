@@ -66,6 +66,8 @@ EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家
               "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通"}
 EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, "種族": 2}
 DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤", 11: "殺人", 12: "刑死"}
+VIEWER_FERT_X = 3.0                                 # コメント参加者の夫婦の子のできやすさ（12/20 承認）
+VIEWER_EAT_AT = 10                                  # コメント参加者が食べに行く空腹（普通の人は 30）
 EXTRA_EVENT_TYPES = {"出生", "コメント", "訃報", "結婚", "出産", "就職", "転職", "昇進", "参戦"}                     # モジュールに結びつかない事件の種類（富士山の出生ごと。DATA_CONTRACT 15）
 
 
@@ -315,6 +317,13 @@ class Sim:
             self.event(level=3, text=f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
         self._birth_event(i, sp)
 
+    def viewer_mask(self, idx: np.ndarray) -> np.ndarray:
+        """idx のうちコメント参加者か（参加者だけの決まりに使う）。"""
+        vn = getattr(self, "viewer_names", None)
+        if not vn:
+            return np.zeros(len(idx), bool)
+        return np.isin(idx, np.fromiter(vn.keys(), np.int64, len(vn)))
+
     def spawn_viewer(self, name: str, gen: int = 1, prev: dict | None = None) -> int:
         """配信のコメントをくれた人を富士山から生まれさせる（富士出生の 1 期の数とは別に数える。転生の枠には入れない）。"""
         fx, fy = self.world.fuji
@@ -449,7 +458,7 @@ class Sim:
     def _eat(self, idx: np.ndarray, x: np.ndarray, y: np.ndarray):
         """同じマスの在庫の数だけ食べられる（順番はランダム）。食べた者だけ空腹が減る。"""
         w = self.world
-        want = self.hunger[idx] > 30
+        want = self.hunger[idx] > np.where(self.viewer_mask(idx), VIEWER_EAT_AT, 30)   # コメント参加者は早めに食べに行く（12/20 承認・行動を見えやすく）
         if not want.any():
             return
         e, ex, ey = idx[want], x[want], y[want]

@@ -19,6 +19,7 @@ GOALS = ("富", "権力", "名誉", "知識")
 MEET = 0.05                      # 10 分ごとに、大人が誰かと出会う割合
 FRIEND_SOCIAL = 0.5
 MARRY_P = 0.3
+VIEWER_MARRY_X = 10.0             # コメント参加者の結婚のしやすさ（12/20 プロデューサー承認）
 TRAUMA_HP = 30.0
 HEAL = 0.02
 
@@ -59,7 +60,11 @@ class Life:
     def _meet(self, a):
         """出会い: 同じ集落の誰かと。友情・恋愛・競争相手ができる。友は欲望が似てくる。"""
         s = self.sim
-        who = a[self.rng.random(a.size) < MEET]
+        meet = self.rng.random(a.size) < MEET
+        vn0 = getattr(s, "viewer_names", None)
+        if vn0:
+            meet |= np.isin(a, np.fromiter(vn0.keys(), np.int64, len(vn0)))     # コメント参加者は毎回出会いがある（12/20 承認）
+        who = a[meet]
         if who.size == 0:
             return
         place = s.settle.home.astype(np.int64) * 100000 + s.ug           # 同じ場所（集落の地上か、同じ坑道）の人とだけ出会う
@@ -68,13 +73,16 @@ class Life:
         h = place[sa]
         starts = np.searchsorted(h, place[who], "left")
         ends = np.searchsorted(h, place[who], "right")
+        vn = getattr(s, "viewer_names", {})
         for i, lo, hi in zip(who, starts, ends):
             if hi - lo < 2:
                 continue
             j = int(sa[int(self.rng.integers(lo, hi))])
             if j == i:
                 continue
-            if s.spouse[i] < 0 and s.spouse[j] < 0 and s.sex[i] != s.sex[j] and self.rng.random() < MARRY_P * (s.social[i] + s.social[j]) / 2:
+            boost = VIEWER_MARRY_X if (i in vn or j in vn) else 1.0      # コメント参加者は結婚しやすい（12/20 承認）
+            if (s.spouse[i] < 0 and s.spouse[j] < 0 and s.sex[i] != s.sex[j] and self.fertile(i) and self.fertile(j)
+                    and self.rng.random() < MARRY_P * boost * (s.social[i] + s.social[j]) / 2):   # 2 人とも子を作れる年齢の時だけ結婚（12/20 承認）
                 s.spouse[i], s.spouse[j] = j, i
                 self.stats["marriages"] += 1
             elif s.friend[i] < 0 and s.social[i] > FRIEND_SOCIAL and s.social[j] > FRIEND_SOCIAL * 0.6:
@@ -90,6 +98,15 @@ class Life:
                 mix = (s.desire[i] + s.desire[j]) / 2
                 s.desire[i] = s.desire[i] * 0.95 + mix * 0.05
                 self.stats["changed"] += 1
+
+    def fertile(self, i) -> bool:
+        """子を作れる年齢か（settle.py の出産の条件と同じ: 女は fert_end まで・男は fert_end × 1.2 まで、大人であること）。"""
+        from .sim import ADULT, FERT, FERT_END, YEAR
+        s = self.sim
+        sp = int(s.species[i])
+        age_y = float(s.age[i]) / YEAR
+        end = FERT_END[sp] * (1.0 if s.sex[i] == 0 else 1.2)
+        return FERT[sp] > 0 and ADULT[sp] <= age_y <= end
 
     def _losses(self, a):
         """家族・友を亡くした・大けがをした人はトラウマを負う（勇敢さが下がる）。"""
