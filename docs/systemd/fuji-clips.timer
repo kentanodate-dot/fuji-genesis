@@ -1,0 +1,7 @@
+[Unit]
+Description=富士創世記 名場面の切り出し（10 分ごと）
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+[Install]
+WantedBy=timers.target

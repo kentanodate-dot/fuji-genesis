@@ -1,0 +1,7 @@
+[Unit]
+Description=富士創世記 1 日 1 本のショートの候補（縦 9:16・未投稿）
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/services/fuji-genesis
+ExecStart=/usr/bin/nice -n 10 /home/ubuntu/services/fuji-genesis/.venv/bin/python -m tools.clips short
+MemoryMax=1500M
