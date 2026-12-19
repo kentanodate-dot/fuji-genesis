@@ -436,6 +436,8 @@ class Live:
             self.bytes["stats"] += _json(self.out / "stats.json", sd)
             self.series_add(sd)
             self.last_stats = now
+            if getattr(self.sim, "viewer_names", None):
+                _json(self.out / "participants.json", self.participants())   # 博物館の参加者名鑑（公開用・GPT_TASK:031-B）
         if now - self.last_terr >= TERRITORY_EVERY_S / self.speed:
             self._terr()
             self.bytes["png"] += _json(self.out / "layers.json", self.layers())
@@ -496,6 +498,53 @@ class Live:
             else:
                 nxt = time.monotonic()                     # 遅れたら追いつこうとしない（描画と負荷を守る）
         self.checkpoint()
+
+    def participants(self) -> dict:
+        """コメント参加者の名鑑（博物館用・公開してよい値だけ）: 全世代（亡くなった代も）の生涯・家族・出来事・職の変遷・転生の前後。
+        投稿者の鍵（HMAC）は出さない。転生の前後は記録した分だけ（それ以前は当時未記録）。"""
+        s, N = self.sim, self.sim.season
+        vn = getattr(s, "viewer_names", {})
+        from .growth import JOBS
+        from .names import name as pname
+        from .sim import DEATH
+        from .species import SPECIES
+        n = s.n
+        prev_of = getattr(s, "viewer_prev", {})
+        next_of = {v: k for k, v in prev_of.items()}
+        pid = lambda i: f"S{N}-P{int(i)}"
+        ref = lambda i: ({"id": pid(i), "name": pname(s, i), "alive": bool(s.alive[i]), "participant": int(i) in vn}
+                         if i is not None and 0 <= int(i) < n else None)
+        by_person = {}
+        for e in s.events:
+            p_ = e.get("person")
+            if p_ in vn:
+                by_person.setdefault(p_, []).append({"t": int(e["t"]), "type": e["type"], "text": e["text"], "id": e.get("id")})
+        rows = []
+        for i, name in vn.items():
+            if not (0 <= i < n):
+                continue
+            h = int(s.settle.home[i])
+            st = s.settle.list[h] if h >= 0 else None
+            nat = st.get("nation", -1) if st else -1
+            nation = next((x["name"] for x in s.nations.list if x.get("id") == nat), None) if nat is not None and nat >= 0 else None
+            kids = [int(k) for k in np.where((s.mother[:n] == i) | (s.father[:n] == i))[0]]
+            m, f = int(s.mother[i]), int(s.father[i])
+            sib = [int(k) for k in np.where(((s.mother[:n] == m) & (m >= 0)) | ((s.father[:n] == f) & (f >= 0)))[0] if k != i][:20]
+            evs = by_person.get(i, [])
+            alive = bool(s.alive[i])
+            rows.append({"id": pid(i), "name": name, "gen": int(getattr(s, "viewer_gen", {}).get(i, 1)), "alive": alive,
+                         "species": SPECIES[int(s.species[i])]["name"], "born_y": int(s.born_t[i] // 360),
+                         "died_y": None if alive else int(s.died_t[i] // 360), "age": round(float(s.age[i]) / 360, 1),
+                         "cause": None if alive else DEATH.get(int(s.cause[i])), "settlement": st["name"] if st else None, "nation": nation,
+                         "job": JOBS[int(s.job[i])] if 0 <= int(s.job[i]) < len(JOBS) else None,
+                         "jobs": [x for x in evs if x["type"] in ("就職", "転職", "昇進")], "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i]),
+                         "titles": [t_["title"] for t_ in s.fantasy.titles if t_["person"] == i], "kills": int(s.kills[i]),
+                         "hero": i in s.legends.heroes, "spouse": ref(int(s.spouse[i])) if int(s.spouse[i]) >= 0 else None,
+                         "parents": [r for r in (ref(m) if m >= 0 else None, ref(f) if f >= 0 else None) if r],
+                         "children": [ref(k) for k in kids], "siblings": [ref(k) for k in sib],
+                         "prev": pid(prev_of[i]) if i in prev_of else None, "next": pid(next_of[i]) if i in next_of else None,
+                         "events": evs[-80:]})
+        return {"season": N, "t": int(s.t), "year": round(s.t / 360, 1), "people": rows, "rank": self.viewer_rank()}
 
     def viewer_rank(self) -> dict:
         """コメントした人のランキング（GPT_TASK:028-3）: 長寿（年齢）・倒した数・子の数。現役（生きている人）と歴代（亡くなった代も）。
@@ -739,6 +788,7 @@ class Live:
                 raw = DEATH.get(int(s.cause[i]), "")
                 prev = {"cause": OBIT_CAUSE.get(raw, raw or "不明な理由"), "age": int(float(s.age[i]) / 360)}
                 s.viewer_of[key] = s.spawn_viewer(name, gen=gens.get(i, 1) + 1, prev=prev)
+                s.__dict__.setdefault("viewer_prev", {})[s.viewer_of[key]] = int(i)     # 転生の前後（博物館で辿る）
                 s.__dict__.setdefault("viewer_said_t", {})[s.viewer_of[key]] = s.t
             else:
                 s.viewer_of[key] = s.spawn_viewer(name)

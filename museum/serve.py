@@ -102,6 +102,19 @@ def make_handler(root: Path, live: Path | None = None, parts: Path | None = None
                 return self._send(404, {"error": "見つからない"})
             if parts[1:] == ["broadcasts"]:
                 return self._send(200, broadcasts())
+            if parts[1:] == ["participants"] or (len(parts) == 3 and parts[1] == "participant"):   # コメント参加者の名鑑（GPT_TASK:031-B）
+                try:
+                    d = json.loads((live / "participants.json").read_text(encoding="utf-8")) if live else None
+                except (OSError, json.JSONDecodeError):
+                    d = None
+                if d is None:
+                    return self._send(200 if len(parts) == 2 else 404, {"people": [], "rank": {}} if len(parts) == 2 else {"error": "まだない"})
+                if len(parts) == 2:
+                    keep = ("id", "name", "gen", "alive", "species", "age", "born_y", "died_y", "cause", "settlement", "nation", "job", "kills", "prev", "next")
+                    return self._send(200, {"season": d.get("season"), "year": d.get("year"), "rank": d.get("rank", {}),
+                                            "people": [{k: r.get(k) for k in keep} | {"kids": len(r.get("children") or [])} for r in d["people"]]})
+                r = next((x for x in d["people"] if x["id"] == parts[2]), None)
+                return self._send(200, r) if r else self._send(404, {"error": "参加者がいない"})
             if parts[1:] == ["index"]:
                 return self._send(200, load("index.json") or {"seasons": []})
             if len(parts) >= 4 and parts[1] == "s" and parts[2].isdigit():
