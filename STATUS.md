@@ -5,7 +5,8 @@
 - 博物館: https://museum.128.22.162.32.sslip.io（fuji-museum・127.0.0.1:8841・Caddy はオーナーが sudo で追加済み）。第1期が終わるまで空
 - 030（c857ca6）: 博物館は GPT のデザイン（be20d37 を取り込み）。/api/broadcasts = 終わった枠は data/broadcast/museum/broadcasts.json（tools/broadcast_archive.py。yt_parts.json の開始/終了時刻＋metrics.jsonl で世界の時刻へ対応＋events.jsonl）、配信中は本体の state。fuji-museum に --live --parts を追加。枠の切替（yt_rotate）で統計 snap_start/snap_end と終了時の地図を保存して作り直す。Part01・Part02 は国・集落・出生・死亡が未取得（null）
 - 029-ADD: 配信画面の右下（地図側）に昼夜の天体時計。state.json の day_phase（同じ時刻から）。10 秒以上状態が来なければ「通信待ち」
-- 未実装: 名場面ショート（028-3）・日常の行動の速報（本体に人の「今の行動」の状態が無いので出していない）
+- 名場面ショート（028-3）: tools/clips.py。fuji-clips.timer（10 分ごとに録画から前後 40 秒を data/broadcast/clips へ）・fuji-short.timer（毎日 23:40 に data/broadcast/shorts へ縦 9:16 の候補と題名・説明・タグの案）。投稿はしない（プロデューサーの承認待ち）
+- 未実装: 日常の行動の速報（本体に人の「今の行動」の状態が無いので出していない）
 - **公開中: https://www.youtube.com/watch?v=Blp_oCO-fYs**（シマリス チャンネル・public・live。19:36:09 JST 開始。API で作った枠。視聴ページで isLiveNow:true を確認）
 - 書き込み認証（scope youtube、オーナー承認 12/18）: `tools/yt_auth.py` → `~/.config/fuji-genesis/youtube_write.json`（0600・秘密は出さない）。開始は `tools/yt_start.py <枠ID>`（ready/testing → live）
 - 配信の画面（12/18 20:30 ユーザー指示）: ?hb=1（監督の画面）は配信用の配置。地図は右の列 320px を除いた横幅いっぱい、集計は右上、ひまりの立ち絵（viewer/chr、OpenTTD 配信と同じ）は右下で話す間は口が動く。19:46 に fuji-live を再起動して反映（世界は --resume で継続）
