@@ -36,12 +36,17 @@
   body.bc #side { right:10px; top:50px; width:300px; max-height:390px; }
   body.bc #fps, body.bc #toggleSide { display:none; }
   body.bc #ticker { right:320px; }
-  body.bc #sub { left:calc((100% - 320px) / 2); bottom:78px; font-size:20px; max-width:calc(100% - 360px); }
+  body.bc #sub { left:calc((100% - 320px) / 2); bottom:96px; font-size:20px; max-width:calc(100% - 360px); }
   #himari { display:none; }
   #song { display:none; }
   #viewers .v { padding:4px 0; border-bottom:1px solid var(--line); line-height:1.45; }
   #viewers .v b { color:var(--accent); } #viewers .v.dead { opacity:.55; } #viewers .v .d { color:var(--dim); font-size:12px; }
-  #flow, #bigcard { display:none; }
+  #flow, #bigcard, #dayclock { display:none; }
+  body.bc #dayclock { display:block; position:absolute; right:336px; bottom:2px; width:270px; height:90px; pointer-events:none; }
+  #dcv { width:270px; height:90px; display:block; }
+  #dctext { position:absolute; left:0; right:0; bottom:0px; text-align:center; font-size:31px; font-weight:900; letter-spacing:.2em;
+            -webkit-text-stroke:5px #0b1016; paint-order:stroke fill; }
+  #dctext.day { color:#ffe27a; } #dctext.night { color:#cfe0ff; } #dctext.stale { color:#8a96a3; font-size:16px; letter-spacing:0; }
   body.bc #flow { display:block; position:absolute; left:0; width:calc(100% - 320px); top:112px; height:132px; overflow:hidden; pointer-events:none; }
   #flow .f { position:absolute; left:100%; white-space:nowrap; font-size:21px; font-weight:800; color:#fff;
              -webkit-text-stroke:5px #0b1016; paint-order:stroke fill; text-shadow:0 2px 4px #000a; will-change:transform; }
@@ -77,6 +82,7 @@
 <div id="song"></div>
 <div id="vcard" hidden></div>
 <div id="flow"></div>
+<div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
 <div id="invite">💬 コメントすると、あなたの名前の人が富士山から生まれるよ！</div>
 <div class="bar">
@@ -226,6 +232,30 @@ async function updateTalk() {
   if (talkPending) return;
   talkPending = true;
   try { await pollTalk(); } finally { talkPending = false; }
+}
+// ---- 昼夜の表示（029-ADD）: サーバーの位相（day_phase・0 正午／0.5 真夜中）だけを使う。2 秒の間だけ前の値から進め、10 秒以上止まったら「通信待ち」
+function drawDayClock() {
+  if (!BC) return;
+  const c = $("dcv"), g = c.getContext("2d"), t = $("dctext"), W2 = c.width, H2 = c.height;
+  g.clearRect(0, 0, W2, H2);
+  const age = cur ? (performance.now() - curAt) / 1000 : 1e9;
+  if (!cur || cur.day_phase === undefined || age > 10) { t.className = "stale"; t.textContent = cur && cur.day_phase === undefined ? "昼夜の記録なし" : "通信待ち"; return; }
+  const per = cur.day_period_s || 120, ph = (cur.day_phase + Math.min(age, 3) / per) % 1;
+  const bright = 0.5 + 0.5 * Math.cos(2 * Math.PI * ph), day = bright >= 0.5;
+  const sky = g.createLinearGradient(0, 0, 0, H2);                  // 空の色は明るさで滑らかに（昼 青空・夜 濃紺）
+  const mix = (a, b) => a.map((v, k) => Math.round(v + (b[k] - v) * bright));
+  const top = mix([10, 18, 44], [86, 160, 230]), bot = mix([24, 34, 70], [170, 215, 245]);
+  sky.addColorStop(0, `rgb(${top})`); sky.addColorStop(1, `rgb(${bot})`);
+  const cx = W2 / 2, cy = H2 - 6, RX = W2 / 2 - 24, RY = H2 - 34;   // 横長の弧（枠に収める）
+  g.save(); g.beginPath(); g.ellipse(cx, cy, RX + 16, RY + 16, 0, Math.PI, 0); g.closePath(); g.fillStyle = sky; g.globalAlpha = 0.92; g.fill(); g.restore();
+  if (!day) { g.fillStyle = "#fff"; for (const [sx, sy] of [[0.25, 0.45], [0.38, 0.25], [0.62, 0.3], [0.74, 0.5], [0.5, 0.15], [0.86, 0.62]]) { g.globalAlpha = 0.5 + 0.5 * (1 - bright); g.fillRect(sx * W2, sy * H2, 3, 3); } g.globalAlpha = 1; }
+  g.lineWidth = 5; g.strokeStyle = "#d8b45a"; g.beginPath(); g.ellipse(cx, cy, RX, RY, 0, Math.PI, 0); g.stroke();   // 金色の弧
+  const u = day ? ((ph + 0.25) % 1) * 2 : ((ph - 0.25 + 1) % 1) * 2;  // 太陽: 位相 0.75→0.25（正午が真上）・月: 0.25→0.75
+  const a = Math.PI + Math.max(0, Math.min(1, u)) * Math.PI, mx = cx + RX * Math.cos(a), my = cy + RY * Math.sin(a);
+  g.beginPath(); g.arc(mx, my, 15, 0, 7);
+  if (day) { g.fillStyle = "#ffd23f"; g.shadowColor = "#ffd23f"; g.shadowBlur = 16; g.fill(); g.shadowBlur = 0; }
+  else { g.fillStyle = "#f3f1e4"; g.fill(); g.beginPath(); g.arc(mx + 7, my - 4, 13, 0, 7); g.fillStyle = `rgb(${top})`; g.fill(); }   // 三日月
+  t.className = day ? "day" : "night"; t.textContent = day ? "☀ 昼" : "☾ 夜";
 }
 let flap = null;
 const CHR = {};                                                    // 立ち絵は 1 回だけ読んで使い回す（口の動きで何度も取りに行かない）
@@ -572,7 +602,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>

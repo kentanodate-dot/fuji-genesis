@@ -59,6 +59,28 @@ def wait(tok, bid, want, limit_s):
     return st
 
 
+def snapshot() -> dict:
+    """切替の時点の統計（博物館の放送の記録用・GPT_TASK:030）。本体の公開ファイルを読むだけ。"""
+    st = json.loads((OUT / "live/seed4/state.json").read_text(encoding="utf-8"))
+    stats = json.loads((OUT / "live/seed4/stats.json").read_text(encoding="utf-8"))
+    viewer = 0
+    ev = OUT / "live/seed4/events.jsonl"
+    if ev.exists():
+        viewer = sum(1 for ln in ev.read_text(encoding="utf-8").splitlines() if '"name_source": "コメント"' in ln and '"type": "出生"' in ln)
+    return {"t": int(st["t"]), "wall": time.time(), "pop": int(st["pop"]), "nations": len(stats.get("nations") or []),
+            "settlements": len(st.get("settlements") or []),
+            "births": int(stats.get("births_fuji", 0)) + int(stats.get("births_natural", 0)) + viewer}
+
+
+def save_map(video_id: str):
+    """終了時の地図（地形＋勢力）を博物館の画像にする。"""
+    d = OUT / "museum/img/broadcast"
+    d.mkdir(parents=True, exist_ok=True)
+    live = OUT / "live/seed4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(live / "terrain.png"), "-i", str(live / "territory.png"),
+                    "-filter_complex", "overlay,scale=1024:1024:flags=neighbor", str(d / f"{video_id}.png")], check=False)
+
+
 def reconnect_ffmpeg():
     pids = subprocess.run(["pgrep", "-x", "ffmpeg", "-a"], capture_output=True, text=True).stdout.splitlines()
     for ln in pids:
@@ -78,7 +100,8 @@ def main():
     old = broadcast(tok, cur["id"])
     sid = old["contentDetails"]["boundStreamId"]
     season, year = world()
-    nxt = {"part": cur["part"] + 1, "season": season, "y0": year}
+    snap = snapshot()
+    nxt = {"part": cur["part"] + 1, "season": season, "y0": year, "snap_start": snap, "title": None}
     t = M.title(nxt["part"], season)
     prev_id = parts["parts"][-2]["id"] if len(parts["parts"]) >= 2 else None
     b = send(tok, "POST", "liveBroadcasts?part=snippet,status,contentDetails", {
@@ -88,6 +111,7 @@ def main():
         "contentDetails": {"enableAutoStart": False, "enableAutoStop": False, "recordFromStart": True, "enableDvr": True,
                            "latencyPreference": "low", "monitorStream": {"enableMonitorStream": True, "broadcastStreamDelayMs": 0}}})
     nxt["id"] = b["id"]
+    nxt["title"] = t
     log(f"Part{nxt['part']:02d} の枠を作った {b['id']}「{t}」")
     log(f"サムネイル（GPT 制作）: {'設定した' if M.set_thumbnail(tok, b['id']) else '設定できなかった（Studio で設定が必要）'}")
     call(tok, "POST", "liveBroadcasts/bind", id=b["id"], part="id,contentDetails", streamId=sid)
@@ -105,6 +129,9 @@ def main():
     log(f"Part{nxt['part']:02d} を開始 https://www.youtube.com/watch?v={b['id']}")
     time.sleep(20)
     reconnect_ffmpeg()                                           # ライブ中にもう 1 回つなぎ直す（しないと再生枠が黒帯になった。12/18・12/19 の実測）
+    nxt["start_wall"] = broadcast(tok, b["id"])["snippet"].get("actualStartTime")
+    cur["snap_end"] = snap
+    save_map(cur["id"])
     CUR.write_text(b["id"])
     parts["parts"].append(nxt)
     PARTS.write_text(json.dumps(parts, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -118,6 +145,12 @@ def main():
         "scheduledStartTime": sn["scheduledStartTime"]}})
     call(tok, "POST", "liveBroadcasts/transition", broadcastStatus="complete", id=cur["id"], part="status")
     log(f"Part{cur['part']:02d}（{cur['id']}）を終えた: {wait(tok, cur['id'], 'complete', 120)}")
+    cur["end_wall"] = broadcast(tok, cur["id"])["snippet"].get("actualEndTime") or dt.datetime.now(dt.timezone.utc).isoformat()
+    cur["title"] = M.title(cur["part"], cur["season"])
+    PARTS.write_text(json.dumps(parts, ensure_ascii=False, indent=1), encoding="utf-8")
+    from tools import broadcast_archive
+    broadcast_archive.write()                                    # 博物館の放送の記録を作り直す（GPT_TASK:030）
+    log(f"博物館の放送の記録を更新した（Part{cur['part']:02d}）")
 
 
 if __name__ == "__main__":

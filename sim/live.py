@@ -46,6 +46,7 @@ from pathlib import Path
 import numpy as np
 
 from . import maps, png
+from .climate import DAY_REAL_S
 from .config import PARAMS
 from .seasons import perm_ids
 
@@ -229,6 +230,7 @@ class Live:
         self.bytes["png"] += len(b)
 
     def state(self) -> dict:
+        now_w = time.time()                                # 時刻・昼夜の明るさ・昼夜の位相を同じ時刻から
         s, N = self.sim, self.sim.season
         n = s.n
         a = np.nonzero(s.alive[:n])[0]
@@ -265,11 +267,12 @@ class Live:
         battles = [{"id": f"S{N}-B{b['id']}", "t": int(b["t"]), "x": int(b["where"][0]), "y": int(b["where"][1]), "cause": b["cause"]}
                    for b in s.combat.log[-10:] if s.t - b["t"] <= 600]
         return {"schema_version": SCHEMA, "world": self.world_id(), "season": N, "seq": self.seq, "t": int(s.t),
-                "year": round(s.t / 360.0, 1), "wall": round(time.time(), 3), "phase": s.endtimes.phase, "cause": s.endtimes.cause,
+                "year": round(s.t / 360.0, 1), "wall": round(now_w, 3), "phase": s.endtimes.phase, "cause": s.endtimes.cause,
                 "pop": int(a.size), "density_grid": DENSITY, "density": dens.ravel().tolist(), "people": people, "settlements": sts,
                 "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
                 "viewers": self.viewer_status(), "viewer_rank": self.viewer_rank(),
-                "season_of_year": s.climate.season(), "daylight": round(s.climate.daylight(time.time()), 3)}   # 昼夜は演出
+                "season_of_year": s.climate.season(), "daylight": round(s.climate.daylight(now_w), 3),   # 昼夜は演出
+                "day_phase": round((now_w % DAY_REAL_S) / DAY_REAL_S, 4), "day_period_s": DAY_REAL_S}   # 昼夜の位相（0 正午・0.5 真夜中。同じ時刻から）
 
     def layers(self) -> dict:
         """切り替えて見る層（60 秒ごと）: 魔力・資源（植物・鉱脈）・宗教（集落ごとの信仰）。32×32 に集めた実データ。"""

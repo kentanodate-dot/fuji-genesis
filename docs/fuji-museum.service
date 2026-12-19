@@ -3,7 +3,7 @@ Description=富士創世記 世界歴史博物館（読み取り専用・127.0.0
 
 [Service]
 WorkingDirectory=/home/ubuntu/services/fuji-genesis
-ExecStart=/home/ubuntu/services/fuji-genesis/.venv/bin/python museum/serve.py --cache /home/ubuntu/services/fuji-genesis/data/broadcast/museum --port 8841
+ExecStart=/home/ubuntu/services/fuji-genesis/.venv/bin/python museum/serve.py --cache /home/ubuntu/services/fuji-genesis/data/broadcast/museum --port 8841 --live /home/ubuntu/services/fuji-genesis/data/broadcast/live/seed4 --parts /home/ubuntu/services/fuji-genesis/data/broadcast/yt_parts.json
 MemoryMax=512M
 Restart=always
 RestartSec=5

@@ -26,7 +26,7 @@ LISTS = {"people", "timeline", "events"}
 CHUNK = 500
 
 
-def make_handler(root: Path):
+def make_handler(root: Path, live: Path | None = None, parts: Path | None = None):
     def gen_dir() -> Path:
         """今公開している世代（current.json）。世代が替わると読み直す（古いページを混ぜない）。"""
         try:
@@ -53,6 +53,27 @@ def make_handler(root: Path):
         rows = load(f"S{int(m.group(1))}/person/c{int(m.group(2)) // CHUNK}.json")
         return rows.get(pid) if rows else None
 
+    def broadcasts() -> dict:
+        """放送ごとの記録（GPT_TASK:030）: 終わった枠は broadcasts.json（tools/broadcast_archive.py が作る）、配信中の枠は本体の今の状態から。"""
+        try:
+            d = json.loads((root / "broadcasts.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            d = {"completed": []}
+        current = None
+        try:
+            ps = json.loads(parts.read_text(encoding="utf-8"))["parts"] if parts else []
+            st = json.loads((live / "state.json").read_text(encoding="utf-8")) if live else None
+            stats = json.loads((live / "stats.json").read_text(encoding="utf-8")) if live else {}
+            if ps and st and not ps[-1].get("end_wall"):
+                cp = ps[-1]
+                current = {"season": int(st["season"]), "day": int(st["t"] // (240 * 360)) + 1, "part": int(cp["part"]), "year": st["year"],
+                           "id": cp["id"], "start_wall": cp.get("start_wall"), "video_url": f"https://www.youtube.com/watch?v={cp['id']}",
+                           "stats": {"population": st.get("pop"), "nations": len(stats.get("nations") or []),
+                                     "settlements": len(st.get("settlements") or [])}}
+        except (OSError, json.JSONDecodeError, KeyError, TypeError):
+            current = None
+        return {"current": current, "completed": d.get("completed", [])}
+
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
             return
@@ -71,11 +92,16 @@ def make_handler(root: Path):
             parts = [unquote(x) for x in u.path.strip("/").split("/") if x]
             if not parts or parts == ["index.html"]:
                 return self._send(200, body=(HERE / "index.html").read_bytes(), ctype="text/html; charset=utf-8")
+            if parts[0] == "img" and len(parts) == 3 and parts[1] == "broadcast" and re.fullmatch(r"[A-Za-z0-9_-]{1,80}\.png", parts[2]):
+                p = root / "img" / "broadcast" / parts[2]
+                return self._send(200, body=p.read_bytes(), ctype="image/png") if p.exists() else self._send(404, {"error": "地図がない"})
             if parts[0] == "img" and len(parts) == 3 and parts[1].isdigit() and parts[2] in ("map_start.png", "map_end.png"):
                 p = gen_dir() / f"S{int(parts[1])}" / parts[2]
                 return self._send(200, body=p.read_bytes(), ctype="image/png") if p.exists() else self._send(404, {"error": "地図がない"})
             if parts[0] != "api":
                 return self._send(404, {"error": "見つからない"})
+            if parts[1:] == ["broadcasts"]:
+                return self._send(200, broadcasts())
             if parts[1:] == ["index"]:
                 return self._send(200, load("index.json") or {"seasons": []})
             if len(parts) >= 4 and parts[1] == "s" and parts[2].isdigit():
@@ -124,8 +150,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default="data/museum/seed1")
     ap.add_argument("--port", type=int, default=8840)
+    ap.add_argument("--live", default=None, help="本番の本体の出力（配信中の放送の情報。読むだけ）")
+    ap.add_argument("--parts", default=None, help="配信枠の記録 yt_parts.json（読むだけ）")
     a = ap.parse_args()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(Path(a.cache).resolve()))
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(Path(a.cache).resolve(), Path(a.live) if a.live else None, Path(a.parts) if a.parts else None))
     print(f"http://127.0.0.1:{a.port}/")
     srv.serve_forever()
 
