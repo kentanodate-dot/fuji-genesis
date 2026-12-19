@@ -5,7 +5,7 @@
   2 つの枠を交互に使い、POLL_S 秒ごとに読む（1 回 約 5 単位 → 各枠 1 日 約 5400 単位）
 - 依頼は live の viewer_requests.jsonl に 1 行ずつ: {"author": 鍵, "name": 表示名}。投稿者はチャンネル ID の HMAC で区別し、ID は残さない
 - 名前: 表示名の先頭の @ を外し、制御文字・URL を除いて 12 字まで。危ない語を含む時は「視聴者」
-- 配信者（チャンネルの持ち主）の書き込みは対象外。読んだメッセージ ID は chat_seen.json に保存（再起動しても二重にしない）
+- 配信者（チャンネルの持ち主）のコメントも対象（12/19 ユーザー指示: tenten も参加できるように）。読んだメッセージ ID は chat_seen.json に保存（再起動しても二重にしない）
 秘密（鍵・トークン）は出力しない。
 """
 from __future__ import annotations
@@ -94,7 +94,7 @@ class Chat:
                     continue
                 self.seen.append(m["id"])
                 a, sn = m.get("authorDetails", {}), m.get("snippet", {})
-                if a.get("isChatOwner") or sn.get("type") not in ("textMessageEvent", "superChatEvent", "superStickerEvent"):
+                if sn.get("type") not in ("textMessageEvent", "superChatEvent", "superStickerEvent"):   # 配信者（持ち主）のコメントも参加できる（12/19 ユーザー指示）
                     continue
                 f.write(json.dumps({"author": self.author_key(a.get("channelId", "")), "name": clean_name(a.get("displayName", ""))},
                                    ensure_ascii=False) + "\n")
