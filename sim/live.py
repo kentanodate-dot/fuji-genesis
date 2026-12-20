@@ -279,7 +279,7 @@ class Live:
                 "year": round(s.t / 360.0, 1), "wall": round(now_w, 3), "phase": s.endtimes.phase, "cause": s.endtimes.cause,
                 "pop": int(a.size), "density_grid": DENSITY, "density": dens.ravel().tolist(), "people": people, "settlements": sts,
                 "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
-                "viewers": self.viewer_status(), "viewer_rank": self.viewer_rank(),
+                "viewers": self.viewer_status(), "viewer_rank": self.viewer_rank(), "fuji": [int(v) for v in s.world.fuji],
                 "dungeons": [{"id": d["id"], "name": d["name"], "kind": d.get("kind", "地下"), "rank": d.get("rank", "F"), "x": int(d["x"]), "y": int(d["y"]),
                               "floors": len(d["floors"]), "cleared": int(d["cleared"]), "alive": bool(d["alive"])} for d in s.dungeons.list],
                 "season_of_year": s.climate.season(), "daylight": round(s.climate.daylight(now_w), 3),   # 昼夜は演出
@@ -494,6 +494,7 @@ class Live:
             self.tick()
             self.names()
             self.viewer_comments()
+            self.camera_requests()
             self.viewer_watch()
             self.viewer_actions()
             self.viewer_deaths()
@@ -647,6 +648,102 @@ class Live:
                         "aboard": bool(s.aboard[i]) if alive else False, "gen": int(getattr(s, "viewer_gen", {}).get(i, 1)),
                         "acts": getattr(s, "viewer_acts", {}).get(i, [])[-5:], "now_t": int(s.t)})
         return out
+
+    def camera_requests(self):
+        """観戦の依頼（042・camera_requests.jsonl）を実際の場所・人物に結び付けて camera.json に書く（最近 10 件）。
+        カメラだけの依頼で、ゲームの進行・人物には何もしない。ひまり用に事件「カメラ」を出す（同じ人は 30 秒に 1 回）。"""
+        p = self.out / "camera_requests.jsonl"
+        if not p.exists():
+            return
+        s, N = self.sim, self.sim.season
+        lines = p.read_text(encoding="utf-8").splitlines()
+        n0 = s.__dict__.get("cam_req_n", 0)
+        if n0 >= len(lines):
+            return
+        from .names import name as pname
+        out = s.__dict__.setdefault("cam_out", [])
+        said = s.__dict__.setdefault("cam_said", {})
+        for ln in lines[n0:]:
+            try:
+                r = json.loads(ln)
+            except json.JSONDecodeError:
+                continue
+            res = self._cam_resolve(r, pname, N)
+            res.update({"id": str(r.get("id", ""))[:24], "name": str(r.get("name", ""))[:12], "wall": round(time.time(), 1)})
+            out.append(res)
+            if time.time() - said.get(r.get("author"), 0) >= 30:
+                said[r.get("author")] = time.time()
+                s.event(f"「{res['name']}」さんの観戦の依頼: {res['label']}", level=1, type="カメラ", name=res["name"], label=res["label"],
+                        ok=res["ok"], why=res.get("why"))
+        s.cam_req_n = len(lines)
+        s.cam_out = out[-10:]
+        _json(self.out / "camera.json", {"reqs": s.cam_out})
+
+    def _cam_resolve(self, r, pname, N) -> dict:
+        s = self.sim
+        t = str(r.get("target", ""))
+        ds = [d for d in s.dungeons.list if d["alive"]]
+        pos = lambda x, y, label: {"ok": True, "kind": "pos", "x": int(x), "y": int(y), "label": label}
+        per = lambda i, label: {"ok": True, "kind": "person", "person": f"S{N}-P{int(i)}", "x": int(s.x[i]), "y": int(s.y[i]), "label": label}
+        no = lambda label, why: {"ok": False, "kind": "none", "label": label, "why": why}
+        if t in ("ダンジョン", "地下", "塔"):
+            pool = [d for d in ds if t == "ダンジョン" or d.get("kind", "地下") == t]
+            if not pool:
+                return no(t, f"今は{'ダンジョン' if t == 'ダンジョン' else t}がないよ")
+            d = max(pool, key=lambda d: d.get("last_visit", 0))
+            return pos(d["x"], d["y"], d["name"])
+        if t == "戦闘":
+            recent = [b for b in s.combat.log if s.t - b["t"] <= 1200]
+            if not recent:
+                return no("戦闘", "今は戦いが起きていないよ")
+            b = recent[-1]
+            return pos(b["where"][0], b["where"][1], f"戦い#{b['id']}（{b['sides'][0]} 対 {b['sides'][1]}）")
+        if t in ("英雄", "賢者"):
+            if t == "英雄":
+                cand = [i for i in s.legends.heroes if s.alive[i]]
+            else:
+                cand = list(dict.fromkeys(tt["person"] for tt in s.fantasy.titles if "賢者" in tt["title"] and s.alive[tt["person"]]))
+            if not cand:
+                return no(t, f"今は生きている{t}がいないよ")
+            i = cand[len(s.__dict__.get("cam_out", [])) % len(cand)]   # 順番に（本体の乱数は使わない）
+            return per(i, f"{t}{pname(s, i)}")
+        if t == "国":
+            ns = [n for n in s.nations.list if n["alive"]]
+            if not ns:
+                return no("国", "まだ国がないよ")
+            n = max(ns, key=lambda n: len([q for q in s.settle.list if q["alive"] and q.get("nation") == n["id"]]))
+            cap = s.settle.list[n["capital"]] if n.get("capital") is not None and 0 <= n["capital"] < len(s.settle.list) else None
+            return pos(cap["x"], cap["y"], n["name"]) if cap else no(n["name"], "都の場所が分からないよ")
+        if t == "富士山":
+            fx, fy = s.world.fuji
+            return pos(fx, fy, "富士山")
+        if t == "全体":
+            return {"ok": True, "kind": "all", "label": "世界全体"}
+        if t == "自分":
+            i = getattr(s, "viewer_of", {}).get(str(r.get("author")))
+            if i is None:
+                return no("自分", "まだこの世界に生まれていないよ。コメントすると生まれるよ")
+            if not s.alive[i]:
+                return no("自分", "今のあなたは亡くなっているよ。またコメントすると生まれ変わるよ")
+            return per(i, f"{pname(s, i)}さん")
+        if t.startswith("名前:"):
+            q = t[3:]
+            for st in s.settle.list:
+                if st["alive"] and st["name"] == q:
+                    return pos(st["x"], st["y"], q)
+            for d in ds:
+                if d["name"] == q:
+                    return pos(d["x"], d["y"], q)
+            for n in s.nations.list:
+                if n["alive"] and n["name"] == q and n.get("capital") is not None:
+                    cap = s.settle.list[n["capital"]]
+                    return pos(cap["x"], cap["y"], q)
+            people = list(getattr(s, "viewer_names", {})) + list(s.legends.heroes) + [tt["person"] for tt in s.fantasy.titles]
+            for i in dict.fromkeys(people):
+                if s.alive[i] and pname(s, i) == q:
+                    return per(i, f"{q}さん")
+            return no(q, f"「{q}」は見つからなかったよ")
+        return no(t, "その場所は分からないよ")
 
     def viewer_actions(self):
         """コメントした人の日常の行動（GPT_TASK:031-A）。本体が実際に記録した値の増減だけから作る（職業や目標から推測しない・

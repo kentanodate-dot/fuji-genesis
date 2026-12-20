@@ -734,7 +734,38 @@ function nextShot(now) {
   }
   shotK++; return { kind: "all", z: 1, until: now + 15000, label: "世界の全体" };
 }
-function director(now) {                                           // 注目の位置と寄り方を返す（優先: 参加者の追跡 > 事件 > 通常の巡回）
+// ---- 視聴者の観戦の依頼（042）: camera.json の新しい依頼を待ち行列へ（最大 5・同じ対象はまとめる・60 秒で捨てる）。1 件 18 秒
+const camQ = [], camSeen = new Set(); let camNow = null, camPrimed = false;
+async function pollCamera() {
+  const d = await getJSON("/data/camera.json");
+  for (const r of (d && d.reqs) || []) {
+    if (camSeen.has(r.id)) continue;
+    camSeen.add(r.id);
+    if (!camPrimed || !r.ok || Date.now() / 1000 - r.wall > 60) continue;           // 読み込み直後の古い依頼・見つからない依頼は映さない（ひまりが案内）
+    const same = camQ.find((q) => q.label === r.label);
+    if (same) { same.names.push(r.name); continue; }
+    if (camQ.length < 5) camQ.push({ ...r, names: [r.name], at: performance.now() });
+  }
+  camPrimed = true;
+}
+function camShot(now) {
+  if (camNow && now < camNow.until) return camNow;
+  camNow = null;
+  while (camQ.length && now - camQ[0].at > 60000) camQ.shift();
+  const r = camQ.shift(); if (!r) return null;
+  camNow = { ...r, until: now + 18000 };
+  return camNow;
+}
+function director(now) {                                           // 注目の位置と寄り方を返す（優先: 参加者の追跡 > 事件 > 視聴者の依頼 > 通常の巡回）
+  if (!(target && now < targetUntil)) {
+    const c = camShot(now);
+    if (c) {
+      camLabel = `📺 視聴者リクエスト：${c.label}（${c.names.slice(0, 2).join("・")}さん）`;
+      if (c.kind === "all") return [null, ZOOM.all];
+      if (c.kind === "person") { const p = cur.people.find((q) => q.id === c.person); if (p) return [lerpPos(p.id, p, "people"), ZOOM.viewer]; }
+      return [[c.x, c.y], ZOOM.settle];
+    }
+  }
   if (follow && viewerFollow) { const p = cur.people.find((q) => q.id === follow); if (p) { camLabel = `${p.name} さんを追跡中`; return [lerpPos(p.id, p, "people"), ZOOM.viewer]; } }
   if (target && now < targetUntil) { camLabel = target.label || "事件の現場"; return [[target.x, target.y], ZOOM.event]; }
   if (!shot || now > shot.until) shot = nextShot(now);
@@ -810,7 +841,7 @@ function frame() {
     ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, 7); ctx.fillStyle = p.id === follow ? "#fff" : p.hero ? "#f2c14e" : "#9fd3ff"; ctx.fill();
     if ((view.s >= 3 || p.id === follow) && p.name) { ctx.font = "11px sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(p.name, x + 5, y - 4); }
   }
-  if (BC) { const t = camLabel ? "🎥 " + camLabel : ""; if (t !== lastCam) { $("cam").textContent = t; lastCam = t; } }
+  if (BC) { const t = camLabel ? (camLabel.startsWith("📺") ? camLabel : "🎥 " + camLabel) : ""; if (t !== lastCam) { $("cam").textContent = t; lastCam = t; } }
   drawDungeons();
   if (BC) drawFx(now);
   drawViewerPins(now);
@@ -834,7 +865,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); pollCamera(); setInterval(pollCamera, 3000); setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>

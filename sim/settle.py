@@ -26,6 +26,24 @@ HOUSE_DECAY = 0.02       # 10 分ごとの家の傷み（約 80 年で壊れる�
 INFANT_YEARS = 3
 
 
+CIV_POINTS = ([0.0, 0.33, 0.66, 1.0], [1.25, 1.10, 0.90, 0.65])     # 文明の度合い → 出生の補正（GPT_TASK:040-A の暫定値）
+CIV_TECHS = 12
+
+
+def civ_level(st, mem_n: int) -> float:
+    """集落の文明の度合い 0〜1（経済の段階 0〜3・人口・知っている技術の数から。実際の記録だけ）。"""
+    econ = min(3, int(st.get("econ", 0))) / 3
+    size = min(1.0, mem_n / 150)
+    tech = min(1.0, bin(int(st.get("known", 0))).count("1") / CIV_TECHS)
+    return round(0.4 * econ + 0.3 * size + 0.3 * tech, 3)
+
+
+def civ_mult(st, mem_n: int) -> float:
+    c = civ_level(st, mem_n)
+    st["civ"] = c
+    return float(np.interp(c, *CIV_POINTS))
+
+
 class Settlements:
     def __init__(self, sim):
         self.sim = sim
@@ -429,6 +447,7 @@ class Settlements:
             return
         p = PARAMS["birth_rate"] * FERT[s.species[mothers]] * fed * st["happy"]
         p *= 1 + s.ability[mothers, G.F_FERT] / 500
+        p *= civ_mult(st, mem_n=int(np.count_nonzero(s.settle.home[: s.n] == st["id"])))   # 文明が進むと子が減る（040-A・12/20 承認）
         vn = getattr(s, "viewer_names", None)
         if vn:                                                  # コメント参加者の夫婦は子ができやすい（12/20 プロデューサー承認。世界の出生率は変えない）
             keys = np.fromiter(vn.keys(), np.int64, len(vn))

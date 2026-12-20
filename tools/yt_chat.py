@@ -46,6 +46,24 @@ def clean_name(display: str) -> str:
     return n
 
 
+CAM_WORDS = {"ダンジョン": "ダンジョン", "迷宮": "地下", "地下迷宮": "地下", "地下": "地下", "塔": "塔", "戦闘": "戦闘", "戦い": "戦闘",
+             "英雄": "英雄", "賢者": "賢者", "国": "国", "富士山": "富士山", "富士": "富士山", "全体": "全体", "世界": "全体", "世界全体": "全体",
+             "自分": "自分", "わたし": "自分", "私": "自分", "俺": "自分", "僕": "自分"}
+CAM_RE = re.compile(r"^[!！]カメラ\s*(.+)$|^(?:今の|現在の)?(.{1,16}?)(?:を|が)?(?:見せて|みせて|見たい|みたい|映して|うつして)")
+
+
+def camera_target(text: str) -> str | None:
+    """観戦の依頼の対象（許可した言葉か、それ以外は名前として 16 字まで）。それ以外の文は依頼として扱わない（042）。"""
+    t = (text or "").replace("\u3000", " ").strip()
+    m = CAM_RE.search(t)
+    if not m:
+        return None
+    w = (m.group(1) or m.group(2) or "").strip().removeprefix("今の").removeprefix("現在の").strip()
+    if not w or URLISH.search(w):
+        return None
+    return CAM_WORDS.get(w, "名前:" + clean_name(w)[:16])
+
+
 class Chat:
     def __init__(self, out: Path, live_dir: Path, note=print):
         self.out, self.live_dir, self.note = Path(out), Path(live_dir), note
@@ -96,8 +114,13 @@ class Chat:
                 a, sn = m.get("authorDetails", {}), m.get("snippet", {})
                 if sn.get("type") not in ("textMessageEvent", "superChatEvent", "superStickerEvent"):   # 配信者（持ち主）のコメントも参加できる（12/19 ユーザー指示）
                     continue
-                f.write(json.dumps({"author": self.author_key(a.get("channelId", "")), "name": clean_name(a.get("displayName", ""))},
-                                   ensure_ascii=False) + "\n")
+                key, name = self.author_key(a.get("channelId", "")), clean_name(a.get("displayName", ""))
+                cam = camera_target(sn.get("displayMessage") or "")
+                if cam:                                          # 観戦の依頼（042）: 誕生・転生・参戦は起こさない
+                    with open(self.live_dir / "camera_requests.jsonl", "a", encoding="utf-8") as cf:
+                        cf.write(json.dumps({"id": m["id"][-24:], "author": key, "name": name, "target": cam}, ensure_ascii=False) + "\n")
+                    continue
+                f.write(json.dumps({"author": key, "name": name}, ensure_ascii=False) + "\n")
                 n += 1
         self.seen = self.seen[-SEEN_MAX:]
         (self.out / "chat_seen.json").write_text(json.dumps(self.seen))
