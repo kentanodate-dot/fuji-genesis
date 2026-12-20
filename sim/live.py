@@ -343,7 +343,9 @@ class Live:
                 "pop": int(a.sum()), "species": {SPECIES[k]["name"]: int(v) for k, v in enumerate(sp) if v},
                 "nations": sorted(nations, key=lambda x: -x["pop"]), "gods": sorted(gods, key=lambda x: -x["faith"])[:20],
                 "tech": {"inventions": s.tech.stats["inventions"]}, "births_fuji": int(s.stats["fuji_births"]),
-                "births_natural": int(s.settle.stats["natural_births"]), "ocean": s.ocean.summary(), "underground": s.underground.summary(),
+                "births_natural": int(s.settle.stats["natural_births"]), "breed_log": dict(s.settle.stats.get("breed_log", {})),
+                "breed_settlements": [{"name": x["name"], "full_rate": x.get("full_rate"), "why": x.get("breed_why"), "log": dict(x.get("breed_log", {}))}
+                                      for x in s.settle.list if x.get("alive")][:60], "ocean": s.ocean.summary(), "underground": s.underground.summary(),
                 "transport": s.transport.summary(), "endtimes": s.endtimes.summary(),
                 "end_roster": [{"soul": r["soul"], "name": r["name"] or r["default_name"], "species": r["species"]}
                                for r in s.survivors.roster],                       # この期の終焉の生存者（判定の後）

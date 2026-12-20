@@ -549,7 +549,8 @@ function storyItems() {
 const seenFirsts = [];
 function storyTick() {
   const items = storyItems(); if (!items.length || !$("dgscene").hidden) { $("story").hidden = true; return; }
-  const [k, h, d] = items[storyK++ % items.length], el = $("story");
+  const life = shot && shot.kind === "life" && performance.now() < shot.until && lifeCard;
+  const [k, h, d] = life ? lifeCard : items[storyK++ % items.length], el = $("story");
   el.innerHTML = `<div class="k">${esc(k)}</div><div class="h">${esc(h)}</div><div class="d">${d}</div>`;
   el.hidden = false; el.classList.add("new"); setTimeout(() => el.classList.remove("new"), 800);
 }
@@ -854,6 +855,55 @@ let frames = 0, fpsAt = performance.now(), autoPick = 0, lastCam = "";
 // ---- 自動カメラ（GPT_TASK:033-1）: 全体 → 集落 → 参加者 → 人物 → 全体 を 15〜30 秒ごと。事件・参加者の追跡が割り込む。実際の位置だけを映す
 const SHOT_S = 20000, ZOOM = { all: 1, settle: 3.5, viewer: 5, person: 4.5, event: 4 };
 let shot = null, shotK = 0, camLabel = "";
+// ---- 人生密着（043-A）: 参加者・英雄から 1 人を 3 分ごとに 45 秒追い、前回からの実際の変化を出す（participants.json・state の実データだけ）
+const LIFE_EVERY = 180000, LIFE_S = 45000, lifeSnap = {}, lifeDead = []; let lifeAt = performance.now() - 120000, lifeK = 0, lifeParts = null, lifeCard = null;
+async function pollLife() {
+  const d = await getJSON("/data/participants.json"); if (!d || !d.people) return;
+  if (lifeParts) for (const r of d.people) {                      // 追っていた人が亡くなった → 生涯を振り返る（1 回だけ）
+    const was = lifeParts.find((q) => q.id === r.id);
+    if (was && was.alive && !r.alive && lifeSnap[r.id]) lifeDead.push(r);
+  }
+  lifeParts = d.people;
+}
+function lifeFacts(id) {                                         // 今の実際の状態（参加者は詳しく、英雄は state の範囲で）
+  const p = cur.people.find((q) => q.id === id), r = (lifeParts || []).find((q) => q.id === id && q.alive);
+  if (!p) return null;
+  const kids = r && Array.isArray(r.children) ? r.children.length : null;
+  return { name: p.name, age: Math.floor(p.age || 0), sp: p.sp, job: r ? r.job : null, where: r ? r.settlement : null,
+    spouse: r && r.spouse ? r.spouse.name : null, kids, kills: p.kills || 0, titles: (p.titles || []).length, gen: r ? r.gen : null,
+    goal: r && r.goal && !r.goal_met ? r.goal : null, act: p.act };
+}
+function lifeDiff(a, b) {                                        // 前回 → 今回の変化（変わった項目だけ）
+  const out = [];
+  if (b.age > a.age) out.push(`${b.age - a.age}歳 年を取った`);
+  if (a.job !== b.job && b.job) out.push(`仕事 ${a.job || "なし"} → ${b.job}`);
+  if (a.where !== b.where && b.where) out.push(`${b.where}へ移った`);
+  if (!a.spouse && b.spouse) out.push(`${b.spouse}と結婚した`);
+  if (b.kids !== null && a.kids !== null && b.kids > a.kids) out.push(`子ども +${b.kids - a.kids}`);
+  if (b.kills > a.kills) out.push(`魔物を ${b.kills - a.kills} 体倒した`);
+  if (b.titles > a.titles) out.push(`称号 +${b.titles - a.titles}`);
+  return out;
+}
+function lifeShot(now) {
+  if (!BC || !cur || now - lifeAt < LIFE_EVERY) return null;
+  if (lifeDead.length) {                                         // 亡くなった人の振り返り（映す場所は世界の全体）
+    const r = lifeDead.shift(); lifeAt = now;
+    lifeCard = ["🕯 人生密着・生涯の振り返り", `${r.name} さん（${r.gen}代目）`, `享年 ${Math.floor(r.age)}・${r.cause || "死去"}<br>仕事 ${r.job || "なし"}・子ども ${(r.children || []).length} 人${r.kills ? "・魔物 " + r.kills + " 体" : ""}`];
+    setTimeout(storyTick, 50);
+    return { kind: "life", x: null, y: null, z: ZOOM.all, until: now + 20000, label: `${r.name} さんの生涯` };
+  }
+  const ids = [...new Set([...(lifeParts || []).filter((r) => r.alive).map((r) => r.id), ...cur.people.filter((p) => p.hero || (p.titles || []).length).map((p) => p.id)])]
+    .filter((id) => cur.people.some((p) => p.id === id));
+  if (!ids.length) return null;
+  const id = ids[lifeK++ % ids.length], f = lifeFacts(id); if (!f) return null;
+  const prev = lifeSnap[id], ch = prev ? lifeDiff(prev, f) : null;
+  lifeSnap[id] = f; lifeAt = now;
+  const now_ = [f.job, f.where, f.spouse ? `${f.spouse}と夫婦` : null, f.kids ? `子ども ${f.kids} 人` : null, f.act].filter(Boolean).join("・");
+  lifeCard = ["🎥 人生密着", `${f.name} さん${f.gen ? `（${f.gen}代目）` : ""}・${f.sp}・${f.age}歳`,
+    esc(now_ || "暮らしている") + "<br>" + (ch === null ? "はじめての密着" : ch.length ? "前回から: " + esc(ch.join("・")) : "前回から大きな変化なし") + (f.goal ? `<br>目標: ${esc(f.goal)}` : "")];
+  setTimeout(storyTick, 50);
+  return { kind: "life", id, z: ZOOM.viewer, until: now + LIFE_S, label: `${f.name} さんに人生密着中` };
+}
 function nextShot(now) {
   const order = ["all", "settle", "viewer", "dungeon", "person", "settle", "viewer"];
   for (let k = 0; k < order.length; k++) {
@@ -916,7 +966,7 @@ function director(now) {                                           // 注目の�
   }
   if (follow && viewerFollow) { const p = cur.people.find((q) => q.id === follow); if (p) { camLabel = `${p.name} さんを追跡中`; return [lerpPos(p.id, p, "people"), ZOOM.viewer]; } }
   if (target && now < targetUntil) { camLabel = target.label || "事件の現場"; return [[target.x, target.y], ZOOM.event]; }
-  if (!shot || now > shot.until) shot = nextShot(now);
+  if (!shot || now > shot.until) shot = lifeShot(now) || nextShot(now);
   camLabel = shot.label;
   if (shot.id) { const p = cur.people.find((q) => q.id === shot.id); if (!p) { shot = null; return [null, 1]; } return [lerpPos(p.id, p, "people"), shot.z]; }
   return [shot.x === null ? null : [shot.x, shot.y], shot.z];
@@ -1013,7 +1063,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>

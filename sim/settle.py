@@ -432,19 +432,44 @@ class Settlements:
         self.stats["migrations"] += int(go.size)
         s.event(f"{st['name']}から{go.size}人が食料を求めて移住した", settlement=st["id"])
 
+    def _breed_note(self, st, why: str, n: int = 1):
+        """自然出生の判定の結果を数える（集落ごと・世界全体。039 の診断。出生の確率は変えない）。"""
+        st["breed_why"] = why
+        d = st.setdefault("breed_log", {})
+        d[why] = d.get(why, 0) + n
+        w = self.stats.setdefault("breed_log", {})
+        w[why] = w.get(why, 0) + n
+
+    @staticmethod
+    def cap_boost(st, vacancy: float, fed: float, s) -> float:
+        """収容力に余裕のある安全な集落だけ、自然出生を小幅に上げる（039-2。人口が戻れば自然に 1.0 に戻る）。
+        空き部屋の割合・食料・幸福度が十分な時だけ。世界の人口が多い時は止める。"""
+        mx = PARAMS.get("cap_boost", 1.0)
+        if mx <= 1.0 or vacancy < 0.15 or fed < 0.9 or st.get("happy", 0) < 0.6:
+            return 1.0
+        if int(s.alive[: s.n].sum()) >= PARAMS.get("cap_boost_stop_pop", 6000):
+            return 1.0
+        return 1.0 + (mx - 1.0) * min(1.0, (vacancy - 0.15) / 0.25)
+
     def _breed(self, st, mem, adult, fed):
         """繁殖年齢の女性が、出産間隔を空けて子を産む（種族の繁殖能力・食料・住宅・幸福度）。"""
         s = self.sim
         from .sim import FERT, FERT_END, INTERVAL, VIEWER_FERT_X, YEAR
-        space = self.rooms(st) - mem.size
-        if space <= 0 or adult.size < 2:
-            return
+        rooms = self.rooms(st)
+        space = rooms - mem.size
+        st["full_rate"] = round(mem.size / rooms, 3) if rooms else None   # 満室率（039: 集落ごとの診断）
+        if space <= 0:
+            return self._breed_note(st, "満室")
+        if adult.size < 2:
+            return self._breed_note(st, "大人が足りない")
         sp = s.species[adult]
         age_y = s.age[adult] / YEAR
         mothers = adult[(s.sex[adult] == 0) & (age_y <= FERT_END[sp]) & (s.t - s.last_birth[adult] >= INTERVAL[sp] * YEAR)]
         fathers = adult[(s.sex[adult] == 1) & (age_y <= FERT_END[sp] * 1.2) & (FERT[sp] > 0)]   # 不死族は子を作らない
-        if mothers.size == 0 or fathers.size == 0:
-            return
+        if mothers.size == 0:
+            return self._breed_note(st, "産める母がいない")
+        if fathers.size == 0:
+            return self._breed_note(st, "父になれる人がいない")
         p = PARAMS["birth_rate"] * FERT[s.species[mothers]] * fed * st["happy"]
         p *= 1 + s.ability[mothers, G.F_FERT] / 500
         p *= civ_mult(st, mem_n=int(np.count_nonzero(s.settle.home[: s.n] == st["id"])))   # 文明が進むと子が減る（040-A・12/20 承認）
@@ -454,7 +479,9 @@ class Settlements:
             sp_ = s.spouse[mothers]
             pair = (sp_ >= 0) & (np.isin(mothers, keys) | np.isin(sp_, keys))
             p = np.where(pair, p * VIEWER_FERT_X, p)
+        p *= self.cap_boost(st, space / rooms, fed, s)
         give = mothers[s.rng.random(mothers.size) < np.minimum(1.0, p)][:space]
+        self._breed_note(st, "生まれた" if give.size else ("食料が足りない" if fed < 0.5 else "判定で外れた"), give.size or 1)
         for mother in give:
             same_sp = fathers[s.species[fathers] == s.species[mother]]
             pool = same_sp if (same_sp.size and s.rng.random() < 0.85) else fathers   # 同じ種族が多いが、別の種族とも結ばれる（混血）
