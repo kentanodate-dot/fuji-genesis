@@ -231,6 +231,7 @@ class TestFinance(unittest.TestCase):
         self.ok()
 
     # ---------- 5. 共通通貨 ----------
+
     def test_union_join_and_exit_keep_ledgers(self):
         s, e, f, NT = self.s, self.e, self.f, self.s.nations
         u = f.union_of(self.nat(0))
@@ -411,3 +412,31 @@ class TestFinance(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFinanceCurrentWorld(unittest.TestCase):
+    """現行の設定（12/20 以降の出生率・結婚の年齢・ダンジョン）の世界で、共通通貨を作る処理が台帳を壊さないこと（GPT_FOLLOWUP:TEST-REGRESSION）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        s = Sim(1)
+        while s.t < 45 * 3600:
+            s.step()
+        cls.base = s
+
+    def test_union_form_directly_keeps_ledgers(self):
+        s = copy.deepcopy(self.base)
+        e, f = s.economy, s.finance
+        cur_nats = [n for n in s.nations.list if n["alive"] and n.get("cur") is not None and f.union_of(n) is None]
+        pair = next(((a, b) for a in cur_nats for b in cur_nats if a["id"] < b["id"] and a["cur"] != b["cur"]), None)
+        if pair is None:
+            self.skipTest("通貨の違う 2 国が無い")
+        a, b = pair
+        n0 = len(f.unions)
+        f._form(a, b)
+        u = f.unions[n0]
+        self.assertTrue(u["alive"])
+        self.assertEqual(f.union_of(a), u)
+        self.assertEqual(f.union_of(b), u)
+        self.assertEqual(e.cur[u["cur"]]["issuer"], ("u", u["id"]))
+        self.assertEqual(e.audit_ok(), {})
