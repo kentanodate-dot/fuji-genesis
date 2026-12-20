@@ -272,7 +272,7 @@ class Firms:
             self.e.pay(("p", i), ("c", c), st["cur"], COMPANY_SEED * self.unit(st))
             self.companies.append(c)
             self.stats["companies"] += 1
-            s.event(f"{name}が{st['name']}で作られた（創業者 {i}）", settlement=st["id"], person=i)
+            s.event(f"{name}が{st['name']}で作られた（創業者 {s.nm(i)}）", settlement=st["id"], person=i)
 
     def _trade(self, c, home):
         s = self.sim
@@ -391,7 +391,7 @@ class Firms:
         self.e.pay(("p", i), ("b", b), n["cur"], BANK_SEED * self.unit(cap))
         self.banks.append(b)
         self.stats["banks"] += 1
-        s.event(f"{b['name']}ができた（創業者 {i}）", nation=n["id"], person=i)
+        s.event(f"{b['name']}ができた（創業者 {s.nm(i)}）", nation=n["id"], person=i)
 
     def reserves(self, b):
         return b["wallet"].get(b["cur"], 0.0)

@@ -277,7 +277,7 @@ class Dungeons:
         if r > s.adv_rank[i]:
             s.adv_rank[i] = r
             if r >= 4:
-                s.event(f"冒険者 {i} が{RANKS[r]}ランクになった", person=int(i))
+                s.event(f"冒険者{s.nm(i)}が{RANKS[r]}ランクになった", person=int(i))
 
     def _overflow(self, d):
         """長く誰も入らず、魔物が多いダンジョンから魔物があふれ出る。"""

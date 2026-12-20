@@ -100,7 +100,7 @@ class Law:
             for k in (s.spouse[v], s.friend[v]):                 # 残された家族・友は復讐を誓うことがある
                 if k >= 0 and s.alive[k] and s.revenge[k] < 0 and s.bravery[k] > 0.5:
                     s.revenge[k] = i
-            s.event(f"{i} が {v} を殺した（{why}）", person=i, level=2)
+            s.event(f"{s.nm(i)} が {s.nm(v)} を殺した（{why}）", person=i, level=2)
         else:
             if s.cur[v] >= 0 and s.cash[v] > 1e-6 and (s.cur[i] == s.cur[v] or s.cash[i] <= 1e-9):
                 stolen = s.economy.pay(("p", v), ("p", i), int(s.cur[v]), float(s.cash[v]) * 0.3)
@@ -108,7 +108,7 @@ class Law:
             if kind == "強盗":
                 s.hp[v] = max(1.0, float(s.hp[v]) - 20.0)
                 self.stats["robbery"] += 1
-                s.event(f"{i} が {v} を襲って{stolen:.1f}を奪った（強盗）", person=i)
+                s.event(f"{s.nm(i)} が {s.nm(v)} を襲って{stolen:.1f}を奪った（強盗）", person=i)
             else:
                 self.stats["theft"] += 1
         s.crimes[i] += 1
@@ -130,7 +130,7 @@ class Law:
         n = s.nations.list[nid]
         L = self.law(n)
         if kind != "盗み":
-            s.event(f"{n['name']}で {i} が{kind}の罪で裁かれた", person=i, nation=nid)
+            s.event(f"{n['name']}で {s.nm(i)} が{kind}の罪で裁かれた", person=i, nation=nid)
         if kind == "殺人":
             if L["death_penalty"]:
                 if not s.alive[i]:
@@ -139,7 +139,7 @@ class Law:
                 s.mark_dead(np.array([i]), 12)
                 self.stats["executed"] += 1
                 self.stats["deaths_executed"] += 1
-                s.event(f"{n['name']}で殺人の罪で {i} が死刑になった（判決と執行）", person=i, nation=nid, level=2)
+                s.event(f"{n['name']}で殺人の罪で {s.nm(i)} が死刑になった（判決と執行）", person=i, nation=nid, level=2)
                 return
             return self._jail(i, L["violence"] * 3)
         sev = L["violence"] if kind == "強盗" else L["theft"]

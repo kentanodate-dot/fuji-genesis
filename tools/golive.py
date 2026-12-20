@@ -256,6 +256,11 @@ class Live(LR.Run):
         super().watch()
         if not self.rtmp or not self.alive("ffmpeg"):
             return
+        if not getattr(self, "_aspect_fixed", False) and time.time() - self.t0 > 60:   # 起動の約 60 秒後に 1 回つなぎ直す（YouTube の再生枠の黒帯の対策・実測）
+            self._aspect_fixed = True
+            self.note("黒帯の対策: 送出を 1 回つなぎ直す")
+            self.restart_ffmpeg()
+            return
         try:
             out = subprocess.run(["ss", "-tn", "state", "established", "( dport = :1935 )"], capture_output=True, text=True, timeout=5).stdout
             ok = len(out.strip().splitlines()) > 1

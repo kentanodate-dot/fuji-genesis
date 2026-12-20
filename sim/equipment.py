@@ -192,7 +192,7 @@ class Equipment:
             if it["q"] == 4:
                 it["name"] = "".join(s.rng.choice(LEGEND_NAMES, 2)) + it["kind"]
                 self.stats["legends"] += 1
-                s.event(f"伝説の{it['kind']}「{it['name']}」が生まれた（持ち主 {i}・倒した数 {it['kills']}）", person=i, item=it["id"])
+                s.event(f"伝説の{it['kind']}「{it['name']}」が生まれた（持ち主 {s.nm(i)}・倒した数 {it['kills']}）", person=i, item=it["id"])
 
     # ---------- 持ち主の死 ----------
     def on_death(self, i, loot_to=None):

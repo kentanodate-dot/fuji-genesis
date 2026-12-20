@@ -470,7 +470,7 @@ class Inheritance:
             self.stats["guaranteed_born"] = self.stats.get("guaranteed_born", 0) + 1
             s.event(f"【転生速報】終焉を生き延びた魂（{k}）が「{name}」として富士山に生まれた", person=int(i), level=3)
         else:
-            s.event(f"{i} は前世の英雄の魂（{k}）を宿して生まれた", person=int(i))
+            s.event(f"{s.nm(i)} は前世の英雄の魂（{k}）を宿して生まれた", person=int(i))
 
     def set_prev_name(self, soul, name, by="運営"):
         """期が変わった後も、前の期の終焉の生存者に名前を付けられる（同じ規則・監査）。
@@ -538,7 +538,7 @@ class Inheritance:
                 s.exp[i] = np.maximum(s.exp[i], past * 0.3)
             s.awakened.add(k)
             self.stats["awakened"] += 1
-            s.event(f"{i} が前世の記憶に目覚めた（{k}・{'遺物' if relic else ('同じ職業' if same_job else '戦いの功績')}）", person=int(i))
+            s.event(f"{s.nm(i)} が前世の記憶に目覚めた（{k}・{'遺物' if relic else ('同じ職業' if same_job else '戦いの功績')}）", person=int(i))
         self.stats["awaken_candidates"] = cand
         self.stats["awaken_adults"] = adult
 

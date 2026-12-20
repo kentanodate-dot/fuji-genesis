@@ -317,6 +317,14 @@ class Sim:
             self.event(level=3, text=f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
         self._birth_event(i, sp)
 
+    def nm(self, i) -> str:
+        """画面に出す人物の名前（041: 事件の文で番号の代わりに使う。番号は person= の記録に残す）。"""
+        from .names import name
+        try:
+            return name(self, int(i))
+        except (ValueError, TypeError, IndexError):
+            return "名前の分からない人"
+
     def viewer_mask(self, idx: np.ndarray) -> np.ndarray:
         """idx のうちコメント参加者か（参加者だけの決まりに使う）。"""
         vn = getattr(self, "viewer_names", None)

@@ -103,7 +103,7 @@ class Religion:
         rest = fol[(s.faith[fol] >= 0) & (s.faith[fol] != g["id"]) & (s.faith2[fol] < 0)]
         s.faith2[rest] = g["id"]                               # すでに信仰のある崇敬者は 2 つ目に
         s.revere[fol] = -1
-        s.event(f"英雄 {hero} が神になった（{g['name']}・{why}）", person=hero)
+        s.event(f"英雄{s.nm(hero)}が神になった（{g['name']}・{why}）", person=hero)
 
     # ---------- 信者 ----------
     def believers(self, gid):

@@ -175,7 +175,7 @@ class Nations:
         self.stats["nations_founded"] += 1
         self.stats["novel_govs"] += int(novel)
         s.gain(np.array([leader]), G.F_POLITICS, 5.0)
-        self.ev(f"{n['name']}が建国された（建国者 {leader}・{name}・{mem.size}人）", nation=nid, settlement=st["id"], person=leader)
+        self.ev(f"{n['name']}が建国された（建国者 {self.sim.nm(leader)}・{name}・{mem.size}人）", nation=nid, settlement=st["id"], person=leader)
         return n
 
     def _first_gov(self, leader):
@@ -266,7 +266,7 @@ class Nations:
         n["leader"] = new
         n["leaders"].append((s.t, new))
         self.stats["successions"] += 1
-        self.ev(f"{n['name']}の新しい指導者 {new}（{how}）", nation=n["id"], person=new)
+        self.ev(f"{n['name']}の新しい指導者 {self.sim.nm(new)}（{how}）", nation=n["id"], person=new)
 
     def _set_gov(self, n, g, why, leader=None):
         s = self.sim
