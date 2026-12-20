@@ -52,6 +52,19 @@ CAM_WORDS = {"ダンジョン": "ダンジョン", "迷宮": "地下", "地下�
 CAM_RE = re.compile(r"^[!！]カメラ\s*(.+)$|^(?:今の|現在の)?(.{1,16}?)(?:を|が)?(?:見せて|みせて|見たい|みたい|映して|うつして)")
 
 
+ROLES = {"剣": "剣士", "剣士": "剣士", "盾": "盾役", "盾役": "盾役", "魔": "魔法使い", "魔法": "魔法使い", "魔法使い": "魔法使い",
+         "弓": "弓使い", "弓使い": "弓使い", "盗": "盗賊", "盗賊": "盗賊", "癒": "治癒師", "治癒": "治癒師", "治癒師": "治癒師", "回復": "治癒師"}
+DG_RE = re.compile(r"^[!！](?:ダンジョン|参戦)\s*(\S*)\s*$")
+
+
+def dungeon_role(text: str) -> str | None:
+    """「!ダンジョン 剣」など（038-B）。職が無い・分からない時は "?"（ひまりが一覧を案内）。ダンジョンの命令でなければ None。"""
+    m = DG_RE.match((text or "").replace("\u3000", " ").strip())
+    if not m:
+        return None
+    return ROLES.get(m.group(1), "?")
+
+
 def camera_target(text: str) -> str | None:
     """観戦の依頼の対象（許可した言葉か、それ以外は名前として 16 字まで）。それ以外の文は依頼として扱わない（042）。"""
     t = (text or "").replace("\u3000", " ").strip()
@@ -120,7 +133,8 @@ class Chat:
                     with open(self.live_dir / "camera_requests.jsonl", "a", encoding="utf-8") as cf:
                         cf.write(json.dumps({"id": m["id"][-24:], "author": key, "name": name, "target": cam}, ensure_ascii=False) + "\n")
                     continue
-                f.write(json.dumps({"author": key, "name": name}, ensure_ascii=False) + "\n")
+                role = dungeon_role(sn.get("displayMessage") or "")
+                f.write(json.dumps({"author": key, "name": name, **({"role": role} if role else {})}, ensure_ascii=False) + "\n")
                 n += 1
         self.seen = self.seen[-SEEN_MAX:]
         (self.out / "chat_seen.json").write_text(json.dumps(self.seen))

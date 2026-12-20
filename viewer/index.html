@@ -293,7 +293,7 @@ async function pollTalk() {                                      // ひまりの
 // ---- 流れる速報（GPT_TASK:029-1）: ゲーム内の実際の事件だけ。最大 4 レーン・右から左へ約 8 秒
 const FLOW_LANES = 4, FLOW_S = 8, FLOW_MAX = 12;
 const flowQ = [], laneFree = [0, 0, 0, 0];
-const VIEWER_TYPES = new Set(["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "コメント"]);
+const VIEWER_TYPES = new Set(["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "コメント", "パーティー", "ダンジョン希望"]);
 function flowColor(e) {
   if (["結婚", "出産"].includes(e.type) || (e.type === "出生" && e.name_source === "コメント")) return "p";
   if (["参戦", "訃報", "戦闘", "終焉"].includes(e.type)) return "r";
@@ -331,6 +331,8 @@ function cardHtml(e) {
   if (e.type === "結婚") return ["#ff9ccf", "💍 結婚", `${n} さん × ${esc(e.partner || "")}`, "おめでとう！", 10];
   if (e.type === "出産") return ["#ff9ccf", "👶 誕生", `${n} さんに子ども`, `「${esc(e.child || "")}」が生まれた${e.partner ? `（相手: ${esc(e.partner)}）` : ""}`, 10];
   if (["就職", "転職", "昇進"].includes(e.type)) return ["#ffe066", e.type === "昇進" ? "⭐ 昇進" : "🛠 " + e.type, `${n} さん`, `${esc(e.before || "なし")} → ${esc(e.job || "")}`, 9];
+  if (e.type === "パーティー") return ["#c35cff", "🗝 ダンジョン", esc(e.text.split("さんの")[0].replace("「", "")) + " さんの隊",
+    `${esc((e.text.match(/が(.+)に入った/) || [])[1] || "")}<br><span class="d">${(e.members || []).map((m) => esc(m[0]) + "（" + esc(m[1]) + "）").join("・")}・${e.floor}/${e.floors}階</span>`, 10];
   if (e.type === "参戦") {
     const r = e.result === "勝ち" ? "勝利" : e.result === "負け" ? "敗北" : "引き分け";
     return ["#ff6b5b", "⚔ 戦闘結果", `${n} さん vs ${esc(e.foe || "")}`,
@@ -367,6 +369,7 @@ function vLine(v) {                                              // コメント
     if (v.job && v.job !== "なし") parts.push(v.job);
     parts.push(v.spouse ? `${v.spouse}と結婚` : "未婚");
     if (v.kids) parts.push(`子 ${v.kids} 人` + ((v.partners || []).length ? `（相手: ${v.partners.join("・")}）` : ""));
+    if (v.role) parts.push(`⚔${v.role}` + (v.dg_wait ? `（準備中: ${v.dg_wait}）` : "・出撃可"));
   }
   return parts.join("・");
 }
@@ -426,6 +429,7 @@ const FX_OF = (e) => {
   if (e.type === "参戦" || e.type === "戦闘") return ["clash", "⚔", 4000];
   if (e.type === "訃報") return ["candle", "🕯", 6000];
   if (e.type === "技術") return ["bulb", "💡", 5000];
+  if (e.type === "パーティー" || e.type === "ダンジョン") return ["ring", "🗝", 5000];
   if (e.type === "国家" || /建国|村になった|国に加わった|加わった/.test(e.text || "")) return ["flag", "🚩", 5000];
   if (e.type === "集落") return ["ring", null, 3000];
   if (e.type === "宗教") return ["ring", "✦", 4000];
@@ -611,7 +615,7 @@ async function pollEvents() {
     const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
     if (evLoaded && recent) { flowPush(e); if (BC) fxEvent(e); }                                                             // 流れる速報（読み込み直後の古い事件は出さない）
-    if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報"].includes(e.type)) {
+    if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "パーティー"].includes(e.type)) {
       cardPush(e);                                                                                    // 大きなカード
       if (e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + 12000; }
       if (e.type === "参戦" && e.alive !== false && cur) { follow = String(e.person); viewerFollow = true; }
@@ -741,24 +745,27 @@ async function pollCamera() {
   for (const r of (d && d.reqs) || []) {
     if (camSeen.has(r.id)) continue;
     camSeen.add(r.id);
-    if (!camPrimed || !r.ok || Date.now() / 1000 - r.wall > 60) continue;           // 読み込み直後の古い依頼・見つからない依頼は映さない（ひまりが案内）
+    if (!r.ok || Date.now() / 1000 - r.wall > 60) continue;           // 60 秒より古い依頼・見つからない依頼は映さない（読み込み直しても 60 秒以内なら映す）
     const same = camQ.find((q) => q.label === r.label);
     if (same) { same.names.push(r.name); continue; }
     if (camQ.length < 5) camQ.push({ ...r, names: [r.name], at: performance.now() });
   }
   camPrimed = true;
 }
-function camShot(now) {
-  if (camNow && now < camNow.until) return camNow;
+function camShot(now, busy) {                                    // busy: 事件を映している最中（6 秒までは待つ・それより長くは待たせない）
+  if (camNow && now < camNow.until) return camNow;                 // 映している間は 18 秒固定（上書きしない）
   camNow = null;
   while (camQ.length && now - camQ[0].at > 60000) camQ.shift();
-  const r = camQ.shift(); if (!r) return null;
-  camNow = { ...r, until: now + 18000 };
+  if (!camQ.length || (busy && now - camQ[0].at < 6000)) return null;
+  const r = camQ.shift();
+  camNow = { ...r, until: now + 18000, started: now };
+  camLog.push({ id: r.id, label: r.label, waited_s: Math.round((now - r.at) / 1000), wall: Date.now() / 1000 }); if (camLog.length > 20) camLog.shift();
   return camNow;
 }
+const camLog = [];                                                 // 映し始めた記録（確認用）
 function director(now) {                                           // 注目の位置と寄り方を返す（優先: 参加者の追跡 > 事件 > 視聴者の依頼 > 通常の巡回）
-  if (!(target && now < targetUntil)) {
-    const c = camShot(now);
+  {
+    const c = camShot(now, !!(target && now < targetUntil));
     if (c) {
       camLabel = `📺 視聴者リクエスト：${c.label}（${c.names.slice(0, 2).join("・")}さん）`;
       if (c.kind === "all") return [null, ZOOM.all];
@@ -793,14 +800,14 @@ function frame() {
     if (Math.abs(view.s - want) > 1e-3) {
       const r0 = window.devicePixelRatio || 1, aw0 = cv.width - BC_COL * r0;
       const cx = view.x + aw0 / view.s / 2, cy = view.y + cv.height / view.s / 2;
-      view.s += (want - view.s) * 0.02;                                // ゆっくり寄る・引く
+      view.s += (want - view.s) * (camNow ? 0.06 : 0.02);               // ゆっくり寄る・引く（依頼の時は速く）
       view.x = cx - aw0 / view.s / 2; view.y = cy - cv.height / view.s / 2;
     }
     if (viewerFollow && follow && !(cur.people || []).some((q) => q.id === follow)) { follow = null; viewerFollow = false; }   // 亡くなった・載っていない
   }
   if (!focus && BC && cur && $("tAuto").checked) focus = [W / 2, W / 2];                     // 全体: 地図の真ん中
   if (focus) { const r = window.devicePixelRatio || 1, aw = BC ? cv.width : cv.width;      // 配信用は画面の真ん中に（縦型＝中央の切り抜きでも映る）
-    const tx = focus[0] - aw / view.s / 2, ty = focus[1] - cv.height / view.s / 2; view.x += (tx - view.x) * 0.03; view.y += (ty - view.y) * 0.03; }
+    const tx = focus[0] - aw / view.s / 2, ty = focus[1] - cv.height / view.s / 2; const k = camNow ? 0.09 : 0.03; view.x += (tx - view.x) * k; view.y += (ty - view.y) * k; }   // 視聴者の依頼は速く寄る
   ctx.imageSmoothingEnabled = false;
   const [ox, oy] = toS(0, 0), sz = W * view.s;
   if (terrain) ctx.drawImage(terrain, ox, oy, sz, sz);

@@ -646,8 +646,20 @@ class Live:
                         "spouse": pname(s, sp) if sp >= 0 else None, "kids": kids, "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i]),
                         "kills": int(s.kills[i]), "cause": None if alive else DEATH.get(int(s.cause[i])), "last": last.get(i), "partners": partners,
                         "aboard": bool(s.aboard[i]) if alive else False, "gen": int(getattr(s, "viewer_gen", {}).get(i, 1)),
+                        "role": getattr(s, "viewer_role", {}).get(i), "dg_wait": s.dungeons.not_ready(i) if alive and getattr(s, "viewer_role", {}).get(i) else None,
                         "acts": getattr(s, "viewer_acts", {}).get(i, [])[-5:], "now_t": int(s.t)})
         return out
+
+    def _dungeon_wish(self, i, name, role):
+        """ダンジョンの参加の希望（038-B）を記録する。職が分からなければ一覧を案内。準備ができていなければ理由。"""
+        s = self.sim
+        if role == "?":
+            s.event(f"「{name}」さんのダンジョンの希望: 職が分からない", level=1, type="ダンジョン希望", person=int(i), name=name, role=None)
+            return
+        s.__dict__.setdefault("viewer_role", {})[int(i)] = role
+        why = s.dungeons.not_ready(int(i))
+        s.event(f"「{name}」さんが{role}でダンジョンに参加を希望した" + (f"（準備中: {why}）" if why else ""), level=1, type="ダンジョン希望",
+                person=int(i), name=name, role=role, why=why)
 
     def camera_requests(self):
         """観戦の依頼（042・camera_requests.jsonl）を実際の場所・人物に結び付けて camera.json に書く（最近 10 件）。
@@ -850,7 +862,7 @@ class Live:
                 if pid not in vn:
                     continue
                 foe = b["sides"][1 - side]
-                kind = {"monster": "魔物との戦い", "war": "国どうしの戦い", "hunt": "狩り"}.get(b["cause"], "戦い")
+                kind = "ダンジョン探索" if "階" in str(foe) else {"monster": "魔物との戦い", "war": "国どうしの戦い", "hunt": "狩り"}.get(b["cause"], "戦い")
                 res = "引き分け" if b["winner"] == "引き分け" else ("勝ち" if b["winner"] == b["sides"][side] else "負け")
                 alive = bool(s.alive[pid])
                 s.event(f"「{vn[pid]}」さんが{foe}と戦った（{kind}・{res}）", level=2, type="参戦", person=int(pid), name=vn[pid], foe=foe,
@@ -901,8 +913,12 @@ class Live:
                 key, name = str(r["author"]), str(r["name"])[:12]
             except (json.JSONDecodeError, KeyError, TypeError):
                 continue
+            role = r.get("role") if isinstance(r, dict) else None
             i = s.viewer_of.get(key)
-            if i is not None and s.alive[i]:
+            if i is not None and s.alive[i] and role:              # 生きている人のダンジョンの希望（二重に生まれない）
+                s.viewer_names[i] = name
+                self._dungeon_wish(i, name, role)
+            elif i is not None and s.alive[i]:
                 s.viewer_names[i] = name
                 last = s.__dict__.setdefault("viewer_said_t", {})
                 if s.t - last.get(i, -10**9) >= COMMENT_GAP_T:    # 生まれた直後・直前のお礼から 60 秒以内の連投はまとめる（事件を出さない）
@@ -918,6 +934,8 @@ class Live:
             else:
                 s.viewer_of[key] = s.spawn_viewer(name)
                 s.__dict__.setdefault("viewer_said_t", {})[s.viewer_of[key]] = s.t
+            if role and not (i is not None and s.alive[i]):        # 生まれた・生まれ変わった人の希望
+                self._dungeon_wish(s.viewer_of[key], name, role)
 
     def names(self):
         """命名の依頼（name_requests.jsonl）を名簿に反映する。依頼 ID で 1 回だけ。結果は name_results.jsonl。"""

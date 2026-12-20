@@ -27,6 +27,7 @@ FIRST = [{"kind": "地下", "rank": "F", "floors": 5, "cost": 300.0}, {"kind": "
 FIRST_CHECK_T = 60               # 判定の間隔（世界の時刻 60 = 現実 約 1 分）
 FIRST_GAP_T = 300                # 最初の 2 つの間は少なくとも 現実 約 5 分
 NEAR_MIN, NEAR_MAX = 10, 60      # 集落からの距離（マス）
+REST_T = 30                      # 同じ参加者の連続の出撃の間（世界の時刻 30 ≒ 現実 30 秒）
 APART = 20                       # 他のダンジョンからの距離（マス）
 
 
@@ -165,6 +166,81 @@ class Dungeons:
             s.job[i] = G.J_ADVENTURER
         self.stats["recruited"] = self.stats.get("recruited", 0) + int(min(want, free.size))
 
+    # ---------- 視聴者の参加（038-B） ----------
+    def guild_near(self, i):
+        """その人が通えるギルドの集落（同じ陸続き・60 マス以内・近くにダンジョンがある）。無ければ None。"""
+        s = self.sim
+        for st in s.settle.list:
+            if st["alive"] and st.get("guild") and s.comp[st["y"], st["x"]] == s.comp[s.y[i], s.x[i]] \
+                    and abs(int(s.x[i]) - st["x"]) + abs(int(s.y[i]) - st["y"]) <= 60:
+                return st
+        return None
+
+    def not_ready(self, i) -> str | None:
+        """参加の希望者がまだ出られない理由（成人・HP・空腹・ギルド・休み）。出られるなら None。条件は免除しない。"""
+        s = self.sim
+        if not s.alive[i]:
+            return "亡くなっている"
+        if not s.adults(np.array([i]))[0]:
+            return "成人待ち"
+        if s.hp[i] < 60:
+            return "HP 不足（60 以上が必要）"
+        if s.hunger[i] >= 70:
+            return "空腹"
+        if not any(d["alive"] for d in self.list):
+            return "ダンジョンがまだない"
+        if self.guild_near(i) is None:
+            return "近くに冒険者ギルドがない"
+        if s.t - self.__dict__.setdefault("rest", {}).get(int(i), -10**9) < REST_T:
+            return "休み中"
+        return None
+
+    def wishers(self, st):
+        """そのギルドから出られる参加の希望者（職つき）。出るときは冒険者の職に就く。"""
+        s = self.sim
+        out = []
+        for i, role in getattr(s, "viewer_role", {}).items():
+            if self.not_ready(i) is None and self.guild_near(i) is st:
+                out.append(int(i))
+        return out[:4]
+
+    def _roles(self, party, people):
+        """職の効果（ダンジョンの戦闘だけ・本体の普通の戦闘は変えない）。実際の装備・魔力を使う。"""
+        s = self.sim
+        roles = getattr(s, "viewer_role", {})
+        for i, c in zip(party, people):
+            r = roles.get(int(i))
+            if not r:
+                continue
+            c["role"] = r
+            if r == "剣士" and not c["mage"] and not c.get("bow"):
+                c["atk"] *= 1.15
+            elif r == "盾役":
+                c["def"] *= 1.2
+                c["atk"] *= 0.9
+            elif r == "魔法使い" and s.mana[i] >= 5:
+                s.mana[i] -= 5
+                c["mage"], c["range"], c["atk"] = True, 5, c["atk"] * 1.15
+            elif r == "弓使い" and c.get("bow"):
+                c["range"] = max(c["range"], 4)
+            elif r == "盗賊":
+                c["def"] *= 1.1
+
+    def _heal(self, party):
+        """治癒師の回復（戦いの後・魔力 5 で HP 15・1 回の戦いで最大 2 回・HP 100 を超えない）。"""
+        s = self.sim
+        for h in party:
+            if getattr(s, "viewer_role", {}).get(int(h)) != "治癒師" or not s.alive[h]:
+                continue
+            for _ in range(2):
+                hurt = [int(j) for j in party if s.alive[j] and s.hp[j] < 100]
+                if not hurt or s.mana[h] < 5:
+                    break
+                j = min(hurt, key=lambda j: s.hp[j])
+                s.mana[h] -= 5
+                s.hp[j] = min(100.0, float(s.hp[j]) + 15)
+                self.stats["heals"] = self.stats.get("heals", 0) + 1
+
     # ---------- 探索 ----------
     def _explore(self):
         s = self.sim
@@ -178,9 +254,14 @@ class Dungeons:
             if not ds:
                 continue
             mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] == G.J_ADVENTURER) & (s.hp[: s.n] >= 60))[0]
-            if mem.size == 0:
+            wish = self.wishers(st)                              # 参加の希望者を先に（最大 4・残りを冒険者で埋める）
+            for i in wish:
+                s.job[i] = G.J_ADVENTURER
+            mem = np.array([i for i in mem if int(i) not in wish], dtype=np.int64)
+            if mem.size == 0 and not wish:
                 continue
-            party = mem[np.argsort(-s.ability[mem, G.F_COMBAT])[:4]]
+            fill = mem[np.argsort(-s.ability[mem, G.F_COMBAT])[: 4 - len(wish)]] if mem.size else np.array([], np.int64)
+            party = np.array(wish + [int(i) for i in fill], dtype=np.int64)
             self._delve(ds[0], party, st)
 
     def _delve(self, d, party, st):
@@ -203,7 +284,17 @@ class Dungeons:
             self.stats["pursuits"] = self.stats.get("pursuits", 0) + 1
         s.equipment.arm(party, st)
         people = [C.person(int(i), st) for i in party]
+        self._roles(party, people)
+        vp = [int(i) for i in party if int(i) in getattr(s, "viewer_role", {})]
+        if vp:                                                    # 参加者の隊が階に入った（ひまり・画面）
+            names = "・".join(s.nm(i) for i in vp)
+            s.event(f"「{names}」さんのパーティー（{len(party)} 人）が{d['name']}の{f + 1}階に入った", level=2, type="パーティー",
+                    person=vp[0], dungeon=d["id"], floor=f + 1, floors=len(d["floors"]), members=[[s.nm(int(i)), getattr(s, "viewer_role", {}).get(int(i), "冒険者")] for i in party],
+                    x=int(d["x"]), y=int(d["y"]))
+            for i in vp:
+                self.__dict__.setdefault("rest", {})[i] = s.t
         r = C.battle(people, [C.monster(m) for m in mons], (d["x"], d["y"]), "hunt", names=(f"{st['name']}の冒険者", f"{d['name']}{f + 1}階"))
+        self._heal(party)
         fl.setdefault("out", [])
         fl["out"].extend(m["id"] for m in mons if m["id"] not in fl["out"])   # この階から出てきた魔物（攻略の条件に使う）
         alive_m = [m for m in mons if m["alive"]]

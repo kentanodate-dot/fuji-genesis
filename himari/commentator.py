@@ -254,7 +254,7 @@ class Himari:
     @staticmethod
     def big(e) -> bool:
         """大きな事件（戦争・災害・英雄の誕生など）: 重要度 3、または重要度 2 で大きな出来事の言葉を含む。"""
-        if e.get("type") in ("訃報", "コメント", "カメラ"):          # コメントから生まれた人の死・生きている人のコメント（必ず読む。同じ人は 60 秒に 1 回）
+        if e.get("type") in ("訃報", "コメント", "カメラ", "ダンジョン希望", "パーティー"):          # コメントから生まれた人の死・生きている人のコメント（必ず読む。同じ人は 60 秒に 1 回）
             return True
         return e.get("level", 1) >= 3 or (e.get("level", 1) >= 2 and bool(BIG_WORDS.search(e.get("text", ""))))
 
@@ -412,8 +412,19 @@ class Himari:
             text, how = LATE_BIRTH.format(name=e.get("name", "")), "出生（古い・定型）"
         elif e.get("_birth") or e.get("_bkey"):              # 出生に関係する事件だけ（普通の事件は人物がいても下の普通の経路）
             text, how, usage, cost = self._birth_line(e)
+        elif e.get("type") == "ダンジョン希望":
+            n_ = e.get("name", "")
+            if not e.get("role"):
+                text = f"「{n_}」さん、ダンジョンは「!ダンジョン 剣」みたいに、剣・盾・魔・弓・盗・癒から選んでね"
+            elif e.get("why"):
+                text = f"「{n_}」さん、{e['role']}でダンジョン攻略に参加希望したんだね！今は準備中（{e['why']}）。準備ができたら出発するよ"
+            else:
+                text = f"「{n_}」さん、{e['role']}でダンジョン攻略に参加希望したんだね！"
+            how = "ダンジョンの希望（定型）"
+        elif e.get("type") == "パーティー":
+            text = e.get("text", "").replace("に入った", "に入ったよ！"); how = "ダンジョンの隊（定型）"
         elif e.get("type") == "カメラ":
-            text = (f"「{e.get('name', '')}」さん、{e.get('label', '')}を見てみよう！" if e.get("ok")
+            text = (f"「{e.get('name', '')}」さん、リクエストありがとう！{e.get('label', '')}を映すね" if e.get("ok")
                     else f"「{e.get('name', '')}」さん、{e.get('why') or 'その場所は分からないよ'}")
             how = "観戦の依頼（定型）"
         elif e.get("type") == "コメント":
