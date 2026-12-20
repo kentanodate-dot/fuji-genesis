@@ -497,6 +497,7 @@ class Live:
             self.names()
             self.viewer_comments()
             self.camera_requests()
+            self.admin_dungeons()
             self.viewer_watch()
             self.viewer_actions()
             self.viewer_deaths()
@@ -681,6 +682,24 @@ class Live:
         why = s.dungeons.not_ready(int(i))
         s.event(f"「{name}」さんが{role}でダンジョンに参加を希望した" + (f"（準備中: {why}）" if why else ""), level=1, type="ダンジョン希望",
                 person=int(i), name=name, role=role, why=why)
+
+    def admin_dungeons(self):
+        """運営のダンジョンの依頼（admin_dungeons.jsonl・{"kind":"地下"|"塔","rank":"F","floors":5}）。1 行 1 回だけ（行数を状態に保存）。"""
+        p = self.out / "admin_dungeons.jsonl"
+        if not p.exists():
+            return
+        s = self.sim
+        lines = p.read_text(encoding="utf-8").splitlines()
+        for ln in lines[s.__dict__.get("admin_dg_n", 0):]:
+            s.admin_dg_n = s.__dict__.get("admin_dg_n", 0) + 1
+            try:
+                r = json.loads(ln)
+                kind = "塔" if r.get("kind") == "塔" else "地下"
+                d, why = s.dungeons.create_near_guild(kind, str(r.get("rank", "F"))[:1], int(r.get("floors", 5)), 500.0 if kind == "塔" else 300.0)
+            except (json.JSONDecodeError, ValueError, TypeError):
+                continue
+            with open(self.out / "admin_dungeons_result.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps({"line": s.admin_dg_n, "ok": bool(d), "name": d["name"] if d else None, "why": why}, ensure_ascii=False) + "\n")
 
     def camera_requests(self):
         """観戦の依頼（042・camera_requests.jsonl）を実際の場所・人物に結び付けて camera.json に書く（最近 10 件）。

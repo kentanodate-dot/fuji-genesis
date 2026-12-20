@@ -106,6 +106,31 @@ class Dungeons:
         if d:
             d["first"] = True
 
+    def create_near_guild(self, kind="地下", rank="F", floors=5, cost=300.0):
+        """運営の依頼でダンジョンを作る（テスト用・12/21 プロデューサー指示）。ギルドのある集落の近く（10〜60 マス）で、局所の魔力が
+        コストの 2 倍以上のいちばん多い場所。土地の魔力を実際に使う（作れなければ None と理由）。"""
+        s, w = self.sim, self.sim.world
+        from numpy.lib.stride_tricks import sliding_window_view
+        local = sliding_window_view(np.pad(s.magic.mana, FORM_R), (2 * FORM_R + 1, 2 * FORM_R + 1)).sum(axis=(2, 3))
+        sts = [st for st in s.settle.list if st["alive"] and st.get("guild")] or [st for st in s.settle.list if st["alive"]]
+        fx, fy = w.fuji
+        best = None
+        for st in sts:
+            for yy in range(max(0, st["y"] - NEAR_MAX), min(w.h, st["y"] + NEAR_MAX + 1), 2):
+                for xx in range(max(0, st["x"] - NEAR_MAX), min(w.w, st["x"] + NEAR_MAX + 1), 2):
+                    dd = abs(xx - st["x"]) + abs(yy - st["y"])
+                    if not (NEAR_MIN <= dd <= NEAR_MAX) or not w.walkable[yy, xx] or s.comp[yy, xx] != s.comp[st["y"], st["x"]]:
+                        continue
+                    if abs(xx - fx) + abs(yy - fy) < 15 or any(abs(xx - d["x"]) + abs(yy - d["y"]) < APART for d in self.list):
+                        continue
+                    if local[yy, xx] >= cost * 2 and (best is None or local[yy, xx] > best[0]):
+                        best = (float(local[yy, xx]), xx, yy, st)
+        if best is None:
+            return None, "条件に合う場所がない（魔力・距離）"
+        _, x, y, st = best
+        d = self.create(x, y, depth=floors, cost=cost, kind=kind, rank=rank, near=st["name"])
+        return d, None if d else "魔力が足りない"
+
     def create(self, x, y, depth=None, cost=FORM_MANA, kind="地下", rank=None, near=None):
         """(x, y) にダンジョンを作る（範囲の魔力が足りる時だけ。土地の魔力を使う）。kind は 地下（入口）か 塔（地上）。"""
         s, mag = self.sim, self.sim.magic
@@ -128,6 +153,9 @@ class Dungeons:
                 fl["ore"] *= 0.5
                 fl["stone"] *= 1.5
         name = (f"{near}の地下迷宮" if kind == "地下" else f"{near}の塔") if near else f"{len(self.list) + 1}番目の迷宮"
+        base, k = name, 2
+        while any(d["name"] == name for d in self.list):                # 名前が重なる時は「第2」「第3」…
+            name, k = f"{base}（第{k}）", k + 1
         d = {"id": len(self.list), "name": name, "kind": kind, "rank": rank or "F", "season": s.season, "x": x, "y": y, "comp": int(s.comp[y, x]),
              "floors": floors, "cleared": 0, "alive": True, "t": s.t, "last_visit": s.t, "owner": None,
              "history": [(s.t, f"深さ {depth} 階で生まれた（{kind}・{rank or 'F'} 級）")]}
