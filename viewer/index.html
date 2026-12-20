@@ -41,7 +41,9 @@
   #song { display:none; }
   #viewers .v { padding:4px 0; border-bottom:1px solid var(--line); line-height:1.45; }
   #viewers .v b { color:var(--accent); } #viewers .v.dead { opacity:.55; } #viewers .v .d { color:var(--dim); font-size:12px; }
-  #flow, #bigcard, #dayclock, #cam { display:none; }
+  #flow, #bigcard, #dayclock, #cam, #dgscene { display:none; }
+  body.bc #dgscene:not([hidden]) { display:block; position:absolute; left:50%; top:52px; width:400px; height:300px; transform:translateX(-50%);
+    border-radius:12px; border:2px solid #c35cff; box-shadow:0 8px 28px #000d; pointer-events:none; }
   body.bc #cam { display:block; position:absolute; left:14px; bottom:96px; padding:3px 10px; border-radius:12px; background:#0b1016cc; color:#cfe0ff;
     font-size:13px; pointer-events:none; max-width:420px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   body.bc #dayclock { display:block; position:absolute; left:calc(50% - 135px); bottom:2px; width:270px; height:90px; pointer-events:none; }
@@ -91,6 +93,7 @@
 <div id="cam"></div>
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
+<canvas id="dgscene" width="800" height="600" hidden></canvas>
 <div id="invite">💬 コメントすると<br>あなたの名前の人が富士山に誕生！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生<br>生きている間は1人だけ</small></div>
 <div class="bar">
   <h1>富士創世記</h1>
@@ -354,6 +357,82 @@ function cardHtml(e) {
   }
   return null;
 }
+// ---- ダンジョンの戦闘の画面（038-C の見せ方の改良・12/21）: 実際の戦いの 1 発ごとの記録を、隊と魔物のドット絵・攻撃・ダメージの数字で順に再生
+const ROLE_IC = { "剣士": "⚔", "盾役": "🛡", "魔法使い": "✨", "弓使い": "🏹", "盗賊": "🗡", "治癒師": "✚" };
+const MON_COL = { "スライム": "#5fd16b", "ゴブリン": "#7fae4f", "魔狼": "#8a8f99", "ホブゴブリン": "#5f8f3f", "オーク": "#8f6f4f", "大魔狼": "#5a5f6a" };
+let dgAnim = null;
+function dgScene(e) {
+  const cv2 = $("dgscene"), g = cv2.getContext("2d"), W2 = cv2.width, H2 = cv2.height;
+  const units = (e.units || []).map((u) => ({ ...u, hp: u.hp0, max: Math.max(u.hp0, 1), flash: 0, dead: false, lunge: 0 }));
+  const party = units.filter((u) => u.side === 0), mons = units.filter((u) => u.side === 1);
+  const pos = (u) => { const L = u.side === 0 ? party : mons, k = L.indexOf(u), n = L.length;
+    const cols = n > 2 ? 2 : 1, rows = Math.ceil(n / cols), c = k % cols, r = Math.floor(k / cols);   // 3 人以上は 2 列
+    const cx = u.side === 0 ? W2 * (cols === 2 ? 0.14 + c * 0.2 : 0.25) : W2 * (cols === 2 ? 0.66 + c * 0.2 : 0.75);
+    return [cx, H2 * 0.36 + (r + 0.5) * (H2 * 0.52 / rows)]; };
+  const byRef = Object.fromEntries(units.map((u) => [u.ref, u]));
+  const hits = e.hits || [], step = Math.max(500, Math.min(1100, 9000 / Math.max(1, hits.length)));
+  const floats = [], shots = []; let k = 0, t0 = performance.now(), last = t0, done = false;
+  function person(u, x, y, sc) {
+    const base = Object.keys(SP_COLOR).find((kk) => (u.name || "").includes(kk)) || "人間", [skin, cloth] = SP_COLOR[base];
+    g.fillStyle = "#0008"; g.fillRect(x - 4 * sc, y + 6 * sc, 8 * sc, 2 * sc);
+    g.fillStyle = cloth; g.fillRect(x - 3 * sc, y - 2 * sc, 6 * sc, 6 * sc); g.fillStyle = "#3a2a20"; g.fillRect(x - 3 * sc, y + 4 * sc, 2 * sc, 2 * sc); g.fillRect(x + sc, y + 4 * sc, 2 * sc, 2 * sc);
+    g.fillStyle = skin; g.fillRect(x - 2 * sc, y - 6 * sc, 4 * sc, 4 * sc);
+  }
+  function monster(u, x, y, sc) {
+    const col = MON_COL[u.name] || "#a05050"; g.fillStyle = "#0008"; g.fillRect(x - 6 * sc, y + 6 * sc, 12 * sc, 2 * sc);
+    g.fillStyle = col;
+    if (u.name === "スライム") { g.beginPath(); g.ellipse(x, y + 2 * sc, 7 * sc, 5 * sc, 0, Math.PI, 0); g.fill(); g.fillRect(x - 7 * sc, y + 2 * sc, 14 * sc, 3 * sc); }
+    else if ((u.name || "").includes("狼")) { g.fillRect(x - 7 * sc, y - 2 * sc, 12 * sc, 5 * sc); g.fillRect(x - 9 * sc, y - 4 * sc, 4 * sc, 4 * sc); g.fillRect(x - 6 * sc, y + 3 * sc, 2 * sc, 3 * sc); g.fillRect(x + 2 * sc, y + 3 * sc, 2 * sc, 3 * sc); }
+    else { const big = u.name === "オーク" || u.name === "ホブゴブリン" ? 1.3 : 1; g.fillRect(x - 3 * sc * big, y - 2 * sc * big, 6 * sc * big, 7 * sc * big); g.fillRect(x - 2.5 * sc * big, y - 7 * sc * big, 5 * sc * big, 5 * sc * big); }
+    g.fillStyle = "#ff3b3b"; g.fillRect(x - 1.5 * sc, y - (u.name === "スライム" ? 0 : 5) * sc, sc, sc); g.fillRect(x + 0.5 * sc, y - (u.name === "スライム" ? 0 : 5) * sc, sc, sc);   // 目
+  }
+  function frame2(now) {
+    const dt = now - last; last = now;
+    if (!done && now - t0 > 1200 + k * step && k < hits.length) {          // 次の 1 発（実際の記録の順）
+      const [rnd, aRef, tRef, dmg, hpAfter, kill] = hits[k++], a = byRef[aRef], t = byRef[tRef];
+      if (a && t) {
+        const ranged = a.role === "魔法使い" || a.role === "弓使い";
+        if (ranged) shots.push({ from: pos(a), to: pos(t), t: now, kind: a.role });
+        else a.lunge = 1;
+        t.hp = hpAfter; t.flash = 1; if (kill) t.dead = true;
+        floats.push({ x: pos(t)[0], y: pos(t)[1] - 20, text: (kill ? "撃破！ " : "") + "-" + Math.round(dmg), t: now, kill });
+      }
+    }
+    if (!done && k >= hits.length && now - t0 > 1200 + k * step + 900) done = now;
+    g.clearRect(0, 0, W2, H2);
+    const bg = g.createLinearGradient(0, 0, 0, H2); bg.addColorStop(0, "#1a1426"); bg.addColorStop(1, "#0b0910"); g.fillStyle = bg; g.fillRect(0, 0, W2, H2);
+    g.fillStyle = "#2a2236"; for (let yy = 120; yy < H2; yy += 36) for (let xx = (yy / 36 % 2) * 36; xx < W2; xx += 72) g.fillRect(xx, yy, 68, 32);   // 石の床
+    g.fillStyle = "rgba(255,170,80,0.18)"; g.beginPath(); g.arc(40, 70, 46 + Math.sin(now / 200) * 3, 0, 7); g.arc(W2 - 40, 70, 46 + Math.cos(now / 230) * 3, 0, 7); g.fill();   // 松明
+    g.font = "bold 30px sans-serif"; g.fillStyle = "#e7c8ff"; g.textAlign = "center"; g.fillText(((e.text || "").match(/^(.+?)の\d+階の戦い/) || [, ""])[1], W2 / 2, 44);
+    const fl = e.floor || 1, fs = e.floors || 1; g.font = "bold 24px sans-serif"; g.fillStyle = "#fff"; g.fillText(`${fl} / ${fs} 階${e.boss ? "・ボスの階" : ""}`, W2 / 2, 80);
+    g.fillStyle = "#333"; g.fillRect(W2 * 0.2, 92, W2 * 0.6, 12); g.fillStyle = "#c35cff"; g.fillRect(W2 * 0.2, 92, W2 * 0.6 * fl / fs, 12);
+    for (const u of units) {
+      if (u.dead && u.flash <= 0) continue;
+      let [x, y] = pos(u); if (u.lunge > 0) { x += (u.side === 0 ? 1 : -1) * 70 * Math.sin(u.lunge * Math.PI); u.lunge = Math.max(0, u.lunge - dt / 350); }
+      g.globalAlpha = u.dead ? Math.max(0, u.flash) : 1;
+      (u.side === 0 ? person : monster)(u, x, y, 7);
+      if (u.flash > 0) { g.fillStyle = `rgba(255,60,60,${u.flash * 0.5})`; g.fillRect(x - 40, y - 45, 80, 80); u.flash = Math.max(0, u.flash - dt / 500); }
+      g.globalAlpha = 1;
+      g.font = "bold 26px sans-serif"; g.lineWidth = 5; g.strokeStyle = "#000"; g.textAlign = "center";
+      const lb = (u.role ? ROLE_IC[u.role] + " " : "") + (u.name || "").slice(0, 7); g.strokeText(lb, x, y - 66); g.fillStyle = "#fff"; g.fillText(lb, x, y - 66);
+      g.fillStyle = "#333"; g.fillRect(x - 50, y - 60, 100, 10); g.fillStyle = u.hp / u.max > 0.4 ? "#5ee07a" : "#ff9a3b"; g.fillRect(x - 50, y - 60, 100 * Math.max(0, u.hp) / u.max, 10);
+    }
+    for (let i = shots.length - 1; i >= 0; i--) { const sh = shots[i], a = (now - sh.t) / 350; if (a >= 1) { shots.splice(i, 1); continue; }
+      const x = sh.from[0] + (sh.to[0] - sh.from[0]) * a, y = sh.from[1] - 20 + (sh.to[1] - sh.from[1]) * a;
+      g.fillStyle = sh.kind === "魔法使い" ? "#9fdcff" : "#e0c080"; g.beginPath(); g.arc(x, y, sh.kind === "魔法使い" ? 10 : 5, 0, 7); g.fill(); }
+    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i], a = (now - f.t) / 1100; if (a >= 1) { floats.splice(i, 1); continue; }
+      g.globalAlpha = 1 - a; g.font = `bold ${f.kill ? 44 : 38}px sans-serif`; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(f.text, f.x, f.y - a * 40);
+      g.fillStyle = f.kill ? "#ffd23f" : "#ff6b5b"; g.fillText(f.text, f.x, f.y - a * 40); g.globalAlpha = 1; }
+    g.font = "20px sans-serif"; g.fillStyle = "#bbb"; g.fillText(`第${(hits[Math.max(0, k - 1)] || [1])[0]}ラウンド・実際の戦いの記録 ${k}/${hits.length}`, W2 / 2, H2 - 16);
+    if (done) { const r = e.result || ""; g.globalAlpha = Math.min(1, (now - done) / 300); g.font = "bold 72px sans-serif"; g.lineWidth = 10; g.strokeStyle = "#000";
+      const txt = r.startsWith("勝") ? "勝利！" : "撤退…"; g.strokeText(txt, W2 / 2, H2 / 2 + 20); g.fillStyle = r.startsWith("勝") ? "#ffd23f" : "#9fb0c4"; g.fillText(txt, W2 / 2, H2 / 2 + 20); g.globalAlpha = 1; }
+    g.textAlign = "start";
+    if (done && now - done > 2200) { cv2.hidden = true; $("flow").style.visibility = ""; $("invite").style.visibility = ""; dgAnim = null; return; }
+    dgAnim = requestAnimationFrame(frame2);
+  }
+  cancelAnimationFrame(dgAnim); cv2.hidden = false; $("flow").style.visibility = "hidden"; $("invite").style.visibility = "hidden"; dgAnim = requestAnimationFrame(frame2);
+  return (1200 + hits.length * step + 900 + 2200) / 1000;
+}
 // ---- ダンジョンの戦闘のリプレイ（038-C）: 実際の戦いの 1 発ごとの記録を順に見せる（直近の結果。進行中の戦いではない）
 let replayT = null;
 function replay(e, c) {
@@ -377,7 +456,7 @@ function cardTick() {
   if (now < cardUntil) return;
   c.hidden = true; clearInterval(replayT);
   const e = cardQ.shift(); if (!e) return;
-  if (e.type === "ダンジョン戦闘") { c.style.setProperty("--bc", "#ff6b5b"); const sec = replay(e, c); c.hidden = false; cardUntil = now + sec * 1000; return; }
+  if (e.type === "ダンジョン戦闘") { const sec = dgScene(e); cardUntil = now + sec * 1000; return; }   // 専用の戦闘の画面（カードの代わり）
   const h = cardHtml(e); if (!h) return;
   c.style.setProperty("--bc", h[0]);
   c.innerHTML = `<div class="k">${h[1]}</div><div class="h">${h[2]}</div><div class="b">${h[3]}</div>`;
