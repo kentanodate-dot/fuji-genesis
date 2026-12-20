@@ -126,7 +126,9 @@ class TestUnderground(unittest.TestCase):
         ug.dug[r][:] = np.minimum(ug.cap[r], 80.0)
         ug.dug_initial = float(ug.dug.sum())
         ug.step()
-        self.assertEqual(ug.sheltered(st, self.mem).size, min(self.mem.size, ug.rooms(st)))
+        miners = int(((s.job[self.mem] == G.J_MINER) & (s.ug[self.mem] > 0)).sum()) if hasattr(G, "J_MINER") else 0
+        self.assertLessEqual(ug.sheltered(st, self.mem).size, min(self.mem.size, ug.rooms(st)) + miners)   # 部屋の数まで避難（坑道で働く鉱夫は別に数える）
+        self.assertGreaterEqual(ug.sheltered(st, self.mem).size, min(self.mem.size, ug.rooms(st)))
         ug.on_strike()                                              # 直撃: 落盤があってもなくても検算は合う
         self.ok()
         vol = float(ug.dug.sum())

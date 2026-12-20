@@ -20,12 +20,40 @@ class Rng:
         return getattr(self.rng, k)
 
 
+import contextlib
+
+
+@contextlib.contextmanager
+def legacy_world():
+    """12/20 の世界の変更（出生率 0.18・結婚の年齢の条件・最初のダンジョン・ダンジョンの近くのギルド・文明の補正）の前の条件で世界を進める。
+    このテストは「国 0・1・2」などの番号と、自然にできた同盟・銀行を前提にしているため（帳簿の検算が目的。新しい機能は別の試験で確かめる）。"""
+    import sim.dungeon as D
+    import sim.life as LIFE
+    import sim.settle as SETTLE
+    from sim.config import PARAMS
+    saved = (PARAMS["birth_rate"], LIFE.Life.fertile if hasattr(LIFE, "Life") else None, D.Dungeons._form_first, SETTLE.civ_mult, D.st_near)
+    PARAMS["birth_rate"] = 0.06
+    if hasattr(LIFE, "Life"):
+        LIFE.Life.fertile = lambda self, i: True
+    D.Dungeons._form_first = lambda self: None
+    SETTLE.civ_mult = lambda st, mem_n=0: 1.0
+    D.st_near = lambda s_, st, d: True                                  # 近くのギルドを作る処理を止める（どこかにギルドがあれば作らない）
+    try:
+        yield
+    finally:
+        PARAMS["birth_rate"] = saved[0]
+        if saved[1] is not None:
+            LIFE.Life.fertile = saved[1]
+        D.Dungeons._form_first, SETTLE.civ_mult, D.st_near = saved[2], saved[3], saved[4]
+
+
 class TestFinance(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        s = Sim(1)
-        while s.t < 45 * 3600:                                          # 通貨を持つ国が 3 つ・同盟・銀行・ギルドがある頃
-            s.step()
+        with legacy_world():                                            # 帳簿の検算のための準備の世界は 12/20 の変更の前の条件で作る（国の番号に依存するため）
+            s = Sim(1)
+            while s.t < 45 * 3600:                                      # 通貨を持つ国が 3 つ・同盟・銀行・ギルドがある頃
+                s.step()
         cls.base = s
 
     def setUp(self):
@@ -86,9 +114,10 @@ class TestFinance(unittest.TestCase):
         c = st["cur"]
         surv = [int(i) for i in range(s.n) if s.alive[i] and (s.cur[i] == c or s.cash[i] <= 1e-9)][:2]
         e.mint(c, ("m", st), 100.0)
+        before = e.bal(("o", g), c)                                     # 準備の世界でダンジョンの報酬から受け取った手数料がある（038 以降）
         paid = f.guild_reward(st, surv, 10.0)
         self.assertAlmostEqual(paid, 9.0, places=6)                     # 手数料 1 割をギルドが取る
-        self.assertAlmostEqual(e.bal(("o", g), c), 1.0, places=6)
+        self.assertAlmostEqual(e.bal(("o", g), c) - before, 1.0, places=6)
         self.ok()
         e.burn(c, ("m", st), e.bal(("m", st), c))
         e.burn(c, ("o", g), e.bal(("o", g), c))

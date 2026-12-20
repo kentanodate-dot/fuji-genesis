@@ -70,7 +70,9 @@ class TestSpecies(Base):
         w = P.next_weights()
         for k in range(N_BASE):
             self.assertGreater(w[k], 0.0)                              # 栄えなかった種族にも最低の確率（再出現の可能性）
-        self.assertEqual(float(w[PAIR_ID[(0, 4)]]), 0.0)               # 認められていない混血は富士から生まれない
+        un = [sp for sp in PAIR_ID.values() if sp not in P.recognized]   # 準備の世界で認められていない混血（人が増えて人間と魔族の混血が認められていることがある）
+        self.assertTrue(un)
+        self.assertEqual(float(w[un[0]]), 0.0)                          # 認められていない混血は富士から生まれない
         self.assertAlmostEqual(float(w.sum()), 1.0, places=9)
 
     def test_undead_lives_on_mana_and_dies_without(self):

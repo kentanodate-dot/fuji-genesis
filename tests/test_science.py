@@ -216,10 +216,12 @@ class TestScienceFixes(unittest.TestCase):
             self.s.alive[victim] = False
         self.T._accident = kill
         self.s.ability[victim, G.F_RESEARCH] = 1e6                                         # 一番の研究者が事故で亡くなる
+        self.T.first.pop(15, None)                                      # 前提: まだ誰も発明していない（準備の世界で別の人が発明していることがある）
+        n0 = len(self.s.events)
         self.T._invent(self.st, self.mem)
         who = self.T.first.get(15, {}).get("person")
         if who is None:
-            who = next(e["person"] for e in reversed(self.s.events) if "生活魔法" in e["text"])
+            who = next(e["person"] for e in reversed(self.s.events[n0:]) if "生活魔法" in e["text"])
         self.assertNotEqual(who, victim)
         self.assertTrue(self.s.alive[who])
 
