@@ -695,7 +695,9 @@ class Live:
             try:
                 r = json.loads(ln)
                 kind = "塔" if r.get("kind") == "塔" else "地下"
-                d, why = s.dungeons.create_near_guild(kind, str(r.get("rank", "F"))[:1], int(r.get("floors", 5)), 500.0 if kind == "塔" else 300.0)
+                rank = str(r.get("rank", "F"))[:1]
+                cost = {"F": 300.0, "E": 500.0, "D": 800.0, "C": 1200.0}.get(rank, 500.0)
+                d, why = s.dungeons.create_near_guild(kind, rank, int(r.get("floors", 5)), cost)
             except (json.JSONDecodeError, ValueError, TypeError):
                 continue
             with open(self.out / "admin_dungeons_result.jsonl", "a", encoding="utf-8") as f:

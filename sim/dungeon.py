@@ -27,6 +27,7 @@ FIRST = [{"kind": "地下", "rank": "F", "floors": 5, "cost": 300.0}, {"kind": "
 FIRST_CHECK_T = 60               # 判定の間隔（世界の時刻 60 = 現実 約 1 分）
 FIRST_GAP_T = 300                # 最初の 2 つの間は少なくとも 現実 約 5 分
 NEAR_MIN, NEAR_MAX = 10, 60      # 集落からの距離（マス）
+RALLY_R = 120                    # 参加者を集める範囲（集合場所のギルドから・マス）
 REST_T = 30                      # 同じ参加者の連続の出撃の間（世界の時刻 30 ≒ 現実 30 秒）
 APART = 20                       # 他のダンジョンからの距離（マス）
 
@@ -241,13 +242,17 @@ class Dungeons:
         return None
 
     def wishers(self, st):
-        """そのギルドから出られる参加の希望者（職つき）。出るときは冒険者の職に就く。"""
+        """そのギルドから出られる参加の希望者（職つき）。参加者はなるべく同じ隊にまとめる（12/21 プロデューサー指示）:
+        準備のできた参加者のうち、同じ陸続きの人をいちばん多く集められるギルド（集合場所）だけが参加者を連れて出る。出るときは冒険者の職に就く。"""
         s = self.sim
-        out = []
-        for i, role in getattr(s, "viewer_role", {}).items():
-            if self.not_ready(i) is None and self.guild_near(i) is st:
-                out.append(int(i))
-        return out[:4]
+        ready = [int(i) for i in getattr(s, "viewer_role", {}) if self.not_ready(i) is None]
+        if not ready:
+            return []
+        guilds = [q for q in s.settle.list if q["alive"] and q.get("guild")]
+        def gather(q):
+            return [i for i in ready if s.comp[s.y[i], s.x[i]] == s.comp[q["y"], q["x"]] and abs(int(s.x[i]) - q["x"]) + abs(int(s.y[i]) - q["y"]) <= RALLY_R]
+        rally = max(guilds, key=lambda q: (len(gather(q)), -q["id"]), default=None)
+        return gather(st)[:4] if rally is st else []
 
     def _roles(self, party, people):
         """職の効果（ダンジョンの戦闘だけ・本体の普通の戦闘は変えない）。実際の装備・魔力を使う。"""
