@@ -17,6 +17,7 @@ import numpy as np
 from . import growth as G
 from .world import T
 
+TRACE_MAX = 60                     # リプレイの記録の上限（1 回の戦い）
 ROUNDS = 12
 # 属性の相性（攻撃側 → 守る側）。火>風>土>水>火、光は魔に強い（魔物の属性 5 = 魔）
 ADV = {(0, 2): 1.3, (2, 3): 1.3, (3, 1): 1.3, (1, 0): 1.3, (4, 5): 1.3}
@@ -69,7 +70,7 @@ class Combat:
         return bool(self.sim.alive[i]) if k == "p" else self.sim.monsters.get(i)["alive"]
 
     # ---------- 戦い ----------
-    def battle(self, a: list[dict], b: list[dict], where: tuple[int, int], cause: str, names=("A", "B")) -> dict:
+    def battle(self, a: list[dict], b: list[dict], where: tuple[int, int], cause: str, names=("A", "B"), trace: dict | None = None) -> dict:
         """a・b は person()/monster() の一覧。守る側は b。cause は死者の数え先（'war'・'monster'・'hunt'）。"""
         s = self.sim
         self.battles += 1
@@ -84,6 +85,11 @@ class Combat:
                 c["x"] = xs - d * (c["range"] - 1) * 0.6
                 c["side"] = 0 if xs == 0.0 else 1
                 c["start_hp"] = self.hp(c)
+        if trace is not None:                                 # 観戦のリプレイ用の記録（038-C・求められた時だけ・結果は変えない）
+            trace["units"] = [{"ref": f"{c['ref'][0]}{c['ref'][1]}", "side": c["side"], "hp0": round(float(self.hp(c)), 1),
+                               "name": s.nm(c["ref"][1]) if c["ref"][0] == "p" else s.monsters.get(c["ref"][1])["kind"], "role": c.get("role")}
+                              for c in a + b]
+            trace["hits"] = []
         terr = s.world.terrain[where[1], where[0]]
         cover = 0.8 if terr in (T["森林"], T["山岳"]) else 1.0
         morale = [1.0, 1.0]
@@ -110,6 +116,9 @@ class Combat:
                 t["hits"] = t.get("hits", 0.0) + dmg
                 hp = self.hp(t) - dmg
                 self.set_hp(t, hp)
+                if trace is not None and len(trace["hits"]) < TRACE_MAX:
+                    trace["hits"].append([rnd + 1, f"{c['ref'][0]}{c['ref'][1]}", f"{t['ref'][0]}{t['ref'][1]}", round(float(dmg), 1),
+                                          round(max(0.0, float(hp)), 1), bool(hp <= 0)])
                 if hp <= 0:
                     self._die(t, c, cause, bid, where)
                     c["kills"] = c.get("kills", 0) + 1

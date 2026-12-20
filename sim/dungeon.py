@@ -31,6 +31,11 @@ REST_T = 30                      # 同じ参加者の連続の出撃の間（世
 APART = 20                       # 他のダンジョンからの距離（マス）
 
 
+def st_near(s, st, d) -> bool:
+    """集落とダンジョンが同じ陸続きで 60 マス以内か。"""
+    return s.comp[st["y"], st["x"]] == d["comp"] and abs(d["x"] - st["x"]) + abs(d["y"] - st["y"]) <= 60
+
+
 class Dungeons:
     def __init__(self, sim):
         self.sim = sim
@@ -155,6 +160,18 @@ class Dungeons:
                     s.event(f"{st['name']}に冒険者ギルドができた", settlement=st["id"])
             if st.get("guild"):
                 self._recruit(st)                                # 毎回: 亡くなった・辞めた冒険者の分を補充する
+        for d in self.list:                                      # ダンジョンの近くにギルドが無ければ、いちばん近い集落に作る（12/20 プロデューサー指示）
+            if not d["alive"] or any(st["alive"] and st.get("guild") and st_near(s, st, d) for st in s.settle.list):
+                continue
+            cand = [st for st in s.settle.list if st["alive"] and st_near(s, st, d)
+                    and np.count_nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & s.adults(np.arange(s.n))) >= 8]
+            if not cand:
+                continue
+            st = min(cand, key=lambda q: abs(q["x"] - d["x"]) + abs(q["y"] - d["y"]))
+            st["guild"] = True
+            self.stats["guilds"] += 1
+            s.event(f"{st['name']}に冒険者ギルドができた（{d['name']}の近く）", settlement=st["id"], level=2)
+            self._recruit(st)
 
     def _recruit(self, st):
         s = self.sim
@@ -293,7 +310,16 @@ class Dungeons:
                     x=int(d["x"]), y=int(d["y"]))
             for i in vp:
                 self.__dict__.setdefault("rest", {})[i] = s.t
-        r = C.battle(people, [C.monster(m) for m in mons], (d["x"], d["y"]), "hunt", names=(f"{st['name']}の冒険者", f"{d['name']}{f + 1}階"))
+        tr = {} if vp else None                                 # 参加者のいる戦いだけリプレイの記録を取る（038-C）
+        r = C.battle(people, [C.monster(m) for m in mons], (d["x"], d["y"]), "hunt", names=(f"{st['name']}の冒険者", f"{d['name']}{f + 1}階"), trace=tr)
+        if tr is not None:
+            res = "勝ち" if r["winner"] == 0 else ("負け（撤退）" if r["winner"] == 1 else "引き分け（撤退）")
+            for u in tr["units"]:
+                if u["ref"][0] == "p":
+                    i_ = int(u["ref"][1:])
+                    u["hp1"] = round(float(s.hp[i_]), 1) if s.alive[i_] else 0.0
+            s.event(f"{d['name']}の{f + 1}階の戦い: {res}", level=2, type="ダンジョン戦闘", person=vp[0], dungeon=d["id"], floor=f + 1,
+                    floors=len(d["floors"]), result=res, rounds=int(r["rec"].get("rounds", 0)), units=tr["units"], hits=tr["hits"], x=int(d["x"]), y=int(d["y"]))
         self._heal(party)
         fl.setdefault("out", [])
         fl["out"].extend(m["id"] for m in mons if m["id"] not in fl["out"])   # この階から出てきた魔物（攻略の条件に使う）

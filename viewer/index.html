@@ -59,6 +59,9 @@
     box-shadow:0 6px 24px #000c; text-align:center; pointer-events:none; animation:pop .4s ease-out; }
   @keyframes pop { from { transform:translate(-50%,-50%) scale(.85); opacity:0; } to { transform:translate(-50%,-50%) scale(1); opacity:1; } }
   #bigcard .k { font-size:15px; color:var(--bc, #ff9ccf); font-weight:700; letter-spacing:.1em; }
+  #bigcard .rp { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:center; margin:6px 0; text-align:left; font-size:14px; }
+  #bigcard .vs { font-weight:900; color:var(--war, #ff6b5b); } #bigcard .ru { display:grid; grid-template-columns:1fr 70px 30px; gap:4px; align-items:center; margin:2px 0; }
+  #bigcard .bar { height:8px; background:#333; border-radius:4px; overflow:hidden; } #bigcard .bar i { display:block; height:100%; background:#5ee07a; transition:width .3s; }
   #bigcard .h { font-size:28px; font-weight:800; margin:4px 0 6px; } #bigcard .b { font-size:16px; line-height:1.6; } #bigcard .d { color:var(--dim); font-size:13px; }
   #invite { display:none; }
   #invite small { display:block; font-size:13px; font-weight:700; letter-spacing:.02em; margin-top:1px; opacity:.85; }
@@ -351,11 +354,30 @@ function cardHtml(e) {
   }
   return null;
 }
+// ---- ダンジョンの戦闘のリプレイ（038-C）: 実際の戦いの 1 発ごとの記録を順に見せる（直近の結果。進行中の戦いではない）
+let replayT = null;
+function replay(e, c) {
+  const units = e.units || [], hits = e.hits || [], hp = Object.fromEntries(units.map((u) => [u.ref, u.hp0]));
+  const row = (u) => `<div class="ru" id="ru_${u.ref}"><span>${esc(u.name)}${u.role ? `<span class="d">（${esc(u.role)}）</span>` : ""}</span>` +
+    `<span class="bar"><i style="width:${Math.max(0, Math.min(100, hp[u.ref]))}%"></i></span><b>${Math.round(hp[u.ref])}</b></div>`;
+  const draw = (k) => {
+    const last = hits[k - 1], name = (r) => (units.find((u) => u.ref === r) || {}).name || "?";
+    c.innerHTML = `<div class="k">⚔ 戦闘のリプレイ（実際の結果）</div><div class="h">${esc(e.text.split(":")[0])}</div>` +
+      `<div class="rp"><div>${units.filter((u) => u.side === 0).map(row).join("")}</div><div class="vs">VS</div><div>${units.filter((u) => u.side === 1).map(row).join("")}</div></div>` +
+      `<div class="b">${last ? `第${last[0]}ラウンド: ${esc(name(last[1]))} → ${esc(name(last[2]))} に ${last[3]} ダメージ${last[5] ? "・倒した！" : ""}` : "戦闘開始"}</div>` +
+      `<div class="d">${k >= hits.length ? `結果: ${esc(e.result || "")}（${e.rounds || "?"} ラウンド）` : `${k}/${hits.length}`}</div>`;
+  };
+  let k = 0; draw(0); clearInterval(replayT);
+  const step = Math.max(250, Math.min(900, 10000 / Math.max(1, hits.length)));
+  replayT = setInterval(() => { if (k >= hits.length) { clearInterval(replayT); return; } const h = hits[k++]; hp[h[2]] = h[4]; draw(k); }, step);
+  return 3 + hits.length * step / 1000 + 3;
+}
 function cardTick() {
   const now = performance.now(), c = $("bigcard");
   if (now < cardUntil) return;
-  c.hidden = true;
+  c.hidden = true; clearInterval(replayT);
   const e = cardQ.shift(); if (!e) return;
+  if (e.type === "ダンジョン戦闘") { c.style.setProperty("--bc", "#ff6b5b"); const sec = replay(e, c); c.hidden = false; cardUntil = now + sec * 1000; return; }
   const h = cardHtml(e); if (!h) return;
   c.style.setProperty("--bc", h[0]);
   c.innerHTML = `<div class="k">${h[1]}</div><div class="h">${h[2]}</div><div class="b">${h[3]}</div>`;
@@ -615,7 +637,7 @@ async function pollEvents() {
     const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
     if (evLoaded && recent) { flowPush(e); if (BC) fxEvent(e); }                                                             // 流れる速報（読み込み直後の古い事件は出さない）
-    if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "パーティー"].includes(e.type)) {
+    if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "パーティー", "ダンジョン戦闘"].includes(e.type)) {
       cardPush(e);                                                                                    // 大きなカード
       if (e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + 12000; }
       if (e.type === "参戦" && e.alive !== false && cur) { follow = String(e.person); viewerFollow = true; }
