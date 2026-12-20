@@ -16,7 +16,7 @@ h2{font-size:23px;margin:30px 0 14px;line-height:1.35;letter-spacing:.025em}h3{f
 </style>
 </head>
 <body>
-<header><div class="head"><a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">富</span><span><h1>富士創世記</h1><small>世界歴史博物館</small></span></a><nav class="nav" aria-label="メインメニュー"><a href="#home">ホーム</a><a href="#archive">放送記録</a><a href="#collections">名鑑・資料</a><a href="#participants">参加者</a></nav></div></header>
+<header><div class="head"><a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">富</span><span><h1>富士創世記</h1><small>世界歴史博物館</small></span></a><nav class="nav" aria-label="メインメニュー"><a href="#home">ホーム</a><a href="#archive">放送記録</a><a href="#collections">名鑑・資料</a><a href="#participants">参加者</a><a href="#dungeons">ダンジョン</a></nav></div></header>
 <main id="app" aria-live="polite"><p class="empty">読み込み中…</p></main><footer class="footer">富士創世記 世界歴史博物館</footer>
 <script>
 "use strict";
@@ -104,6 +104,27 @@ async function homeParticipants() {
   return rows.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">'+rows.map(partRow).join("")+'</div>' : empty("いま生きているコメント参加者はいません。ライブでコメントすると誕生します。");
 }
 const routes = {
+  async dungeons() {                                               // ダンジョン（038-C）: 実際の記録だけ
+    const d = await api("dungeons"), rows = (d && d.dungeons) || [];
+    return '<a class="back" href="#home">← ホーム</a><h2>ダンジョン</h2><p class="dim">魔力の濃い土地に生まれた地下迷宮と塔。'+(d?'第'+Number(d.season)+'クール・創世'+num(d.year)+'年の時点。':'')+'</p>'+
+      (rows.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">'+rows.map(r=>{
+        const done = r.cleared >= r.floors;
+        return '<a class="tile" href="#dungeon/'+esc(r.id)+'" style="align-items:stretch"><span><b>'+(r.kind==="塔"?"🗼 ":"🕳 ")+esc(r.name)+'</b> <span class="tag">'+esc(r.rank)+'級</span>'+
+          (done?' <span class="tag">完全攻略</span>':r.alive?' <span class="tag">攻略中</span>':'')+'</span><span class="dim" style="font-weight:400">'+esc(r.kind)+'・'+Number(r.cleared)+'/'+Number(r.floors)+'階・'+year(r.born_t)+'に誕生</span></a>';
+      }).join("")+'</div>' : empty("まだダンジョンは生まれていません。"));
+  },
+  async dungeon(id) {
+    const r = await api("dungeon/"+encodeURIComponent(id||""));
+    if (!r || !r.id) return '<a class="back" href="#dungeons">← ダンジョン</a>'+empty("このダンジョンの記録は見つかりません。");
+    const li = (xs, f) => xs && xs.length ? '<div class="card"><ol class="highlight-list">'+xs.map(f).join("")+'</ol></div>' : empty("記録はまだありません。");
+    const done = r.cleared >= r.floors;
+    return '<a class="back" href="#dungeons">← ダンジョン</a><section class="hero" style="margin-top:16px"><div class="eyebrow">'+esc(r.kind)+'・'+esc(r.rank)+'級</div><h2>'+esc(r.name)+'</h2>'+
+      '<p>'+Number(r.cleared)+' / '+Number(r.floors)+' 階を攻略'+(done?'（完全攻略）':'')+'・'+year(r.born_t)+'に誕生</p></section>'+
+      '<h2>参加者の隊</h2>'+li(r.parties, e=>'<li><time>'+esc(year(e.t))+'</time>'+esc(e.text)+(e.members?'<br><span class="dim">'+e.members.map(m=>esc(m[0])+'（'+esc(m[1])+'）').join("・")+'</span>':'')+'</li>')+
+      '<h2>戦いの結果</h2>'+li(r.battles, e=>'<li><time>'+esc(year(e.t))+'</time>'+esc(e.text)+'</li>')+
+      '<h2>歴史</h2>'+li(r.history, h=>'<li><time>'+esc(year(h[0]))+'</time>'+esc(h[1])+'</li>')+
+      (r.events && r.events.length ? '<h2>関係する出来事</h2>'+li(r.events, e=>'<li><time>'+esc(year(e.t))+'</time><span class="tag">'+esc(e.type)+'</span>'+esc(e.text)+'</li>') : "");
+  },
   async participants(filter) {
     const d = await api("participants"), all = (d && d.people) || [], f = filter || "now";
     const rows = all.filter(r => f === "all" || (f === "now" ? r.alive : !r.alive));

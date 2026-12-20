@@ -102,6 +102,15 @@ def make_handler(root: Path, live: Path | None = None, parts: Path | None = None
                 return self._send(404, {"error": "見つからない"})
             if parts[1:] == ["broadcasts"]:
                 return self._send(200, broadcasts())
+            if parts[1:] == ["dungeons"] or (len(parts) == 3 and parts[1] == "dungeon"):        # ダンジョン（038-C）
+                try:
+                    d = json.loads((live / "dungeons.json").read_text(encoding="utf-8")) if live else None
+                except (OSError, json.JSONDecodeError):
+                    d = None
+                if len(parts) == 2:
+                    return self._send(200, d or {"dungeons": []})
+                r = next((x for x in (d or {}).get("dungeons", []) if x["id"] == parts[2]), None)
+                return self._send(200, r) if r else self._send(404, {"error": "ダンジョンがない"})
             if parts[1:] == ["participants"] or (len(parts) == 3 and parts[1] == "participant"):   # コメント参加者の名鑑（GPT_TASK:031-B）
                 try:
                     d = json.loads((live / "participants.json").read_text(encoding="utf-8")) if live else None

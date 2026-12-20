@@ -310,7 +310,8 @@ class Dungeons:
                     x=int(d["x"]), y=int(d["y"]))
             for i in vp:
                 self.__dict__.setdefault("rest", {})[i] = s.t
-        tr = {} if vp else None                                 # 参加者のいる戦いだけリプレイの記録を取る（038-C）
+        boss = f + 1 == len(d["floors"]) or f + 1 == 5
+        tr = {} if (vp or boss or self.stats["explorations"] % 3 == 0) else None   # リプレイの記録: 参加者・ボスの階・探索 3 回に 1 回（038-C・数を抑える）
         r = C.battle(people, [C.monster(m) for m in mons], (d["x"], d["y"]), "hunt", names=(f"{st['name']}の冒険者", f"{d['name']}{f + 1}階"), trace=tr)
         if tr is not None:
             res = "勝ち" if r["winner"] == 0 else ("負け（撤退）" if r["winner"] == 1 else "引き分け（撤退）")
@@ -318,7 +319,9 @@ class Dungeons:
                 if u["ref"][0] == "p":
                     i_ = int(u["ref"][1:])
                     u["hp1"] = round(float(s.hp[i_]), 1) if s.alive[i_] else 0.0
-            s.event(f"{d['name']}の{f + 1}階の戦い: {res}", level=2, type="ダンジョン戦闘", person=vp[0], dungeon=d["id"], floor=f + 1,
+            who = f"「{'・'.join(s.nm(i) for i in vp)}」さんの隊" if vp else f"{st['name']}の冒険者の隊"
+            s.event(f"{d['name']}の{f + 1}階の戦い（{who}{'・ボスの階' if boss else ''}）: {res}", level=2, type="ダンジョン戦闘",
+                    person=(vp or [int(party[0])])[0], dungeon=d["id"], floor=f + 1, viewer=bool(vp), boss=boss,
                     floors=len(d["floors"]), result=res, rounds=int(r["rec"].get("rounds", 0)), units=tr["units"], hits=tr["hits"], x=int(d["x"]), y=int(d["y"]))
         self._heal(party)
         fl.setdefault("out", [])

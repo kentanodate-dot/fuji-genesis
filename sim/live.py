@@ -445,6 +445,8 @@ class Live:
             self.last_stats = now
             if getattr(self.sim, "viewer_names", None):
                 _json(self.out / "participants.json", self.participants())   # 博物館の参加者名鑑（公開用・GPT_TASK:031-B）
+            if self.sim.dungeons.list:
+                _json(self.out / "dungeons.json", self.dungeon_records())     # 博物館のダンジョン（公開用・038-C）
         if now - self.last_terr >= TERRITORY_EVERY_S / self.speed:
             self._terr()
             self.bytes["png"] += _json(self.out / "layers.json", self.layers())
@@ -527,6 +529,25 @@ class Live:
             for k in list(rec)[:1000]:
                 rec.pop(k, None)
         return kind, t
+
+    def dungeon_records(self) -> dict:
+        """博物館のダンジョンの記録（公開してよい値だけ）: 種類・難易度・階・攻略・生まれた時・歴史・参加者の隊と戦い（事件から）。"""
+        s, N = self.sim, self.sim.season
+        by_d = {}
+        for e in s.events:
+            if e.get("dungeon") is not None and e["type"] in ("パーティー", "ダンジョン戦闘", "ダンジョン") or (e.get("dungeon") is not None and e.get("level", 1) >= 2):
+                by_d.setdefault(int(e["dungeon"]), []).append({"t": int(e["t"]), "type": e["type"], "text": e["text"], "id": e.get("id"),
+                                                              "members": e.get("members"), "result": e.get("result")})
+        rows = []
+        for d in s.dungeons.list:
+            evs = by_d.get(d["id"], [])
+            rows.append({"id": f"S{N}-D{d['id']}", "season": d.get("season", N), "name": d["name"], "kind": d.get("kind", "地下"), "rank": d.get("rank", "F"),
+                         "x": int(d["x"]), "y": int(d["y"]), "floors": len(d["floors"]), "cleared": int(d["cleared"]), "alive": bool(d["alive"]),
+                         "born_t": int(d["t"]), "history": [[int(t), str(x)] for t, x in d.get("history", [])][-40:],
+                         "parties": [e for e in evs if e["type"] == "パーティー"][-30:],
+                         "battles": [e for e in evs if e["type"] == "ダンジョン戦闘"][-30:],
+                         "events": [e for e in evs if e["type"] not in ("パーティー", "ダンジョン戦闘")][-30:]})
+        return {"season": N, "year": round(s.t / 360, 1), "dungeons": rows, "summary": s.dungeons.summary()}
 
     def participants(self) -> dict:
         """コメント参加者の名鑑（博物館用・公開してよい値だけ）: 全世代（亡くなった代も）の生涯・家族・出来事・職の変遷・転生の前後。
