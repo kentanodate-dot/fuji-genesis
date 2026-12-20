@@ -221,6 +221,7 @@ class TestLegends(Base):
             L.heroes[i] = {"t": s.t, "score": 50.0}
         fans = self.mem[2:40]
         s.revere[fans] = a
+        s.revere[self.mem[40:]] = a                                   # 集落の残りも a（出生率 0.18 で集落が 40 人を超え、残りが b を崇めていた）
         for _ in range(10):
             L._venerate()
         self.assertGreaterEqual(L.cult.get(a, 0.0), 30.0)
