@@ -476,6 +476,28 @@ function drawScenery(now) {
   for (let k = 0; k < 5; k++) { const wx = ((now / 400 + k * 113) % (W + 160)) - 80, wy = (k * 97 + 40) % W; const [sx, sy] = toS(wx, wy), rr = 40 * view.s;
     ctx.beginPath(); ctx.ellipse(sx, sy, rr, rr * 0.55, 0, 0, 7); ctx.fill(); }
 }
+// ---- ダンジョン（038-A）: 地下型は洞窟の入口、塔型は石の塔。名前と 攻略した階/全階
+function drawDungeons() {
+  for (const d of (cur && cur.dungeons) || []) {
+    const [x, y] = toS(d.x, d.y); if (x < -60 || y < -80 || x > cv.width + 60 || y > cv.height + 60) continue;
+    const u = Math.max(2, Math.min(6, view.s / 1.4)), done = d.cleared >= d.floors;
+    if (d.kind === "塔") {
+      ctx.fillStyle = "#0008"; ctx.fillRect(x - 3 * u, y + u, 6 * u, u);
+      ctx.fillStyle = done ? "#8f8a80" : "#b9b2a4"; ctx.fillRect(x - 2 * u, y - 8 * u, 4 * u, 9 * u);
+      ctx.fillStyle = "#6f6a60"; for (let k = 0; k < 3; k++) ctx.fillRect(x - 2 * u + k * 1.5 * u, y - 9 * u, u, u);   // 胸壁
+      ctx.fillStyle = done ? "#555" : "#ffd96b"; ctx.fillRect(x - 0.5 * u, y - 6 * u, u, 1.2 * u); ctx.fillRect(x - 0.5 * u, y - 3 * u, u, 1.2 * u);   // 窓
+    } else {
+      ctx.fillStyle = "#4a3d33"; ctx.beginPath(); ctx.ellipse(x, y, 4 * u, 3 * u, 0, Math.PI, 0); ctx.fill();   // 岩
+      ctx.fillStyle = "#0b0b10"; ctx.beginPath(); ctx.ellipse(x, y, 2.2 * u, 2 * u, 0, Math.PI, 0); ctx.fill();   // 入口
+      ctx.fillStyle = done ? "#777" : "#c35cff"; ctx.globalAlpha = done ? 0.5 : 0.6 + 0.4 * Math.sin(performance.now() / 400); ctx.fillRect(x - 0.4 * u, y - 1.2 * u, 0.8 * u, 0.8 * u); ctx.globalAlpha = 1;
+    }
+    if (view.s >= baseS * 1.4 || BC) {
+      const label = `${d.kind === "塔" ? "🗼" : "🕳"} ${d.name} ${d.rank}級 ${d.cleared}/${d.floors}階${done ? "・攻略済み" : ""}`;
+      ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016"; ctx.strokeText(label, x + 5 * u, y - 2 * u);
+      ctx.fillStyle = done ? "#cfcfcf" : "#e7c8ff"; ctx.fillText(label, x + 5 * u, y - 2 * u);
+    }
+  }
+}
 function drawNight(now) {                                         // 昼夜の時計と同じ位相で地図を暗く、夜は集落に灯り（演出。データは変えない）
   if (!cur || cur.day_phase === undefined) return;
   const age = (performance.now() - curAt) / 1000, ph = (cur.day_phase + Math.min(age, 3) / (cur.day_period_s || 120)) % 1;
@@ -688,7 +710,7 @@ let frames = 0, fpsAt = performance.now(), autoPick = 0, lastCam = "";
 const SHOT_S = 20000, ZOOM = { all: 1, settle: 3.5, viewer: 5, person: 4.5, event: 4 };
 let shot = null, shotK = 0, camLabel = "";
 function nextShot(now) {
-  const order = ["all", "settle", "viewer", "person", "settle", "viewer"];
+  const order = ["all", "settle", "viewer", "dungeon", "person", "settle", "viewer"];
   for (let k = 0; k < order.length; k++) {
     const kind = order[(shotK + k) % order.length];
     if (kind === "all") { shotK += k + 1; return { kind, x: null, y: null, z: ZOOM.all, until: now + 15000, label: "世界の全体" }; }
@@ -700,6 +722,10 @@ function nextShot(now) {
     if (kind === "viewer") {
       const vs = cur.people.filter((p) => p.role === "コメント");
       if (vs.length) { const p = vs[Math.floor(Math.random() * vs.length)]; shotK += k + 1; return { kind, id: p.id, z: ZOOM.viewer, until: now + 25000, label: `${p.name} さん（コメント参加者）` }; }
+    }
+    if (kind === "dungeon" && (cur.dungeons || []).some((d) => d.alive)) {
+      const ds = cur.dungeons.filter((d) => d.alive), d = ds[Math.floor(Math.random() * ds.length)];
+      shotK += k + 1; return { kind, x: d.x, y: d.y, z: ZOOM.settle, until: now + SHOT_S, label: `${d.name}（${d.kind}・${d.rank}級・${d.cleared}/${d.floors}階）` };
     }
     if (kind === "person" && cur.people.length) {
       const p = cur.people[Math.floor(Math.random() * cur.people.length)];
@@ -785,6 +811,7 @@ function frame() {
     if ((view.s >= 3 || p.id === follow) && p.name) { ctx.font = "11px sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(p.name, x + 5, y - 4); }
   }
   if (BC) { const t = camLabel ? "🎥 " + camLabel : ""; if (t !== lastCam) { $("cam").textContent = t; lastCam = t; } }
+  drawDungeons();
   if (BC) drawFx(now);
   drawViewerPins(now);
   if ($("tBattle").checked) {

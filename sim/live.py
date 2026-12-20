@@ -280,6 +280,8 @@ class Live:
                 "pop": int(a.size), "density_grid": DENSITY, "density": dens.ravel().tolist(), "people": people, "settlements": sts,
                 "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
                 "viewers": self.viewer_status(), "viewer_rank": self.viewer_rank(),
+                "dungeons": [{"id": d["id"], "name": d["name"], "kind": d.get("kind", "地下"), "rank": d.get("rank", "F"), "x": int(d["x"]), "y": int(d["y"]),
+                              "floors": len(d["floors"]), "cleared": int(d["cleared"]), "alive": bool(d["alive"])} for d in s.dungeons.list],
                 "season_of_year": s.climate.season(), "daylight": round(s.climate.daylight(now_w), 3),   # 昼夜は演出
                 "day_phase": round((now_w % DAY_REAL_S) / DAY_REAL_S, 4), "day_period_s": DAY_REAL_S}   # 昼夜の位相（0 正午・0.5 真夜中。同じ時刻から）
 

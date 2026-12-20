@@ -22,6 +22,12 @@ FORM_R = 8
 MAX_DUNGEONS = 12
 RANKS = ["F", "E", "D", "C", "B", "A", "S"]
 FLOOR_KIND = ["スライム", "ゴブリン", "魔狼", "ホブゴブリン", "オーク", "大魔狼"]
+# GPT_TASK:038-A: 期ごとの最初の 2 つ（地下型 F・5 階、塔型 E・8 階）。集落の近くで魔力の多い場所から選ぶ（土地の魔力を実際に使う）
+FIRST = [{"kind": "地下", "rank": "F", "floors": 5, "cost": 300.0}, {"kind": "塔", "rank": "E", "floors": 8, "cost": 500.0}]
+FIRST_CHECK_T = 60               # 判定の間隔（世界の時刻 60 = 現実 約 1 分）
+FIRST_GAP_T = 300                # 最初の 2 つの間は少なくとも 現実 約 5 分
+NEAR_MIN, NEAR_MAX = 10, 60      # 集落からの距離（マス）
+APART = 20                       # 他のダンジョンからの距離（マス）
 
 
 class Dungeons:
@@ -33,6 +39,7 @@ class Dungeons:
                       "guilds": 0, "form_mana": 0.0, "dungeon_monsters": 0, "ore_total": 0.0, "stone_total": 0.0}
 
     def step(self):
+        self._form_first()
         self._form()
         self._guilds()
         for d in self.list:
@@ -50,24 +57,74 @@ class Dungeons:
             return
         self.create(x, y)
 
-    def create(self, x, y, depth=None):
-        """(x, y) にダンジョンを作る（範囲の魔力が足りる時だけ。土地の魔力を使う）。"""
+    def _form_first(self):
+        """期の最初の 2 つ（地下 → 塔）。集落の近く（10〜60 マス・同じ陸続き・歩ける）で、局所の魔力（半径 8 の合計）がコストの 2 倍以上の
+        いちばん多い場所。海・富士山の近く・集落の中心・他のダンジョンの近くは除く。見つからなければ理由を数えて延期（魔力は作らない）。"""
+        s = self.sim
+        if s.t - self.__dict__.get("first_checked", -10**9) < FIRST_CHECK_T:
+            return
+        self.first_checked = s.t
+        made = [d for d in self.list if d.get("season") == s.season and d.get("first")]
+        if len(made) >= len(FIRST) or (made and s.t - made[-1]["t"] < FIRST_GAP_T):
+            return
+        spec = FIRST[len(made)]
+        sts = [st for st in s.settle.list if st["alive"]]
+        why = self.__dict__.setdefault("first_why", {})
+        if not sts:
+            why["集落がない"] = why.get("集落がない", 0) + 1
+            return
+        mag, w = s.magic, s.world
+        from numpy.lib.stride_tricks import sliding_window_view
+        local = sliding_window_view(np.pad(mag.mana, FORM_R), (2 * FORM_R + 1, 2 * FORM_R + 1)).sum(axis=(2, 3))
+        fx, fy = w.fuji
+        best = None
+        sts.sort(key=lambda st: -st.get("econ", 0))                     # 通貨のある集落（ギルドができる）の近くを先に
+        for st in sts[:15]:
+            for yy in range(max(0, st["y"] - NEAR_MAX), min(w.h, st["y"] + NEAR_MAX + 1), 2):
+                for xx in range(max(0, st["x"] - NEAR_MAX), min(w.w, st["x"] + NEAR_MAX + 1), 2):
+                    dd = abs(xx - st["x"]) + abs(yy - st["y"])
+                    if not (NEAR_MIN <= dd <= NEAR_MAX) or not w.walkable[yy, xx] or s.comp[yy, xx] != s.comp[st["y"], st["x"]]:
+                        continue
+                    if abs(xx - fx) + abs(yy - fy) < 15 or any(abs(xx - q["x"]) + abs(yy - q["y"]) < 4 for q in sts):
+                        continue
+                    if any(abs(xx - d["x"]) + abs(yy - d["y"]) < APART for d in self.list):
+                        continue
+                    v = float(local[yy, xx]) + (500.0 if st.get("econ", 0) >= 2 else 0.0)
+                    if local[yy, xx] >= spec["cost"] * 2 and (best is None or v > best[0]):
+                        best = (v, xx, yy, st)
+        if best is None:
+            why["条件に合う場所がない"] = why.get("条件に合う場所がない", 0) + 1
+            return
+        _, x, y, st = best
+        d = self.create(x, y, depth=spec["floors"], cost=spec["cost"], kind=spec["kind"], rank=spec["rank"], near=st["name"])
+        if d:
+            d["first"] = True
+
+    def create(self, x, y, depth=None, cost=FORM_MANA, kind="地下", rank=None, near=None):
+        """(x, y) にダンジョンを作る（範囲の魔力が足りる時だけ。土地の魔力を使う）。kind は 地下（入口）か 塔（地上）。"""
         s, mag = self.sim, self.sim.magic
         a = (max(0, y - FORM_R), y + FORM_R + 1, max(0, x - FORM_R), x + FORM_R + 1)
         here = float(mag.mana[a[0]:a[1], a[2]:a[3]].sum())
-        if here < FORM_MANA * 2 or not s.world.walkable[y, x]:
+        if here < cost * 2 or not s.world.walkable[y, x]:
             return None
-        mag.mana[a[0]:a[1], a[2]:a[3]] *= 1 - FORM_MANA / here       # 土地の魔力を使ってできる
-        mag.stats["mana_used"] += FORM_MANA
-        self.stats["form_mana"] += FORM_MANA
+        mag.mana[a[0]:a[1], a[2]:a[3]] *= 1 - cost / here             # 土地の魔力を使ってできる（負にならない）
+        mag.stats["mana_used"] += cost
+        self.stats["form_mana"] += cost
         depth = depth or int(s.rng.integers(3, 9))
+        first = rank in ("F", "E")
         floors = []
         for f in range(depth):
-            kind = FLOOR_KIND[min(len(FLOOR_KIND) - 1, f)]
-            floors.append({"kind": kind, "monsters": int(s.rng.integers(2, 6)), "ore": float(s.rng.integers(5, 20)) * (1 + f * 0.3),
+            mk = FLOOR_KIND[min(len(FLOOR_KIND) - 1, f // 2 if first else f)]   # F/E 級はゆっくり強くなる
+            floors.append({"kind": mk, "monsters": int(s.rng.integers(1, 4)) if first else int(s.rng.integers(2, 6)), "ore": float(s.rng.integers(5, 20)) * (1 + f * 0.3),
                            "stone": float(s.rng.integers(1, 5)) * (1 + f * 0.5), "items": []})
-        d = {"id": len(self.list), "name": f"{len(self.list) + 1}番目の迷宮", "x": x, "y": y, "comp": int(s.comp[y, x]), "floors": floors,
-             "cleared": 0, "alive": True, "t": s.t, "last_visit": s.t, "owner": None, "history": [(s.t, f"深さ {depth} 階で生まれた")]}
+        if kind == "塔" and first:                                    # 塔は装備・魔石が多め（在庫は作る時に 1 回だけ）
+            for fl in floors:
+                fl["ore"] *= 0.5
+                fl["stone"] *= 1.5
+        name = (f"{near}の地下迷宮" if kind == "地下" else f"{near}の塔") if near else f"{len(self.list) + 1}番目の迷宮"
+        d = {"id": len(self.list), "name": name, "kind": kind, "rank": rank or "F", "season": s.season, "x": x, "y": y, "comp": int(s.comp[y, x]),
+             "floors": floors, "cleared": 0, "alive": True, "t": s.t, "last_visit": s.t, "owner": None,
+             "history": [(s.t, f"深さ {depth} 階で生まれた（{kind}・{rank or 'F'} 級）")]}
         for f, fl in enumerate(floors):                                # 階の宝の装備（ダンジョン製）
             if s.rng.random() < 0.3 + 0.1 * f:
                 it = s.equipment.new(str(s.rng.choice(["剣", "槍", "弓", "杖", "鎧"])), "鉄" if f >= 3 else "青銅",
@@ -79,7 +136,7 @@ class Dungeons:
         self.stats["stone_total"] += sum(fl["stone"] for fl in floors)
         self.list.append(d)
         self.stats["formed"] += 1
-        s.event(f"{d['name']}が魔力の濃い土地にできた（{depth} 階）", dungeon=d["id"])
+        s.event(f"{d['name']}が魔力の濃い土地にできた（{kind}・{rank or 'F'} 級・{depth} 階）", level=3, dungeon=d["id"], x=int(x), y=int(y))
         return d
 
     # ---------- ギルドと冒険者 ----------
@@ -224,6 +281,8 @@ class Dungeons:
 
     def _overflow(self, d):
         """長く誰も入らず、魔物が多いダンジョンから魔物があふれ出る。"""
+        if d.get("first") and self.sim.t - d["t"] < 3600:          # 最初の F/E 級は生まれてから 現実 約 60 分は流出しない（038）
+            return
         s = self.sim
         if s.t - d["last_visit"] < 60 * 600 or d["cleared"] >= len(d["floors"]):
             return
