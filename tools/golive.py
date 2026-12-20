@@ -30,6 +30,7 @@ OPENAI_FILE = Path.home() / ".config/td-stream/secret.env"
 RTMP_BASE = "rtmp://a.rtmp.youtube.com/live2"
 OUT_SR = 48000
 CHUNK_S = 0.02
+ASPECT_FIX_S = (60, 300)   # 起動から何秒後に送出をつなぎ直すか（黒帯の対策）
 RTMP_LOST_S = 20           # YouTube への接続がこの秒数切れていたら送出をつなぎ直す
 BGM_DIR = Path(__file__).resolve().parent.parent / "data/bgm"   # Kevin MacLeod（incompetech.com・CC BY 4.0。以前の配信と同じ曲）
 MUSIC_GAIN = 0.16          # BGM の大きさ（声の間はさらに 3 割に下げる）
@@ -256,9 +257,10 @@ class Live(LR.Run):
         super().watch()
         if not self.rtmp or not self.alive("ffmpeg"):
             return
-        if not getattr(self, "_aspect_fixed", False) and time.time() - self.t0 > 60:   # 起動の約 60 秒後に 1 回つなぎ直す（YouTube の再生枠の黒帯の対策・実測）
-            self._aspect_fixed = True
-            self.note("黒帯の対策: 送出を 1 回つなぎ直す")
+        n_fix = getattr(self, "_aspect_n", 0)
+        if n_fix < len(ASPECT_FIX_S) and time.time() - self.t0 > ASPECT_FIX_S[n_fix]:   # 起動の約 60 秒後と 5 分後につなぎ直す（YouTube の再生枠の黒帯の対策・実測。60 秒後だけでは直らないことがあった）
+            self._aspect_n = n_fix + 1
+            self.note(f"黒帯の対策: 送出をつなぎ直す（{self._aspect_n} 回目）")
             self.restart_ffmpeg()
             return
         try:
