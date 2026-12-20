@@ -41,7 +41,11 @@
   #song { display:none; }
   #viewers .v { padding:4px 0; border-bottom:1px solid var(--line); line-height:1.45; }
   #viewers .v b { color:var(--accent); } #viewers .v.dead { opacity:.55; } #viewers .v .d { color:var(--dim); font-size:12px; }
-  #flow, #bigcard, #dayclock, #cam, #dgscene { display:none; }
+  #flow, #bigcard, #dayclock, #cam, #dgscene, #story { display:none; }
+  body.bc #story:not([hidden]) { display:block; position:absolute; left:14px; top:48px; width:300px; padding:8px 12px; border-radius:10px; background:#0b1016e0;
+    border:1px solid #3a4a5a; color:#e8eef3; font-size:14px; line-height:1.5; pointer-events:none; }
+  #story .k { color:#ffd96b; font-size:12px; font-weight:700; letter-spacing:.06em; } #story .h { font-size:17px; font-weight:800; margin:2px 0; } #story .d { color:#9aa8b5; font-size:12px; }
+  #story.new { box-shadow:0 0 0 2px #ffd96b; }
   body.bc #dgscene:not([hidden]) { display:block; position:absolute; left:50%; top:52px; width:400px; height:300px; transform:translateX(-50%);
     border-radius:12px; border:2px solid #c35cff; box-shadow:0 8px 28px #000d; pointer-events:none; }
   body.bc #cam { display:block; position:absolute; left:14px; bottom:96px; padding:3px 10px; border-radius:12px; background:#0b1016cc; color:#cfe0ff;
@@ -91,6 +95,7 @@
 <div id="vcard" hidden></div>
 <div id="flow"></div>
 <div id="cam"></div>
+<div id="story" hidden></div>
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
 <canvas id="dgscene" width="800" height="600" hidden></canvas>
@@ -515,6 +520,39 @@ function drawActBubble(p, x, y, u, now, generalKind) {                         /
   ctx.font = `${Math.round(sz * 0.72)}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
   ctx.fillText(ic, bx, by + 1); ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
 }
+// ---- 進行中の物語・国家ランキング・世界初・直近のまとめ（043-B・C・F）: 実際の state・stats・事件だけ。15 秒ごとに話題を切り替え
+const storyHist = { nat: null }; let storyK = 0;
+function storyItems() {
+  const items = [], st = cur, now = st && st.t;
+  if (!st) return items;
+  for (const d of (st.dungeons || []).filter((d) => d.alive))
+    items.push(["⚔ ダンジョン攻略中", `${d.name}`, `${d.rank}級・${d.cleared} / ${d.floors} 階・残り ${d.floors - d.cleared} 階`]);
+  const nextP = (Math.floor(st.pop / 100) + 1) * 100;
+  items.push(["👥 人口", `${st.pop.toLocaleString()} 人`, `${nextP.toLocaleString()} 人まであと ${nextP - st.pop} 人`]);
+  const nats = ((stats && stats.nations) || []).slice().sort((a, b) => (b.pop || 0) - (a.pop || 0));
+  if (nats.length) {
+    const prevRank = storyHist.nat || {}, lines = nats.slice(0, 3).map((n, i) => {
+      const was = prevRank[n.name], mv = was === undefined ? "" : was > i ? " ↑" : was < i ? " ↓" : "";
+      return `${i + 1}位 ${n.name} ${n.pop}人・${n.settlements}集落${mv}`; });
+    items.push(["🏆 国家ランキング（人口）", lines[0], lines.slice(1).join("<br>") || "ほかに国はまだない"]);
+    storyHist.nat = Object.fromEntries(nats.map((n, i) => [n.name, i]));
+    if (nats.length >= 2) items.push(["⚖ 国の人口の差", `${nats[0].name} と ${nats[1].name}`, `${nats[0].pop - nats[1].pop} 人差`]);
+  }
+  const firsts = seenFirsts.filter((e) => /^世界で初めて/.test(e.text || "")).slice(-3);
+  if (firsts.length) items.push(["🌟 世界初の偉業", firsts.at(-1).text.slice(0, 28), firsts.slice(0, -1).map((e) => e.text.slice(0, 26)).join("<br>")]);
+  const recent = evRecent.filter((e) => now - e.t <= 600 && (e.level || 1) >= 2);
+  const byType = {}; for (const e of recent) byType[e.type] = (byType[e.type] || 0) + 1;
+  items.push(["🕒 直近 10 分のできごと", recent.length ? `重要な出来事 ${recent.length} 件` : "平穏な 10 分",
+    recent.length ? Object.entries(byType).map(([k, v]) => `${k} ${v}`).join("・") + "<br>" + esc(recent.at(-1).text.slice(0, 26)) : "大きな事件はなく、人々は暮らしを続けている"]);
+  return items;
+}
+const seenFirsts = [];
+function storyTick() {
+  const items = storyItems(); if (!items.length || !$("dgscene").hidden) { $("story").hidden = true; return; }
+  const [k, h, d] = items[storyK++ % items.length], el = $("story");
+  el.innerHTML = `<div class="k">${esc(k)}</div><div class="h">${esc(h)}</div><div class="d">${d}</div>`;
+  el.hidden = false; el.classList.add("new"); setTimeout(() => el.classList.remove("new"), 800);
+}
 // ---- 演出（GPT_TASK:035）: 実際の事件・人口の変化の場所に短い演出。上限つき（FX_MAX）。景色（雲の影・海のきらめき）は見た目だけ
 const FX_MAX = 120, fx = [], evRecent = [];
 function fxAdd(x, y, kind, text, dur = 4000) {
@@ -537,6 +575,7 @@ const FX_OF = (e) => {
   return null;
 };
 function fxEvent(e) { const f = FX_OF(e); if (f) fxAdd(e.x, e.y, f[0], f[1], f[2]); evRecent.push(e); if (evRecent.length > 80) evRecent.shift(); }
+function noteEvent(e) { if (/^世界で初めて/.test(e.text || "")) { seenFirsts.push(e); if (seenFirsts.length > 10) seenFirsts.shift(); } }
 function fxPop(prevSt, st) {                                     // 集落の人口の実際の増減（大きい順に 3 つまで）
   if (!prevSt || !st) return;
   const old = new Map((prevSt.settlements || []).map((q) => [q.id, q.pop]));
@@ -715,6 +754,7 @@ async function pollEvents() {
     if (e.level >= 2) { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }
     const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
+    noteEvent(e);                                                                                   // 世界初は読み込み直後の過去の分も拾う（043-C）
     if (evLoaded && recent) { flowPush(e); if (BC) fxEvent(e); }                                                             // 流れる速報（読み込み直後の古い事件は出さない）
     if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "パーティー", "ダンジョン戦闘"].includes(e.type)) {
       cardPush(e);                                                                                    // 大きなカード
@@ -973,7 +1013,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); pollCamera(); setInterval(pollCamera, 3000); setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>

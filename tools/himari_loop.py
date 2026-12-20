@@ -22,6 +22,34 @@ def _read(p: Path):
         return None
 
 
+SUMMARY_SPAN = 600  # 世界の時間で約 10 分
+
+
+def recent_summary(path: Path, now: float) -> str | None:
+    """直近 10 分の出来事のまとめ（実際のイベントの数と、大きな出来事 1 つ）。"""
+    try:
+        with path.open("rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 200_000))
+            lines = f.read().decode("utf-8", "ignore").splitlines()[1:]
+    except OSError:
+        return None
+    evs = []
+    for ln in lines[-400:]:
+        try:
+            e = json.loads(ln)
+        except ValueError:
+            continue
+        if now - e.get("t", 0) <= SUMMARY_SPAN:
+            evs.append(e)
+    if not evs:
+        return None
+    births = sum(1 for e in evs if e.get("type") == "出生")
+    big = [e for e in evs if e.get("level", 0) >= 2 and e.get("type") != "出生"]
+    head = f"この10分のまとめ。生まれた人は{births}人" + (f"、大きな出来事は{len(big)}件" if big else "") + "。"
+    return head + (f"いちばん新しいのは、{big[-1]['text']}。" if big else "")
+
+
 def ambient(live: Path, k: int, hist: dict) -> str | None:
     """平穏な時の解説。実際の state・stats・参加者の記録だけから作る（変化が無ければ誇張しない）。話題は順番に回す。"""
     st, stats, parts = _read(live / "state.json"), _read(live / "stats.json") or {}, _read(live / "participants.json") or {}
@@ -47,6 +75,9 @@ def ambient(live: Path, k: int, hist: dict) -> str | None:
         n_ = max(nations, key=lambda x: x.get("pop", 0))
         topics.append(f"{n_['name']}は{n_.get('pop', 0)}人、{n_.get('settlements', 0)}つの集落をまとめる{n_.get('gov', '')}の国だよ。")
     topics.append("コメントすると、あなたの名前の人が富士山から生まれるよ。亡くなっても、また書けば生まれ変われるよ。")
+    summ = recent_summary(live / "events.jsonl", st.get("t", 0))
+    if summ:
+        topics.append(summ)
     hist["pop"] = st["pop"]
     text = topics[k % len(topics)]
     if text == hist.get("last"):
