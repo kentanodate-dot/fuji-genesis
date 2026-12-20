@@ -248,7 +248,8 @@ class Dungeons:
         ready = [int(i) for i in getattr(s, "viewer_role", {}) if self.not_ready(i) is None]
         if not ready:
             return []
-        guilds = [q for q in s.settle.list if q["alive"] and q.get("guild")]
+        guilds = [q for q in s.settle.list if q["alive"] and q.get("guild")
+                  and any(d["alive"] and st_near(s, q, d) for d in self.list)]        # 集合場所は、近く（60 マス）に攻略中のダンジョンがあるギルドだけ
         def gather(q):
             return [i for i in ready if s.comp[s.y[i], s.x[i]] == s.comp[q["y"], q["x"]] and abs(int(s.x[i]) - q["x"]) + abs(int(s.y[i]) - q["y"]) <= RALLY_R]
         rally = max(guilds, key=lambda q: (len(gather(q)), -q["id"]), default=None)
