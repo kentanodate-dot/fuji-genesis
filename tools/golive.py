@@ -243,9 +243,9 @@ class Live(LR.Run):
         super().__init__(a)
         self.rtmp = None if os.environ.get("FG_NO_RTMP") == "1" else rtmp_url()   # 試験: 手元の録画だけ
         self.fifo = self.out / "voice.fifo"
-        no_v = os.environ.get("FG_NO_VERTICAL") == "1"
+        no_v = os.environ.get("FG_NO_VERTICAL") == "1" or os.environ.get("FG_VERTICAL") != "1"   # 12/21 プロデューサー決定: 縦は YouTube の自動クリップ。エンコーダの縦は FG_VERTICAL=1 の時だけ
         self.v_rtmp = None if os.environ.get("FG_NO_RTMP") == "1" else rtmp_url_vertical()
-        self.v_on = not no_v and (self.v_rtmp is not None or os.environ.get("FG_VERTICAL_REC") == "1")   # 試験: 縦を手元に録画だけ
+        self.v_on = (not no_v and self.v_rtmp is not None) or os.environ.get("FG_VERTICAL_REC") == "1"   # 試験: 縦を手元に録画だけ
         self.v_fifo = self.out / "voice_v.fifo"
         self.v_next = 0.0
 
@@ -334,7 +334,7 @@ class Live(LR.Run):
     # ---------- 縦型（MUSE_TASK:003） ----------
     def start_vertical(self):
         if not self.v_on:
-            self.note("縦型: 起動しない（STREAM_KEY_VERTICAL が無い、または FG_NO_VERTICAL=1）")
+            self.note("縦型: 起動しない（既定は YouTube の自動クリップ。エンコーダの縦は FG_VERTICAL=1 と STREAM_KEY_VERTICAL が要る）")
             return
         if not self.v_fifo.exists():
             os.mkfifo(self.v_fifo)
