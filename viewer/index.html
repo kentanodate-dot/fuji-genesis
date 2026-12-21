@@ -447,7 +447,7 @@ const MON_COL = { "スライム": "#5fd16b", "ゴブリン": "#7fae4f", "魔狼"
 let dgAnim = null;
 function dgScene(e) {
   const cv2 = $("dgscene"), g = cv2.getContext("2d"), W2 = cv2.width, H2 = cv2.height;
-  const units = (e.units || []).map((u) => ({ ...u, hp: u.hp0, max: Math.max(u.hp0, 1), flash: 0, dead: false, lunge: 0 }));
+  const units = (e.units || []).map((u, i) => ({ ...u, hp: u.hp0, shown: u.hp0, max: Math.max(u.hp0, 1), flash: 0, dead: false, deadT: 0, lunge: 0, idx: i }));
   const party = units.filter((u) => u.side === 0), mons = units.filter((u) => u.side === 1);
   const pos = (u) => { const L = u.side === 0 ? party : mons, k = L.indexOf(u), n = L.length;
     const cols = n > 2 ? 2 : 1, rows = Math.ceil(n / cols), c = k % cols, r = Math.floor(k / cols);   // 3 人以上は 2 列
@@ -463,8 +463,21 @@ function dgScene(e) {
     g.fillStyle = skin; g.fillRect(x - 2 * sc, y - 6 * sc, 4 * sc, 4 * sc);
   }
   function monster(u, x, y, sc) {
-    const col = MON_COL[u.name] || "#a05050"; g.fillStyle = "#0008"; g.fillRect(x - 6 * sc, y + 6 * sc, 12 * sc, 2 * sc);
+    const nm = u.name || "", col = MON_COL[nm] || (/ゴブリン/.test(nm) ? "#7fae4f" : /スケルトン|骨/.test(nm) ? "#e8e8e0" : /ドラゴン|竜/.test(nm) ? "#c2483a" : "#a05050");
+    g.fillStyle = "#0008"; g.fillRect(x - 6 * sc, y + 6 * sc, 12 * sc, 2 * sc);
     g.fillStyle = col;
+    if (/ドラゴン|竜/.test(nm)) {                                    // ドラゴン: 大きく翼つき
+      const fl = Math.sin(performance.now() / 160) * 3 * sc;
+      g.beginPath(); g.moveTo(x - 2 * sc, y - 4 * sc); g.lineTo(x - 14 * sc, y - 12 * sc - fl); g.lineTo(x - 6 * sc, y + 1 * sc); g.fill();
+      g.beginPath(); g.moveTo(x + 2 * sc, y - 4 * sc); g.lineTo(x + 14 * sc, y - 12 * sc - fl); g.lineTo(x + 6 * sc, y + 1 * sc); g.fill();
+      g.fillRect(x - 6 * sc, y - 5 * sc, 12 * sc, 11 * sc); g.fillRect(x - 9 * sc, y - 10 * sc, 6 * sc, 6 * sc);
+      g.fillStyle = "#ff3b3b"; g.fillRect(x - 8 * sc, y - 9 * sc, 1.5 * sc, 1.5 * sc); return;
+    }
+    if (/スケルトン|骨/.test(nm)) {                                  // スケルトン: 白い骨
+      g.fillRect(x - 2.5 * sc, y - 8 * sc, 5 * sc, 5 * sc); g.fillRect(x - 0.6 * sc, y - 3 * sc, 1.2 * sc, 8 * sc);
+      for (let r = 0; r < 3; r++) g.fillRect(x - 3 * sc, y - 2 * sc + r * 2 * sc, 6 * sc, 0.8 * sc);
+      g.fillStyle = "#111"; g.fillRect(x - 1.5 * sc, y - 6.5 * sc, 1.2 * sc, 1.2 * sc); g.fillRect(x + 0.3 * sc, y - 6.5 * sc, 1.2 * sc, 1.2 * sc); return;
+    }
     if (u.name === "スライム") { g.beginPath(); g.ellipse(x, y + 2 * sc, 7 * sc, 5 * sc, 0, Math.PI, 0); g.fill(); g.fillRect(x - 7 * sc, y + 2 * sc, 14 * sc, 3 * sc); }
     else if ((u.name || "").includes("狼")) { g.fillRect(x - 7 * sc, y - 2 * sc, 12 * sc, 5 * sc); g.fillRect(x - 9 * sc, y - 4 * sc, 4 * sc, 4 * sc); g.fillRect(x - 6 * sc, y + 3 * sc, 2 * sc, 3 * sc); g.fillRect(x + 2 * sc, y + 3 * sc, 2 * sc, 3 * sc); }
     else { const big = u.name === "オーク" || u.name === "ホブゴブリン" ? 1.3 : 1; g.fillRect(x - 3 * sc * big, y - 2 * sc * big, 6 * sc * big, 7 * sc * big); g.fillRect(x - 2.5 * sc * big, y - 7 * sc * big, 5 * sc * big, 5 * sc * big); }
@@ -478,8 +491,10 @@ function dgScene(e) {
         const ranged = a.role === "魔法使い" || a.role === "弓使い";
         if (ranged) shots.push({ from: pos(a), to: pos(t), t: now, kind: a.role });
         else a.lunge = 1;
-        t.hp = hpAfter; t.flash = 1; if (kill) t.dead = true;
-        floats.push({ x: pos(t)[0], y: pos(t)[1] - 20, text: (kill ? "撃破！ " : "") + "-" + Math.round(dmg), t: now, kill });
+        const heal = hpAfter > t.hp;
+        t.hp = hpAfter; t.flash = 1; if (kill) { t.dead = true; t.deadT = now; }
+        floats.push({ x: pos(t)[0], y: pos(t)[1] - 20, t: now, kill, text: heal ? "+" + Math.round(hpAfter - t.shown) : (kill ? "撃破！ " : "") + "-" + Math.round(dmg),
+          col: heal ? "#5ee07a" : kill ? "#ffd23f" : t.side === 1 ? "#ffd23f" : "#ff6b5b" });   // 与えたダメージは黄・受けたダメージは赤・回復は緑
       }
     }
     if (!done && k >= hits.length && now - t0 > 1200 + k * step + 900) done = now;
@@ -491,22 +506,30 @@ function dgScene(e) {
     const fl = e.floor || 1, fs = e.floors || 1; g.font = "bold 24px sans-serif"; g.fillStyle = "#fff"; g.fillText(`${fl} / ${fs} 階${e.boss ? "・ボスの階" : ""}`, W2 / 2, 80);
     g.fillStyle = "#333"; g.fillRect(W2 * 0.2, 92, W2 * 0.6, 12); g.fillStyle = "#c35cff"; g.fillRect(W2 * 0.2, 92, W2 * 0.6 * fl / fs, 12);
     for (const u of units) {
-      if (u.dead && u.flash <= 0) continue;
+      const da = u.dead ? Math.min(1, (now - u.deadT) / 700) : 0;                   // 倒れる（傾いて消える）
+      if (u.dead && da >= 1) continue;
       let [x, y] = pos(u); if (u.lunge > 0) { x += (u.side === 0 ? 1 : -1) * 70 * Math.sin(u.lunge * Math.PI); u.lunge = Math.max(0, u.lunge - dt / 350); }
-      g.globalAlpha = u.dead ? Math.max(0, u.flash) : 1;
+      y += Math.sin(now / 420 + u.idx) * 3;                                          // 待機中の呼吸
+      if (u.flash > 0) x += Math.sin(now / 25) * 6 * u.flash;                       // 被弾で揺れる
+      g.save(); g.globalAlpha = 1 - da;
+      if (da > 0) { g.translate(x, y + 40); g.rotate((u.side === 0 ? -1 : 1) * da * Math.PI / 2); g.translate(-x, -y - 40); }
+      if (u.flash > 0.4) g.filter = "brightness(3.5)";                              // 白く光る
       (u.side === 0 ? person : monster)(u, x, y, 7);
-      if (u.flash > 0) { g.fillStyle = `rgba(255,60,60,${u.flash * 0.5})`; g.fillRect(x - 40, y - 45, 80, 80); u.flash = Math.max(0, u.flash - dt / 500); }
-      g.globalAlpha = 1;
+      g.restore();
+      if (u.flash > 0) u.flash = Math.max(0, u.flash - dt / 500);
+      u.shown += (Math.max(0, u.hp) - u.shown) * Math.min(1, dt / 160);             // HP バーはなめらかに減る・増える
+      if (u.dead) { g.globalAlpha = 1 - da; }
       g.font = "bold 26px sans-serif"; g.lineWidth = 5; g.strokeStyle = "#000"; g.textAlign = "center";
       const lb = (u.role ? ROLE_IC[u.role] + " " : "") + (u.name || "").slice(0, 7); g.strokeText(lb, x, y - 66); g.fillStyle = "#fff"; g.fillText(lb, x, y - 66);
-      g.fillStyle = "#333"; g.fillRect(x - 50, y - 60, 100, 10); g.fillStyle = u.hp / u.max > 0.4 ? "#5ee07a" : "#ff9a3b"; g.fillRect(x - 50, y - 60, 100 * Math.max(0, u.hp) / u.max, 10);
+      g.fillStyle = "#333"; g.fillRect(x - 50, y - 60, 100, 10); g.fillStyle = "#fff6"; g.fillRect(x - 50, y - 60, 100 * Math.max(0, Math.max(u.hp, u.shown)) / u.max, 10);
+      g.fillStyle = u.hp / u.max > 0.4 ? "#5ee07a" : "#ff9a3b"; g.fillRect(x - 50, y - 60, 100 * Math.max(0, Math.min(u.hp, u.shown)) / u.max, 10); g.globalAlpha = 1;
     }
     for (let i = shots.length - 1; i >= 0; i--) { const sh = shots[i], a = (now - sh.t) / 350; if (a >= 1) { shots.splice(i, 1); continue; }
       const x = sh.from[0] + (sh.to[0] - sh.from[0]) * a, y = sh.from[1] - 20 + (sh.to[1] - sh.from[1]) * a;
       g.fillStyle = sh.kind === "魔法使い" ? "#9fdcff" : "#e0c080"; g.beginPath(); g.arc(x, y, sh.kind === "魔法使い" ? 10 : 5, 0, 7); g.fill(); }
     for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i], a = (now - f.t) / 1100; if (a >= 1) { floats.splice(i, 1); continue; }
       g.globalAlpha = 1 - a; g.font = `bold ${f.kill ? 44 : 38}px sans-serif`; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(f.text, f.x, f.y - a * 40);
-      g.fillStyle = f.kill ? "#ffd23f" : "#ff6b5b"; g.fillText(f.text, f.x, f.y - a * 40); g.globalAlpha = 1; }
+      g.fillStyle = f.col || (f.kill ? "#ffd23f" : "#ff6b5b"); g.fillText(f.text, f.x, f.y - a * 40); g.globalAlpha = 1; }
     g.font = "20px sans-serif"; g.fillStyle = "#bbb"; g.fillText(`第${(hits[Math.max(0, k - 1)] || [1])[0]}ラウンド・実際の戦いの記録 ${k}/${hits.length}`, W2 / 2, H2 - 16);
     if (done) { const r = e.result || ""; g.globalAlpha = Math.min(1, (now - done) / 300); g.font = "bold 72px sans-serif"; g.lineWidth = 10; g.strokeStyle = "#000";
       const txt = r.startsWith("勝") ? "勝利！" : "撤退…"; g.strokeText(txt, W2 / 2, H2 / 2 + 20); g.fillStyle = r.startsWith("勝") ? "#ffd23f" : "#9fb0c4"; g.fillText(txt, W2 / 2, H2 / 2 + 20); g.globalAlpha = 1; }
@@ -563,19 +586,97 @@ const SP_COLOR = { "人間": ["#f1c9a5", "#4f7cc9"], "獣人": ["#c98a4b", "#8a5
   "魔族": ["#b49ad8", "#5b2f7a"], "龍族": ["#9fd0a0", "#c2483a"], "不死族": ["#d9dde2", "#56606b"] };
 const ACT_ICON = { "採集": "🧺", "農業": "🌾", "狩り": "🏹", "食事": "🍖", "生産": "🔨", "研究": "📖", "戦闘": "⚔", "商業": "💰", "統率": "🚩", "魔法": "✨", "技術": "💡", "交流": "💬", "移住": "🏠", "航海": "⛵", "地下": "⛏" };
 const lastPos = {};
+// ---- うろうろ歩きと行動のモーション（MUSE_TASK:006）: 見た目だけの演出（データは変えない）。実際の行動（act・60 以内）があればそれ、無ければ職業
+const JOB_MOTION = { "狩人": "bow", "採集者": "pick", "農民": "hoe", "大工": "hammer", "研究者": "read", "長": "flag", "商人": "trade", "鉱夫": "pickaxe", "冒険者": "sword", "漁師": "fish" };
+const ACT_MOTION = { "採集": "pick", "農業": "hoe", "狩り": "bow", "食事": "eat", "生産": "hammer", "研究": "read", "戦闘": "sword", "商業": "trade", "統率": "flag", "魔法": "read", "技術": "read", "地下": "pickaxe", "航海": "fish" };
+const JOB_ICON = { "狩人": "🏹", "採集者": "🧺", "農民": "🌾", "大工": "🔨", "研究者": "📖", "長": "🚩", "商人": "💰", "鉱夫": "⛏", "冒険者": "⚔", "漁師": "🎣" };
+const MOTION_ICON = { bow: "🏹", pick: "🧺", hoe: "🌾", hammer: "🔨", read: "📖", flag: "🚩", trade: "💰", pickaxe: "⛏", sword: "⚔", fish: "🎣", eat: "🍖", sleep: "💤" };
+const hashId = (id) => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
+const rnd2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+function wander(p, now) {                                       // 実際の位置のまわりを歩く・止まる（1 人ごとに向き・速さ・止まる長さが違う）
+  const h = hashId(p.id), per = 5000 + h * 5000, k = Math.floor((now + h * per) / per), f = ((now + h * per) % per) / per;
+  const walk = 0.35 + rnd2(h, 7) * 0.3, R = 1.1;                 // 世界の 1.1 マス以内
+  const ax = (rnd2(h, k) - 0.5) * 2 * R, ay = (rnd2(h + 3, k) - 0.5) * 2 * R, bx = (rnd2(h, k + 1) - 0.5) * 2 * R, by = (rnd2(h + 3, k + 1) - 0.5) * 2 * R;
+  const a = Math.min(1, f / walk);
+  return { dx: ax + (bx - ax) * a, dy: ay + (by - ay) * a, walking: f < walk, face: bx >= ax ? 1 : -1 };
+}
+function motionOf(p) {
+  if (p.act && cur && cur.t - p.act_t <= 60 && ACT_MOTION[p.act]) return ACT_MOTION[p.act];
+  return JOB_MOTION[p.job] || null;
+}
+const isNight = () => cur && typeof cur.day_phase === "number" && Math.abs(cur.day_phase - 0.5) < 0.17;   // 0 正午・0.5 真夜中（夜の深い時間だけ眠る）
+const iconCache = {};
+function iconImg(ic) {                                          // 絵文字は 1 回だけ小さな画像にして使い回す（軽くする）
+  if (iconCache[ic]) return iconCache[ic];
+  const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d");
+  g.fillStyle = "#fffaf0e6"; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); g.strokeStyle = "#0b1016"; g.lineWidth = 2; g.stroke();
+  g.font = "20px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(ic, 16, 17);
+  return (iconCache[ic] = c);
+}
+function drawTool(m, x, y, u, now, face, h) {                   // 手の位置から道具を振る（コードで描くドット絵）
+  const sw = Math.sin(now / 140 + h * 6), hx = x + face * 1.6 * u, hy = y;
+  ctx.lineWidth = Math.max(1, u * 0.5);
+  if (m === "hammer" || m === "pickaxe" || m === "hoe") {
+    const ang = -0.9 + sw * 0.9, L = (m === "hoe" ? 4 : 3) * u, ex = hx + face * Math.cos(ang) * L, ey = hy + Math.sin(ang) * L;
+    ctx.strokeStyle = "#8a5a2b"; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.fillStyle = m === "hammer" ? "#9aa4ad" : m === "pickaxe" ? "#c0c8d0" : "#7d6b55"; ctx.fillRect(ex - u * 0.8, ey - u * 0.5, u * 1.6, u);
+    if (sw > 0.85) { ctx.fillStyle = m === "hammer" ? "#d9b27a" : m === "pickaxe" ? "#b8b8b8" : "#7a5a3a";       // 木屑・石・土の粒
+      for (let q = 0; q < 3; q++) ctx.fillRect(ex + (rnd2(h, q + Math.floor(now / 140)) - 0.5) * 3 * u, ey - rnd2(q, h) * 2 * u, u * 0.5, u * 0.5); }
+  } else if (m === "sword") {
+    const ang = -1.2 + (sw + 1) * 0.9, ex = hx + face * Math.cos(ang) * 3.5 * u, ey = hy + Math.sin(ang) * 3.5 * u;
+    ctx.strokeStyle = "#e8eef5"; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+  } else if (m === "bow") {
+    const pull = (sw + 1) * 0.5 * u; ctx.strokeStyle = "#8a5a2b"; ctx.beginPath(); ctx.arc(hx + face * u, hy - u, 2 * u, face > 0 ? -1.2 : Math.PI - 1.9, face > 0 ? 1.2 : Math.PI + 1.9); ctx.stroke();
+    ctx.strokeStyle = "#ddd"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hx + face * 1.7 * u, hy - 2.8 * u); ctx.lineTo(hx - face * pull, hy - u); ctx.lineTo(hx + face * 1.7 * u, hy + 0.8 * u); ctx.stroke();
+  } else if (m === "fish") {
+    const tx = hx + face * 5 * u, ty = hy - 3 * u; ctx.strokeStyle = "#8a5a2b"; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.strokeStyle = "#ddd"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, y + 3 * u); ctx.stroke();
+    const r = ((now / 900 + h) % 1) * 2.5 * u; ctx.strokeStyle = `rgba(160,210,255,${1 - r / (2.5 * u)})`; ctx.beginPath(); ctx.ellipse(tx, y + 3.2 * u, r, r * 0.4, 0, 0, 7); ctx.stroke();   // 波紋
+  } else if (m === "read") {
+    ctx.fillStyle = "#c9a26b"; ctx.fillRect(hx - u, hy - 1.2 * u, 2.2 * u, 1.6 * u); ctx.fillStyle = "#fff8e6"; ctx.fillRect(hx - 0.8 * u, hy - u, 1.8 * u, 1.2 * u);
+    if (sw > 0.6) { ctx.fillStyle = "#ffe36b"; ctx.fillRect(hx + face * 1.5 * u, hy - 3.5 * u - sw * u, u * 0.6, u * 0.6); }          // ひらめき
+  } else if (m === "trade") {
+    ctx.fillStyle = "#a07a4a"; ctx.fillRect(x - face * 2.6 * u, y - 1.6 * u, 1.6 * u, 2.2 * u);                                       // 背中の荷
+    if (sw > 0.7) { ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.arc(hx, hy - 2 * u - sw * u, u * 0.6, 0, 7); ctx.fill(); }      // 金貨
+  } else if (m === "flag") {
+    ctx.strokeStyle = "#ddd"; ctx.beginPath(); ctx.moveTo(hx, hy + u); ctx.lineTo(hx, hy - 5 * u); ctx.stroke();
+    ctx.fillStyle = "#e5484d"; ctx.beginPath(); ctx.moveTo(hx, hy - 5 * u); ctx.lineTo(hx + face * (2.5 + sw * 0.4) * u, hy - 4.3 * u); ctx.lineTo(hx, hy - 3.5 * u); ctx.fill();
+  } else if (m === "pick") {
+    if (sw > 0) { ctx.fillStyle = "#5fd16b"; ctx.fillRect(hx, y + 2.2 * u, u * 0.7, u * 0.7); }
+  } else if (m === "eat") {
+    ctx.fillStyle = "#c8743a"; ctx.fillRect(hx - face * 0.5 * u, y - (1.5 + (sw + 1)) * u, u, u);
+  }
+}
 function drawSprite(p, x, y, wx, wy, now) {
   const base = Object.keys(SP_COLOR).find((k) => (p.sp || "").includes(k)) || "人間", [skin, cloth] = SP_COLOR[base];
-  const lp = lastPos[p.id], moving = lp && Math.hypot(lp[0] - wx, lp[1] - wy) > 0.002; lastPos[p.id] = [wx, wy];
-  const u = Math.max(2.5, Math.min(7, view.s / 1.6)), step = moving ? Math.floor(now / 180) % 2 : 0, viewer = p.role === "コメント";
+  const lp = lastPos[p.id], moved = lp && Math.hypot(lp[0] - wx, lp[1] - wy) > 0.002; lastPos[p.id] = [wx, wy];
+  const u = Math.max(2.5, Math.min(7, view.s / 1.6)), viewer = p.role === "コメント", h = hashId(p.id);
+  const wd = p.sea ? { dx: 0, dy: 0, walking: false, face: 1 } : wander(p, now);
+  x += wd.dx * view.s; y += wd.dy * view.s;
+  const night = isNight(), m = motionOf(p), sleep = night && !moved && !wd.walking && h < 0.6 && !viewer;
+  if (x < -40 || y < -40 || x > cv.width + 40 || y > cv.height + 40) return;
+  const moving = moved || wd.walking, step = moving ? Math.floor(now / 180) % 2 : 0, face = wd.face;
   ctx.fillStyle = "#0008"; ctx.fillRect(x - 2 * u, y + 3 * u, 4 * u, u);                                   // 影
-  ctx.fillStyle = cloth; ctx.fillRect(x - 1.5 * u, y - u, 3 * u, 3 * u);                                   // 体
+  if (sleep) {                                                                                                // 夜は横になって眠る
+    ctx.fillStyle = cloth; ctx.fillRect(x - 2 * u, y + 1 * u, 4 * u, 2 * u); ctx.fillStyle = skin; ctx.fillRect(x - 3.6 * u, y + 0.8 * u, 1.8 * u, 1.8 * u);
+    const zt = (now / 1200 + h) % 1; ctx.globalAlpha = 1 - zt; ctx.fillStyle = "#cfe0ff"; ctx.font = `bold ${Math.round(3 * u)}px sans-serif`; ctx.fillText("Z", x + u + zt * 2 * u, y - zt * 4 * u); ctx.globalAlpha = 1;
+    return;
+  }
+  const crouch = !moving && (m === "pick" || m === "hoe") ? u * 0.8 : 0;
+  ctx.fillStyle = cloth; ctx.fillRect(x - 1.5 * u, y - u + crouch, 3 * u, 3 * u - crouch);                   // 体
   ctx.fillStyle = "#3a2a20"; ctx.fillRect(x - 1.5 * u + (step ? u : 0), y + 2 * u, u, u); ctx.fillRect(x + 0.5 * u - (step ? u : 0), y + 2 * u, u, u);   // 足（歩く）
-  ctx.fillStyle = skin; ctx.fillRect(x - u, y - 3 * u, 2 * u, 2 * u);                                      // 頭
-  if (base === "エルフ" || base === "魔族") { ctx.fillRect(x - 1.6 * u, y - 2.6 * u, 0.6 * u, 0.6 * u); ctx.fillRect(x + u, y - 2.6 * u, 0.6 * u, 0.6 * u); }   // 耳
-  if (base === "龍族") { ctx.fillStyle = "#c2483a"; ctx.fillRect(x - u, y - 3.8 * u, 0.6 * u, 0.8 * u); ctx.fillRect(x + 0.4 * u, y - 3.8 * u, 0.6 * u, 0.8 * u); }   // 角
+  ctx.fillStyle = skin; ctx.fillRect(x - u, y - 3 * u + crouch, 2 * u, 2 * u);                              // 頭
+  ctx.fillStyle = "#1a1a1a"; ctx.fillRect(x + face * 0.4 * u - 0.2 * u, y - 2.4 * u + crouch, 0.4 * u, 0.4 * u);   // 目（向き）
+  if (base === "エルフ" || base === "魔族") { ctx.fillStyle = skin; ctx.fillRect(x - 1.6 * u, y - 2.6 * u + crouch, 0.6 * u, 0.6 * u); ctx.fillRect(x + u, y - 2.6 * u + crouch, 0.6 * u, 0.6 * u); }   // 耳
+  if (base === "龍族") { ctx.fillStyle = "#c2483a"; ctx.fillRect(x - u, y - 3.8 * u + crouch, 0.6 * u, 0.8 * u); ctx.fillRect(x + 0.4 * u, y - 3.8 * u + crouch, 0.6 * u, 0.8 * u); }   // 角
+  if (!moving && m) drawTool(m, x, y + crouch, u, now, face, h);                                             // 止まっている間は仕事・行動のモーション
   if (viewer || p.hero || p.id === follow) { ctx.strokeStyle = viewer ? "#ff7ab6" : "#f2c14e"; ctx.lineWidth = 1.5; ctx.strokeRect(x - 2 * u, y - 3.5 * u, 4 * u, 7 * u); }
-  if (viewer) drawActBubble(p, x, y, u, now);
-  else if (p.act && cur && cur.t - p.act_t <= 60 && bubbleBudget-- > 0) drawActBubble(p, x, y, u * 0.8, now, p.act);   // 一般の住民（実際の採集・狩り・食事だけ・1 画面に最大 30）
+  if (viewer) { drawActBubble(p, x, y, u, now); ctx.font = `bold ${Math.round(Math.max(11, 2.2 * u))}px sans-serif`; ctx.fillStyle = "#ffd6ea"; ctx.fillText(p.name, x + 2.5 * u, y - 3.5 * u); }
+}
+function drawIcon(p, x, y, now) {                               // 引きの時: 何をしているかのアイコンだけ（モーションは寄った時）
+  const m = motionOf(p), ic = isNight() && hashId(p.id) < 0.6 && p.role !== "コメント" ? "💤" : m && MOTION_ICON[m];
+  if (!ic) return;
+  const sz = 18; ctx.drawImage(iconImg(ic), x - sz / 2, y - sz - 6, sz, sz);
 }
 const bubbleSeen = {};
 let bubbleBudget = 30;
@@ -1081,6 +1182,7 @@ function director(now) {                                           // 注目の�
   return [shot.x === null ? null : [shot.x, shot.y], shot.z];
 }
 let lastDraw = 0;
+const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
   const now = performance.now();
   if (BC && now - lastDraw < 32) { requestAnimationFrame(frame); return; }    // 配信用は 30fps（録画・送出と同じ。負荷を半分に）
@@ -1139,11 +1241,13 @@ function frame() {
   if (layers && $("tRel").checked) for (const g of (layers.religion || [])) { if (!inView(g.x, g.y)) continue; const [x, y] = toS(g.x, g.y); ctx.fillStyle = "#ffe08a"; ctx.font = "11px sans-serif"; ctx.fillText(`✦${g.god}`, x - 10, y - 8); }
   if ($("tShip").checked) { ctx.fillStyle = "#4fb3e8"; for (const sh of cur.ships) { const [wx, wy] = lerpPos(sh.id, sh, "ships"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy); ctx.beginPath(); ctx.moveTo(x, y - r * 2); ctx.lineTo(x + r * 1.5, y + r); ctx.lineTo(x - r * 1.5, y + r); ctx.fill(); } }
   if ($("tMon").checked) for (const m of cur.monsters) { if (!inView(m.x, m.y)) continue; const [x, y] = toS(m.x, m.y); ctx.fillStyle = m.kind === "ドラゴン" ? "#ff3b3b" : m.kind === "大海蛇" ? "#2ec4b6" : "#ff9f6b"; ctx.fillRect(x - r / 2, y - r / 2, r, r); }
-  const close = BC && view.s >= baseS * 2.5;
+  const close = BC && view.s >= baseS * SPRITE_Z, mid = BC && !close && view.s >= baseS * ICON_Z;
+  let spriteBudget = SPRITE_MAX, iconBudget = ICON_MAX;
   bubbleBudget = 30;                       // 寄った時は人をドット絵で（引きは点のまま）
   for (const p of cur.people) {
     const [wx, wy] = lerpPos(p.id, p, "people"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy);
-    if (close) { drawSprite(p, x, y, wx, wy, now); continue; }
+    if (close) { if (spriteBudget-- > 0 || p.role || p.hero) drawSprite(p, x, y, wx, wy, now); continue; }
+    if (BC && mid && !p.role && !p.hero && iconBudget-- > 0) { ctx.fillStyle = "#9fd3ff"; ctx.fillRect(x - 1.5, y - 1.5, 3, 3); drawIcon(p, x, y, now); continue; }   // 中くらいの寄り: 点と行動のアイコン
     if (BC && !p.role && !p.hero) continue;                        // 引きの画面では一般の住民は描かない（点が多すぎる）
     ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, 7); ctx.fillStyle = p.id === follow ? "#fff" : p.hero ? "#f2c14e" : "#9fd3ff"; ctx.fill();
     if ((view.s >= 3 || p.id === follow) && p.name) { ctx.font = "11px sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(p.name, x + 5, y - 4); }

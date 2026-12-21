@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -181,7 +182,7 @@ def cdp_reload(port: int, url: str) -> bool:
     """新しいタブで開き直してから古いタブを閉じる（落ちたページも読み直せる）。"""
     old = cdp_pages(port) or []
     try:
-        req = urllib.request.Request(f"http://127.0.0.1:{port}/json/new?{url}", method="PUT")
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/json/new?{urllib.parse.quote(url, safe=':/?=')}", method="PUT")   # & を含む URL（縦型）も切れないように
         urllib.request.urlopen(req, timeout=5).read()
         for t in old:
             urllib.request.urlopen(f"http://127.0.0.1:{port}/json/close/{t['id']}", timeout=5).read()

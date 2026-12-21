@@ -48,6 +48,7 @@ import numpy as np
 from . import maps, png
 from .climate import DAY_REAL_S
 from .config import PARAMS
+from .growth import JOBS as JOBS_
 from .seasons import perm_ids
 
 SCHEMA = 1
@@ -266,7 +267,7 @@ class Live:
                 people.append({"act": act[0], "act_t": act[1], "id": f"S{N}-P{i}", "name": pname(s, i), "x": int(s.x[i]), "y": int(s.y[i]), "sp": SPECIES[int(s.species[i])]["name"],
                                "hp": round(float(s.hp[i]), 1), "hero": i in s.legends.heroes, "ug": int(s.ug[i] > 0), "sea": bool(s.aboard[i]),
                                "age": round(float(s.age[i]) / 360, 1), "role": role, "titles": titles.get(i, []),
-                               "kills": int(s.kills[i])})
+                               "kills": int(s.kills[i]), "job": JOBS_[int(s.job[i])] if 0 <= int(s.job[i]) < len(JOBS_) else None})   # 職業（MUSE_TASK:006 の見た目のモーション用）
         sts = [{"id": f"S{N}-ST{st['id']}", "name": st["name"], "x": int(st["x"]), "y": int(st["y"]), "pop": int(st.get("members", 0)),
                 "nation": f"S{N}-N{st['nation']}" if st.get("nation", -1) >= 0 else None, "port": bool(st.get("port")),
                 "ug": bool(s.underground.site(st) and s.underground.site(st)["city"])} for st in s.settle.list if st["alive"]]
