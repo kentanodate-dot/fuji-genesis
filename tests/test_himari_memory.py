@@ -136,5 +136,21 @@ class TestConversation(unittest.TestCase):
         self.assertIn("定型", line2["how"])                              # 同じコメントには二度返さない
 
 
+class TestTeaching(unittest.TestCase):
+    def test_tsukkomi_is_stored_as_unverified_teaching(self):
+        import time as _t
+        d = Path(tempfile.mkdtemp()); (d / "events.jsonl").write_text("")
+        m = Memory(d / "m.sqlite", d)
+        h = Himari(d, llm=lambda s_, u, t: ("えっ、そうなの！教えてくれてありがとう、覚えたよ", {"in": 1, "out": 1}), voice=lambda t: (b"\0\0", 24000), memory=m)
+        h.feed([{"id": "S1-E1", "season": 1, "t": 5, "type": "国家", "level": 3, "text": "A国がB国に宣戦した", "eseq": 1}])
+        h.speak()
+        (d / "chat_inbox.jsonl").write_text(json.dumps({"name": "あき", "author": "k", "text": "それはけんかじゃなくて戦争だよ", "cls": "雑談",
+                                                        "wall": _t.time()}, ensure_ascii=False) + "\n")
+        h.feed([{"id": "S1-E2", "season": 1, "t": 6, "type": "コメント", "level": 1, "text": "「あき」さんがコメントした", "name": "あき", "person": 3, "eseq": 2}])
+        h.speak()
+        self.assertIn("教わったこと", m.taught_hint("C国がD国に宣戦した"))
+        self.assertEqual(m.stats()["events"], 0)                            # 事実の台帳は変えない
+
+
 if __name__ == "__main__":
     unittest.main()

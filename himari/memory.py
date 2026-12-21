@@ -27,6 +27,7 @@ class Memory:
             CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY, name TEXT, gen INT, alive INT, card TEXT, prev TEXT, updated INT);
             CREATE INDEX IF NOT EXISTS people_name ON people(name);
             CREATE TABLE IF NOT EXISTS experience (concept TEXT PRIMARY KEY, n INT, last_wall REAL, last_text TEXT);
+            CREATE TABLE IF NOT EXISTS taught (concept TEXT, text TEXT, who TEXT, wall REAL);
         """)
 
     # ---------- 取り込み ----------
@@ -163,6 +164,20 @@ class Memory:
             return
         self.db.execute("INSERT OR REPLACE INTO experience VALUES (?,?,?,?)", (c, (r[0] if r else 0) + 1, wall, text[:60]))
         self.db.commit()
+
+    def teach(self, concept: str, text: str, who: str, wall: float) -> None:
+        """視聴者（先生）に教わったこと。確かめていない教えとして別に保存（事実の台帳は変えない）。1 概念 5 件まで。"""
+        self.db.execute("INSERT INTO taught VALUES (?,?,?,?)", (concept, text[:80], who[:20], wall))
+        self.db.execute("DELETE FROM taught WHERE concept=? AND rowid NOT IN (SELECT rowid FROM taught WHERE concept=? ORDER BY wall DESC LIMIT 5)",
+                        (concept, concept))
+        self.db.commit()
+
+    def taught_hint(self, text: str) -> str | None:
+        c = self.concept_of(text)
+        if not c:
+            return None
+        r = self.db.execute("SELECT text, who FROM taught WHERE concept=? ORDER BY wall DESC LIMIT 1", (c,)).fetchone()
+        return f"先生（{r[1]}さん）に教わったこと（確かめてはいない）: 「{r[0]}」" if r else None
 
     def experience_hint(self, text: str) -> tuple[str | None, int]:
         """プロンプトに足す 1 行（経験の段階）と、その概念を見た回数。"""
