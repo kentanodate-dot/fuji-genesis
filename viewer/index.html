@@ -80,6 +80,14 @@
   #vcard .t { color:var(--accent); font-weight:700; font-size:17px; } #vcard .d { color:var(--dim); font-size:12px; }
   body.bc #song { display:block; position:absolute; right:10px; top:18px; width:300px; font-size:11px; color:#c9d4e0 !important; background:#0b1016d9; border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); text-align:right; pointer-events:none; }
   body.bc #himari { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; filter:drop-shadow(0 2px 6px #0008); }
+  /* ひまり簡易パペット（MUSE_TASK:002）: 呼吸・揺れ（0.5倍、発話中も同じ揺れのみで跳ねない）。部屋背景は使わない */
+  body.bc #himari { transform-origin:50% 92%; animation:himari-idle 4s ease-in-out infinite; }
+  @keyframes himari-idle { 0%,100% { transform:rotate(-0.65deg) translateY(0); } 50% { transform:rotate(0.65deg) translateY(-1.5px); } }
+  #himari-stamp { display:none; }
+  body.bc #himari-stamp.show { display:flex; position:absolute; right:196px; bottom:228px; width:46px; height:46px; border-radius:50%;
+    background:#fff; color:#e5484d; font-size:28px; font-weight:800; align-items:center; justify-content:center;
+    box-shadow:0 3px 10px #0007; pointer-events:none; animation:himari-pop .35s ease-out; z-index:6; }
+  @keyframes himari-pop { from { transform:scale(.4); } to { transform:scale(1); } }
   @media (max-width:720px) {
     #side { left:8px; right:8px; width:auto; top:auto; bottom:86px; max-height:42%; }
     #toggleSide { display:block; bottom:90px; }
@@ -91,6 +99,7 @@
 <body>
 <canvas id="map"></canvas>
 <img id="himari" src="/chr/normal.png" alt="">
+<div id="himari-stamp"></div>
 <div id="song"></div>
 <div id="vcard" hidden></div>
 <div id="flow"></div>
@@ -275,18 +284,43 @@ function drawDayClock() {
 }
 let flap = null;
 const CHR = {};                                                    // 立ち絵は 1 回だけ読んで使い回す（口の動きで何度も取りに行かない）
-if (BC) for (const n of ["normal", "normal_talk", "happy", "happy_talk", "surprised"])
+if (BC) for (const n of ["normal", "normal_talk", "happy", "happy_talk", "surprised", "surprised_talk", "blink", "sad", "sad_talk", "thinking", "thinking_talk", "sleepy", "angry", "angry_talk", "wink"])
   fetch("/chr/" + n + ".png").then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) CHR[n] = URL.createObjectURL(b); }).catch(() => {});
 const chr = (n) => CHR[n] || "/chr/" + n + ".png";
-function talkFace(line) {                                          // 話している間は口を動かす（配信用の立ち絵）
-  const img = $("himari");
+const CHR_BASE = new Set(["normal", "normal_talk", "happy", "happy_talk", "surprised"]);
+const chrOk = (n) => CHR_BASE.has(n) || !!CHR[n];               // 未着の素材は使わない（404で消えないように）
+let himariFace = "normal", himariTalking = false;
+function talkFace(line) {                                          // 話している間は口を動かす（配信用の立ち絵。MUSE_TASK:002 の表情分類とスタンプ）
+  const img = $("himari"), stamp = $("himari-stamp");
   clearInterval(flap); flap = null;
-  const face = line && /戦|死|滅|噴火|飢|崩/.test(line.text || "") ? "surprised" : line && /生まれ|誕生|建国|発明/.test(line.text || "") ? "happy" : "normal";
-  if (!line) { img.src = chr("normal"); return; }
-  const talk = face === "surprised" ? "normal_talk" : face + "_talk";
+  const text = (line && line.text) || "";
+  let face = /訃報|亡くな|死|滅び|飢|崩壊/.test(text) ? "sad"
+    : /戦|噴火|襲|災害|崩/.test(text) ? "surprised"
+    : /生まれ|誕生|建国|発明|結婚|おめでとう/.test(text) ? "happy"
+    : /[？?]|かな|だろう/.test(text) ? "thinking" : "normal";
+  const mark = { surprised: "!", happy: "♥", sad: "…", thinking: "?" }[face];
+  if (!chrOk(face)) face = "normal";
+  himariFace = face;
+  himariTalking = !!line;
+  img.classList.toggle("talking", himariTalking);
+  stamp.textContent = mark || "";
+  stamp.classList.toggle("show", !!line && !!mark);
+  if (!line) { img.src = chr("normal"); himariFace = "normal"; return; }
+  const talk = chrOk(face + "_talk") ? face + "_talk" : "normal_talk";
   let open = false;
   flap = setInterval(() => { open = !open; img.src = chr(open ? talk : face); }, 160);
 }
+// まばたき（blink.png・約 2.8〜5.5 秒ごとに 130ms・発話中はしない）
+if (BC) (function blinkLoop() {
+  setTimeout(() => {
+    const img = $("himari");
+    if (!himariTalking && CHR.blink) {
+      img.src = CHR.blink;
+      setTimeout(() => { if (!himariTalking) img.src = chr(himariFace); }, 130);
+    }
+    blinkLoop();
+  }, 2800 + Math.random() * 2700);
+})();
 async function pollTalk() {                                      // ひまりの実況（字幕と画面の切り替え）
   const c = await getJSON("/data/commentary.json");
   if (!c || !c.line || (lastLine && lastLine.t === c.line.t)) return;
