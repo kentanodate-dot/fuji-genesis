@@ -336,7 +336,8 @@ function talkFace(line) {                                          // 話して�
     : /戦|噴火|襲|災害|崩/.test(text) ? "surprised"
     : /生まれ|誕生|建国|発明|結婚|おめでとう/.test(text) ? "happy"
     : /[？?]|かな|だろう/.test(text) ? "thinking" : "normal";
-  const mark = { surprised: "!", happy: "♥", sad: "…", thinking: "?" }[face];
+  if (line && line.face && line.face !== "normal") face = line.face;   // 演出家（010）が決めた感情を優先
+  const mark = { surprised: "!", happy: "♥", sad: "…", thinking: "?", angry: "💢" }[face];
   if (!chrOk(face)) face = "normal";
   himariFace = face;
   himariTalking = !!line;

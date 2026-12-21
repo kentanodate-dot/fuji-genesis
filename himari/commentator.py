@@ -23,9 +23,12 @@ import re
 import secrets
 import time
 from pathlib import Path
+from . import director as D
 from . import guard as G
 
-PERSONA = Path.home() / "services/td-stream/memory/himari.md"     # 既存の人格（読むだけ）
+PERSONA = Path(__file__).resolve().parent / "persona.md"       # 富士創世記のひまりの人格（MUSE_TASK:010 プロデューサー決定）
+if not PERSONA.exists():
+    PERSONA = Path.home() / "services/td-stream/memory/himari.md"
 VOICE = {"engine": "aivis", "speaker": 1878365376, "pitch": -0.15}   # 既存の声（コハク・少し低め。boei3 と同じ）
 MONTH_YEN = 3000.0
 STOP_AT = 0.95
@@ -61,16 +64,16 @@ UNSAFE = re.compile(r"バカ|馬鹿|アホ|ダサ|ブス|キモ|ウザ|クソ|�
 REBORN = "「{name}」さん、コメントありがとう。そろそろ転生の準備はできた？前は{age}歳で{cause}で亡くなったけど、{gen}代目として富士山から生まれ変わったよ"
 COMMENT_ALIVE = "「{name}」さん、コメントありがとう！今のあなたはまだこの世界で生きているよ"   # 生きている人の再コメント（新しく生まれない）   # コメントした人の生まれ変わり
 OBIT = "「{name}」さんが、{cause}で亡くなりました。{age}歳でした。コメントで生まれてくれてありがとう"   # コメントした人の死（定型・事実だけ）
-TEMPLATES = {
-    "転生": "速報。終焉を生き延びた魂が、また生まれてきた。{text}",
-    "終焉": "うわ、来た。{text}",
-    "国家": "国の話。{text}",
-    "戦闘": "戦いだ。{text}",
-    "伝説": "これは歴史に残るやつ。{text}",
-    "宗教": "神さま関係。{text}",
-    "技術": "文明が一歩進んだ。{text}",
-    "海": "海の話。{text}",
-    "地下": "地下で何か起きた。{text}",
+TEMPLATES = {                                    # 生成が使えない時の定型（ひまりの口調・010）
+    "転生": "わっ、また会えたね。{text}",
+    "終焉": "えっ、こわい……{text}",
+    "国家": "国のお話だよ。{text}",
+    "戦闘": "けんかが起きちゃった。{text}",
+    "伝説": "すごい人が出てきたよ。{text}",
+    "宗教": "神さまのお話。{text}",
+    "技術": "新しいものができたよ！{text}",
+    "海": "海のお話だよ。{text}",
+    "地下": "地面の下で何か起きたよ。{text}",
 }
 
 
@@ -199,6 +202,7 @@ class Himari:
         self.memory = memory                           # 長期記憶（MUSE_TASK:011・無ければ使わない）
         self.recent_texts = list(st.get("recent_texts", []))[-5:]   # 短期記憶: 直近の発話（同じ言い回しを避ける）
         self.guard_log = dict(st.get("guard_log", {}))  # 出力フィルターで差し替えた理由の数
+        self.threads = D.Threads(st.get("threads"))     # 予告と回収（010）
         self._recover()
 
     # ---------- 永続化 ----------
@@ -222,7 +226,7 @@ class Himari:
         _atomic(self.out / "himari_state.json", {"cursor": self.cursor, "queue": self.queue,
                                                  "recent": {json.dumps(list(k), ensure_ascii=False): v for k, v in self.recent.items()},
                                                  "seen_posts": sorted(self.seen_posts)[-5000:], "lines_n": self.lines_n,
-                                                 "recent_texts": self.recent_texts[-5:], "guard_log": self.guard_log,
+                                                 "recent_texts": self.recent_texts[-5:], "guard_log": self.guard_log, "threads": self.threads.dump(),
                                                  "spoken_persons": self.spoken_persons[-5000:], "latest_t": self.latest_t,
                                                  "inflight": self.inflight, "announced": self.announced[-500:]})
 
@@ -422,6 +426,12 @@ class Himari:
         # 限界: 「済み」は字幕（commentary.json）を出した時点。配信の側が音声を実際に流したかは、ここでは分からない。
         # 字幕を出した後・音声が流れる前に配信の側が止まった場合、その 1 言は聞こえないまま済みになり得る（重複はしない）
         how, usage, cost = "", {}, 0.0
+        thread = None
+        if not merged and not e.get("_announce"):
+            try:
+                thread = self.threads.track(e)              # 予告と回収（気になっていることを開く・閉じる）
+            except Exception:
+                thread = None
         if e.get("_announce"):
             text, how = e["text"], "配信の案内（定型）"
         elif merged:
@@ -459,7 +469,8 @@ class Himari:
             fallback = TEMPLATES.get(e.get("type"), "{text}").format(text=e["text"])
             mem = self._recall(e)
             recent = self.recent_texts[-3:]
-            prompt = (f"事件: {e['text']}\n" + (f"{mem}\n" if mem else "")
+            prompt = (f"事件: {e['text']}\n" + (f"{mem}\n" if mem else "") + (f"{thread}\n" if thread else "")
+                      + f"話し方: {D.instruction(e)}\n"
                       + (f"直近のひまりの発話（同じ言い回しは避けて）: {' / '.join(recent)}\n" if recent else "")
                       + "（この事件の文" + ("と記憶" if mem else "") + "にある事実だけを使い、1 文で反応して）")
             text, how, usage, cost = self._generate(prompt, fallback)
@@ -468,8 +479,8 @@ class Himari:
                 if why:
                     self.guard_log[why.split("「")[0].split(" ")[0]] = self.guard_log.get(why.split("「")[0].split(" ")[0], 0) + 1
                     text, how = fallback, f"定型（出力フィルター: {why}）"
-                elif mem:
-                    how = "生成（記憶つき）"
+                elif mem or thread:
+                    how = "生成（" + "・".join(x for x, y in (("記憶つき", mem), ("予告と回収", thread)) if y) + "）"
         pcm, sr = self.voice(text)
         vdir = self.out / "voice"
         vdir.mkdir(exist_ok=True)
@@ -482,7 +493,8 @@ class Himari:
                 "birth": {"no": e.get("birth_no"), "kind": e.get("birth_kind"), "name_source": e.get("name_source"), "soul": e.get("soul"),
                           "pid": e.get("_bkey"), "merged": len(merged) if merged else 0} if (e.get("_birth") or merged) else None,
                 "audio": str(vp.relative_to(self.out)), "sample_rate": sr, "duration_s": dur, "cost_yen": round(cost, 4), "usage": usage,
-                "focus": {"x": e.get("x"), "y": e.get("y")} if e.get("x") is not None else None}
+                "focus": {"x": e.get("x"), "y": e.get("y")} if e.get("x") is not None else None,
+                "grade": D.grade(e), "emotion": D.emotion(e), "face": D.EMO_FACE.get(D.emotion(e), "normal"), "mood": D.mood(e)}
         self.lines.append(line)
         self.recent_texts = (self.recent_texts + [text])[-5:]
         _atomic(self.out / "commentary.json", {"line": line, "budget_spent_yen": round(self.budget.spent(), 4), "month": self.budget.month(),

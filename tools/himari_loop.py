@@ -139,7 +139,9 @@ def main():
                     pass
         last = _read(Path(a.out) / "commentary.json")
         quiet = time.time() - ((last or {}).get("line") or {}).get("t", 0)
-        if a.real and not h.queue and quiet >= AMBIENT_S:    # 静かな時の解説（本番だけ）
+        from himari.director import quiet_after
+        wait_s = quiet_after(((last or {}).get("line") or {}).get("grade"), quiet)   # 大きな出来事の後は余韻・何もない時は早め（010 演出家）
+        if a.real and not h.queue and quiet >= wait_s:      # 静かな時の解説（本番だけ）
             txt = ambient(live, amb_k, amb_hist)
             amb_k += 1
             if txt:
