@@ -47,6 +47,7 @@ QUEUE_MAX = 20
 NAME_CMD = re.compile(r"^!名前\s+(\d+)-(\d+)\s+(.{1,40})$")
 # 何を話すか（GPT_DECISION:014-COMMENTARY-BIRTH）: 富士山の出生ごと（現実 1 分に 1 人）と、大きな事件（戦争・災害・英雄の誕生など）だけ
 BIG_WORDS = re.compile(r"戦争|宣戦|開戦|講和|滅亡|建国|噴火|地震|津波|洪水|干ばつ|疫病|飢饉|大災害|英雄|勇者|魔王|神格化|神器|ドラゴン|恐慌|破産|革命|独立")
+BIRTH_EVERY = 2           # 本番: 普通の住民の誕生はこの人数に 1 人だけ実況（コメント参加・転生・各期の最初は必ず話す。tools/himari_loop.py が渡す）
 BIRTH_FRESH_S = 180       # 出生はこの秒数より古くなったら、まとめて 1 言にする（遅れて追いかけない）
 BIRTH_BACKLOG = 3         # 出生がこれより多くたまったら、古い分はまとめる
 BLESS = {                 # 命名済み・転生の人は名前を尊重する（ボケない・由来を作らない）。生成を使わない定型
@@ -175,7 +176,7 @@ def aivis_voice(text: str) -> tuple[bytes, int]:
 
 class Himari:
     def __init__(self, out: Path, llm=None, voice=None, budget_path: Path | None = None, rosters_fn=None, name_fn=None, clock=time.time,
-                 world: str = "", memory=None):
+                 world: str = "", memory=None, birth_every: int = 1):
         self.out = Path(out)
         self.out.mkdir(parents=True, exist_ok=True)
         self.llm = llm or mock_llm
@@ -200,6 +201,7 @@ class Himari:
         self.announced = list(st.get("announced", []))  # 配信の案内（同じ案内を二度しない）
         self.lines: list[dict] = []
         self.memory = memory                           # 長期記憶（MUSE_TASK:011・無ければ使わない）
+        self.birth_every = max(1, int(birth_every))    # 普通の住民の誕生を何人に 1 人話すか（12/22）
         self.recent_texts = list(st.get("recent_texts", []))[-5:]   # 短期記憶: 直近の発話（同じ言い回しを避ける）
         self.guard_log = dict(st.get("guard_log", {}))  # 出力フィルターで差し替えた理由の数
         self.threads = D.Threads(st.get("threads"))     # 予告と回収（010）
@@ -298,6 +300,11 @@ class Himari:
             if e.get("type") == "出生" or self.birth_related(e):
                 if pid in self.spoken_persons:
                     continue                           # その人はもう話した（別の取り込み・逆の順番・再起動でも 1 回）
+                if (e.get("type") == "出生" and e.get("birth_kind", "通常") == "通常" and e.get("name_source", "自動") == "自動"
+                        and not self.big(e)):
+                    self.plain_births = getattr(self, "plain_births", 0) + 1
+                    if self.plain_births % self.birth_every:
+                        continue                       # 普通の住民の誕生は BIRTH_EVERY 人に 1 人だけ話す（声の生成の CPU を抑える・12/22 プロデューサー承認）
                 self._merge_person(e, pid, now)
                 continue
             flash = "【転生速報】" in e.get("text", "")

@@ -9,7 +9,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from himari.commentator import Himari, aivis_voice, openai_llm
+from himari.commentator import BIRTH_EVERY, Himari, aivis_voice, openai_llm
 
 
 AMBIENT_S = 80                                         # 何も話さない時間がこれを超えたら、世界の様子を短く解説（033-4・定型・費用なし）
@@ -116,7 +116,8 @@ def main():
     from himari.memory import Memory
     mem = Memory(Path(a.out) / "memory.sqlite", live)   # 長期記憶（MUSE_TASK:011）: 事件台帳と人物カルテ
     h = Himari(Path(a.out), rosters_fn=rosters, name_fn=name_fn, clock=lambda: time.time() + a.clock_offset, world=world,
-               llm=openai_llm() if a.real else None, voice=aivis_voice if a.real else None, memory=mem)
+               llm=openai_llm() if a.real else None, voice=aivis_voice if a.real else None, memory=mem,
+               birth_every=BIRTH_EVERY if a.real else 1)
     k = 0
     amb_k, amb_hist = 0, {}
     while True:
