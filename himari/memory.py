@@ -26,6 +26,7 @@ class Memory:
             CREATE INDEX IF NOT EXISTS ev_t ON events(season, t);
             CREATE TABLE IF NOT EXISTS people (id TEXT PRIMARY KEY, name TEXT, gen INT, alive INT, card TEXT, prev TEXT, updated INT);
             CREATE INDEX IF NOT EXISTS people_name ON people(name);
+            CREATE TABLE IF NOT EXISTS experience (concept TEXT PRIMARY KEY, n INT, last_wall REAL, last_text TEXT);
         """)
 
     # ---------- 取り込み ----------
@@ -135,6 +136,45 @@ class Memory:
             if r:
                 return f"記憶: {nm}では前に、{r[0]}。"
         return None
+
+    # ---------- ひまり自身の経験（主観・010 脳）: 客観の台帳とは別。実際に話した事件だけで育つ ----------
+    CONCEPTS = [("戦争", r"宣戦|戦争|攻め"), ("仲直り", r"講和|不可侵|停戦"), ("建国", r"建国"), ("結婚", r"結婚"), ("赤ちゃん", r"子ども.*生まれ|出産"),
+                ("お別れ", r"亡くな|戦死"), ("生まれ変わり", r"生まれ変わ|転生"), ("ダンジョン", r"ダンジョン|迷宮|塔"), ("英雄", r"英雄"),
+                ("発明", r"発明|世界で初めて"), ("神さま", r"神|信仰|教団"), ("王さま", r"指導者|王|クーデター"), ("災害", r"噴火|災害|疫病|飢饉|津波")]
+    STAGES = [(0, "未経験"), (1, "知った"), (3, "経験を重ねた"), (6, "説明できる")]
+    SPACING_S = 600                                          # 同じ概念は 10 分あけて見た時だけ経験が増える（経過時間だけでは育たない）
+
+    def concept_of(self, text: str) -> str | None:
+        return next((c for c, rx in self.CONCEPTS if re.search(rx, text or "")), None)
+
+    def experience(self, concept: str) -> tuple[int, str, str | None]:
+        r = self.db.execute("SELECT n, last_text FROM experience WHERE concept=?", (concept,)).fetchone()
+        n = r[0] if r else 0
+        stage = [name for lim, name in self.STAGES if n >= lim][-1]
+        return n, stage, (r[1] if r else None)
+
+    def observe(self, text: str, wall: float) -> None:
+        """ひまりが実際に話した事件を経験として数える（同じ概念は 10 分あけて）。"""
+        c = self.concept_of(text)
+        if not c:
+            return
+        r = self.db.execute("SELECT n, last_wall FROM experience WHERE concept=?", (c,)).fetchone()
+        if r and wall - r[1] < self.SPACING_S:
+            return
+        self.db.execute("INSERT OR REPLACE INTO experience VALUES (?,?,?,?)", (c, (r[0] if r else 0) + 1, wall, text[:60]))
+        self.db.commit()
+
+    def experience_hint(self, text: str) -> tuple[str | None, int]:
+        """プロンプトに足す 1 行（経験の段階）と、その概念を見た回数。"""
+        c = self.concept_of(text)
+        if not c:
+            return None, -1
+        n, stage, last = self.experience(c)
+        if n == 0:
+            return f"ひまりの経験: 「{c}」を見るのは初めて。何なのか自分なりに解釈して言い切って（「前にも」とは言わない）", 0
+        if stage in ("知った", "経験を重ねた"):
+            return f"ひまりの経験: 「{c}」は前にも見た（前に見たもの: {last}）。少し分かってきた気持ちで", n
+        return f"ひまりの経験: 「{c}」はよく知っている（前に見たもの: {last}）。分かっていることとして自然に", n
 
     def stats(self) -> dict:
         return {"events": self.db.execute("SELECT COUNT(*) FROM events").fetchone()[0],

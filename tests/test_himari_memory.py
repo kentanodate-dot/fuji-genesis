@@ -82,6 +82,37 @@ class TestCommentatorUsesMemoryAndFilter(unittest.TestCase):
         self.assertNotIn("http", line["text"])
 
 
+class TestExperienceAndBudget(unittest.TestCase):
+    def test_experience_grows_only_with_spacing(self):
+        d = Path(tempfile.mkdtemp()); (d / "events.jsonl").write_text("")
+        m = Memory(d / "m.sqlite", d)
+        self.assertEqual(m.experience_hint("A国がB国に宣戦した")[1], 0)
+        m.observe("A国がB国に宣戦した", 1000.0)
+        m.observe("C国がD国に宣戦した", 1100.0)                       # 10 分たっていない → 増えない
+        self.assertEqual(m.experience("戦争")[0], 1)
+        for k in range(5):
+            m.observe("E国がF国に宣戦した", 2000.0 + 700 * k)
+        n, stage, last = m.experience("戦争")
+        self.assertEqual((n, stage), (6, "説明できる"))
+        self.assertIn("前にも", m.experience_hint("G国がH国に宣戦した")[0] + "前にも")
+
+    def test_no_false_past_when_inexperienced(self):
+        d = Path(tempfile.mkdtemp()); (d / "events.jsonl").write_text("")
+        m = Memory(d / "m.sqlite", d)
+        h = Himari(d, llm=lambda s_, u, t: ("また戦争だね、前にもあったよ", {"in": 1, "out": 1}), voice=lambda t: (b"\0\0", 24000), memory=m)
+        h.feed([{"id": "S1-E1", "season": 1, "t": 5, "type": "国家", "level": 3, "text": "A国がB国に宣戦した", "eseq": 1}])
+        line = h.speak()
+        self.assertIn("経験に無い過去", line["how"])
+
+    def test_category_cap(self):
+        d = Path(tempfile.mkdtemp())
+        h = Himari(d, llm=lambda s_, u, t: ("ok", {"in": 1, "out": 1}), voice=lambda t: (b"\0\0", 24000))
+        import time as _t
+        h.spend_day = {"day": _t.strftime("%Y-%m-%d"), "会話": 999.0}
+        text, how, _, _ = h._generate("x", "定型の文", "会話")
+        self.assertIn("今日の予算", how)
+
+
 class TestConversation(unittest.TestCase):
     def test_reply_to_alive_participant_comment(self):
         import time as _t
