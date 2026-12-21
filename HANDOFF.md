@@ -1,10 +1,10 @@
 # 引き継ぎ（最新・2026-12-21 07:15 JST）— まずここを読む
 1. **実装済み（12/21）**: MUSE_TASK:002 ひまりの表情差分とパペット（508bdda・本番の画面に反映済み）／MUSE_TASK:003 縦型（?vertical=1・golive の縦の系統。STREAM_KEY_VERTICAL を env に足せば次の起動から送出・HUMAN_TASKS 5）／043-B/C/F まとめカード（viewer #story・15 秒ごと）とひまりの「この10分のまとめ」（tools/himari_loop.py recent_summary）／043-A 人生密着（viewer lifeShot: 参加者・英雄を 3 分ごとに 45 秒追う・前回からの変化・亡くなった時の振り返り。participants.json を viewer/serve.py で公開）／043-E 視聴者投票（チャット「!投票 ダンジョン」「!投票 2」→ vote_requests.jsonl → sim/live.py viewer_votes が 10 分ごとに 75 秒の投票・1 人 1 票・同数は巡回順・0 票は何もしない → 結果を camera.json へ。画面は vote.json のカード）／043-D 家系（participants.json の grandchildren・lineage＝子孫の数・世代・家系の功績、博物館の参加者ページ）／039 出生の診断（集落ごとの full_rate・breed_why・breed_log、stats.json の breed_log・breed_settlements）・自分の土地に森が無い集落は近く 20 マスの無主の森から木を運ぶ（_fetch_wood・半分の効率・食料が 9 割以上の集落だけ）・出生に fed**fed_exp（3.0）／040-B 恋愛（sim/life.py: 恋愛の対象 orient・重視するもの rpref・魅力 charm を生活 AI の乱数で後から割り当て、求婚→恋人→結婚、片思い・断り、家族とは恋愛しない、参加者の人物は「異性」のまま）／040-C 婚姻の台帳と制度（sim/marriage.py: rel が正本・spouse は互換用の最初の配偶者、国ごとに一夫一妻/一夫多妻/一妻多夫/複婚と同性婚の可否・上限 3〜4、ときどき変わる＝事件「婚姻制度」、2 人目からは今の配偶者全員の同意と暮らしの力、同性の配偶者だけの人からは自然に生まれない）
-2. **未完了**: 本番への反映（シムの変更は fuji-live の再起動で入る。画面・ひまり・配信用サーバーは反映済み）／Part05 qSad5W-9clo（12/20 18:11 開始）は 12 時間を過ぎた。次の枠の切替は未予約（プロデューサーの承認待ち）／収容力の補正 cap_boost は効果が見えず 1.0（無効）のまま
+2. **本番（12/21 10:20〜）**: fuji-live を再起動してシムの変更を反映（戻し用 tag before-deploy-20261221・保存のコピー ~/backups/fuji-live-20261221-1020）。公開中は Part06 https://www.youtube.com/watch?v=3NRDyl0RO1s（10:25〜・fuji-yt-rotate6）、Part05 は complete。次の切替は約 22:10 までに要予約（承認が要る）。縦型は STREAM_KEY_VERTICAL 待ち／収容力の補正 cap_boost は 1.0（無効）
 3. **ブランチ**: phase34-commentary（HEAD 776863c）
 4. **テスト**: 12/21 全 371 件合格（2 組に分けて実行）。`systemd-run --user --wait --pipe -p MemoryMax=3G --working-directory=$PWD -E PYTHONPATH=$PWD .venv/bin/python -m unittest discover -s tests -t .`（約 40 分）。新規 tests/test_romance.py
 5. **既知の課題**: 出生率 0.18 にしてから、長い試験（550 年）で人口が 2 万前後まで増える（変更前の版も seed 7 で 27,500・餓死 17,900）。fed_exp=3 で餓死は 2〜8 割減ったが、人口の上限の仕組みは別途検討。複数の配偶者は 333 年で 6 組とまれ
-6. **次の作業**: fuji-live の再起動（承認の上）でシムの変更を本番へ → 投票・恋愛・婚姻制度の実配信の確認 → CLAUDE_STATUS（039/040-B/040-C/043-A/D/E）
+6. **次の作業**: 投票・恋愛・婚姻制度の実配信での様子を見る／人口の上限の仕組みの判断（GPT・プロデューサー）／縦型のキーが届いたら fuji-live の次の起動で確認
 7. **長い試験**: なし（比較は scratchpad の cmp2*.py・一時的）
 # 本番配信（2026-12-18 11:32 JST 送出開始・19:36 JST 公開ライブ開始）— まずここを読む
 - **12/20 06:40**: 公開中は Part04 https://www.youtube.com/watch?v=jG1T1jncmwc（06:31〜）。Part03 は complete・博物館に出生 827・死亡 632 つきで掲載。次の切替は未予約（約 18:30・プロデューサーの承認が要る）
