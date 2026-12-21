@@ -141,7 +141,9 @@ class Memory:
     # ---------- ひまり自身の経験（主観・010 脳）: 客観の台帳とは別。実際に話した事件だけで育つ ----------
     CONCEPTS = [("戦争", r"宣戦|戦争|攻め"), ("仲直り", r"講和|不可侵|停戦"), ("建国", r"建国"), ("結婚", r"結婚"), ("赤ちゃん", r"子ども.*生まれ|出産"),
                 ("お別れ", r"亡くな|戦死"), ("生まれ変わり", r"生まれ変わ|転生"), ("ダンジョン", r"ダンジョン|迷宮|塔"), ("英雄", r"英雄"),
-                ("発明", r"発明|世界で初めて"), ("神さま", r"神|信仰|教団"), ("王さま", r"指導者|王|クーデター"), ("災害", r"噴火|災害|疫病|飢饉|津波")]
+                ("発明", r"発明|世界で初めて"), ("神さま", r"神|信仰|教団"), ("王さま", r"指導者|王|クーデター"), ("災害", r"噴火|災害|疫病|飢饉|津波"),
+                ("畑", r"農業|畑|農民|輪作|種"), ("税金", r"税"), ("騎士", r"騎士|兵士|兵が|忠義"), ("村と町", r"村になった|町になった|街になった"),
+                ("選挙", r"選挙|選ばれた|合議|立候補|知事")]
     STAGES = [(0, "未経験"), (1, "知った"), (3, "経験を重ねた"), (6, "説明できる")]
     SPACING_S = 600                                          # 同じ概念は 10 分あけて見た時だけ経験が増える（経過時間だけでは育たない）
 
@@ -168,7 +170,7 @@ class Memory:
     def teach(self, concept: str, text: str, who: str, wall: float) -> None:
         """視聴者（先生）に教わったこと。確かめていない教えとして別に保存（事実の台帳は変えない）。1 概念 5 件まで。"""
         self.db.execute("INSERT INTO taught VALUES (?,?,?,?)", (concept, text[:80], who[:20], wall))
-        self.db.execute("DELETE FROM taught WHERE concept=? AND rowid NOT IN (SELECT rowid FROM taught WHERE concept=? ORDER BY wall DESC LIMIT 5)",
+        self.db.execute("DELETE FROM taught WHERE concept=? AND rowid NOT IN (SELECT rowid FROM taught WHERE concept=? ORDER BY wall DESC LIMIT 8)",
                         (concept, concept))
         self.db.commit()
 
@@ -176,7 +178,7 @@ class Memory:
         c = self.concept_of(text)
         if not c:
             return None
-        r = self.db.execute("SELECT text, who FROM taught WHERE concept=? ORDER BY wall DESC LIMIT 1", (c,)).fetchone()
+        r = self.db.execute("SELECT text, who FROM taught WHERE concept=? ORDER BY RANDOM() LIMIT 1", (c,)).fetchone()   # 教わったことのどれか 1 つ
         return f"先生（{r[1]}さん）に教わったこと（確かめてはいない）: 「{r[0]}」" if r else None
 
     def experience_hint(self, text: str) -> tuple[str | None, int]:
