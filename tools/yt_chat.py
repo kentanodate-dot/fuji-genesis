@@ -161,6 +161,8 @@ class Chat:
                     with open(self.live_dir / "vote_requests.jsonl", "a", encoding="utf-8") as vf:
                         vf.write(json.dumps({"id": m["id"][-24:], "author": key, "target": vote}, ensure_ascii=False) + "\n")
                     continue
+                if cls in ("質問", "応援", "雑談"):              # ひまりの返事用（010 耳と目）: 本文は 80 字まで・直近 30 件だけ
+                    self._inbox({"name": name, "author": key, "text": (sn.get("displayMessage") or "")[:80], "cls": cls, "wall": round(time.time(), 1)})
                 role = dungeon_role(sn.get("displayMessage") or "")
                 f.write(json.dumps({"author": key, "name": name, **({"role": role} if role else {})}, ensure_ascii=False) + "\n")
                 n += 1
@@ -168,6 +170,14 @@ class Chat:
         (self.out / "chat_seen.json").write_text(json.dumps(self.seen))
         (self.out / "chat_class.json").write_text(json.dumps(self.cls_count, ensure_ascii=False))
         return n
+
+    def _inbox(self, rec: dict):
+        p = self.out / "himari" / "chat_inbox.jsonl"
+        try:
+            rows = p.read_text(encoding="utf-8").splitlines()[-29:] if p.exists() else []
+            p.write_text("".join(r + "\n" for r in rows) + json.dumps(rec, ensure_ascii=False) + "\n", encoding="utf-8")
+        except OSError:
+            pass
 
     def run(self, stop):
         while not stop.is_set():

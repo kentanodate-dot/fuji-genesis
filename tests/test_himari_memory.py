@@ -82,5 +82,28 @@ class TestCommentatorUsesMemoryAndFilter(unittest.TestCase):
         self.assertNotIn("http", line["text"])
 
 
+class TestConversation(unittest.TestCase):
+    def test_reply_to_alive_participant_comment(self):
+        import time as _t
+        d = Path(tempfile.mkdtemp())
+        (d / "chat_inbox.jsonl").write_text(json.dumps({"name": "あき", "author": "k", "text": "ひまりちゃん、戦争はどうなるの？", "cls": "質問",
+                                                        "wall": _t.time()}, ensure_ascii=False) + "\n")
+        seen = {}
+
+        def llm(system, user, timeout):
+            seen["user"] = user
+            return "あきさん、きっと仲直りの指切りをするよ！", {"in": 10, "out": 5}
+        h = Himari(d, llm=llm, voice=lambda t: (b"\0\0" * 10, 24000))
+        h.feed([{"id": "S1-E1", "season": 1, "t": 5, "type": "コメント", "level": 1, "text": "「あき」さんがコメントした", "name": "あき", "person": 3, "eseq": 1}])
+        line = h.speak()
+        self.assertIn("戦争はどうなるの", seen["user"])
+        self.assertEqual(line["partner"], "あき")
+        self.assertIn("会話", line["how"])
+        h2 = Himari(d, llm=llm, voice=lambda t: (b"\0\0" * 10, 24000), clock=lambda: _t.time() + 120)   # 再起動しても・時間がたっても
+        h2.feed([{"id": "S1-E2", "season": 1, "t": 500, "type": "コメント", "level": 1, "text": "「あき」さんがコメントした", "name": "あき", "person": 3, "eseq": 2}])
+        line2 = h2.speak()
+        self.assertIn("定型", line2["how"])                              # 同じコメントには二度返さない
+
+
 if __name__ == "__main__":
     unittest.main()

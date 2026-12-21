@@ -121,7 +121,10 @@
   body.bc.vt #cam { left:20px; bottom:250px; font-size:17px; }
   body.bc.vt #bigcard:not([hidden]) { left:50%; top:52%; }
   body.bc.vt #dgscene:not([hidden]) { top:310px; width:680px; height:510px; }
-  #now, #focus { display:none; }
+  #now, #focus, #partner { display:none; }
+  body.bc #partner:not([hidden]) { display:block; position:absolute; left:441px; bottom:86px; padding:3px 10px; border-radius:12px; background:#ff7ab6e6;
+    color:#fff; font-size:14px; font-weight:700; pointer-events:none; max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  body.bc.vt #partner:not([hidden]) { left:20px; bottom:14px; font-size:18px; max-width:440px; }
   @media (max-width:720px) {
     #side { left:8px; right:8px; width:auto; top:auto; bottom:86px; max-height:42%; }
     #toggleSide { display:block; bottom:90px; }
@@ -140,6 +143,7 @@
 <div id="cam"></div>
 <div id="story" hidden></div>
 <div id="now"></div>
+<div id="partner" hidden></div>
 <div id="focus" hidden></div>
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
@@ -389,9 +393,11 @@ async function pollTalk() {                                      // ひまりの
   playing?.start();
   lastLine = c.line;
   const s = $("sub"); s.textContent = "ひまり「" + c.line.text + "」"; s.style.display = "block";
+  const pt = $("partner");                                           // 会話相手（010 耳と目）: 返事をしている間だけ
+  if (c.line.partner) { pt.textContent = `💬 ${c.line.partner} さんとお話し中`; pt.hidden = false; } else pt.hidden = true;
   clearTimeout(subtitleTimer);
   talkFace(c.line);
-  subtitleTimer = setTimeout(() => { s.style.display = "none"; talkFace(null); }, 1000 * (c.line.duration_s || 8));
+  subtitleTimer = setTimeout(() => { s.style.display = "none"; $("partner").hidden = true; talkFace(null); }, 1000 * Math.max(c.line.partner ? 12 : 0, c.line.duration_s || 8));
   if ($("tAuto").checked && c.line.focus) { target = c.line.focus; targetUntil = performance.now() + 10000; }
 }
 // ---- 流れる速報（GPT_TASK:029-1）: ゲーム内の実際の事件だけ。最大 4 レーン・右から左へ約 8 秒
