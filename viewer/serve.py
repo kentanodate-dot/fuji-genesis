@@ -111,9 +111,10 @@ def make_handler(data: Path, commentary=None):
                 name = u.path[len("/chr/"):]
                 f = HERE / "chr" / name
                 ok_sub = re.fullmatch(r"rig019(?:_v2)?/[a-z_]+\.png", name) is not None          # 019 のパーツ（1 段の決まったフォルダだけ）
-                if ("/" in name and not ok_sub) or ".." in name or not name.endswith(".png") or not f.is_file():
+                ok_vid = re.fullmatch(r"talk020w/[a-z_]+\.webm", name) is not None                # 020 の喋りパターン（透明つきの動画）
+                if ("/" in name and not (ok_sub or ok_vid)) or ".." in name or not (name.endswith(".png") or ok_vid) or not f.is_file():
                     return self._send(404, b"not found", "text/plain")
-                return self._send(200, f.read_bytes(), TYPES[".png"])
+                return self._send(200, f.read_bytes(), "video/webm" if ok_vid else TYPES[".png"])
             if u.path.startswith("/data/"):
                 name = u.path[len("/data/"):]
                 if name not in ALLOWED and not (name.startswith("map_S") and name.endswith(".json") and "/" not in name):

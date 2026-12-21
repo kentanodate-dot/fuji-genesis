@@ -84,6 +84,10 @@
   body.bc #himari { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; filter:drop-shadow(0 2px 6px #0008); }
   /* ひまり簡易パペット（MUSE_TASK:002）: 呼吸・揺れ（0.5倍、発話中も同じ揺れのみで跳ねない）。部屋背景は使わない */
   body.bc #himari { transform-origin:50% 92%; will-change:transform; }
+  #hv-idle, #hv-talk { display:none; }
+  body.bc #hv-idle:not([hidden]), body.bc #hv-talk:not([hidden]) { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; transition:opacity .18s linear; }
+  body.bc:not(.vt) #hv-idle:not([hidden]), body.bc:not(.vt) #hv-talk:not([hidden]) { right:437px; height:250px; }
+  body.bc.vt #hv-idle:not([hidden]), body.bc.vt #hv-talk:not([hidden]) { right:6px; height:360px; }
   #himari-rig { display:none; }
   body.bc #himari-rig:not([hidden]) { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none;
     transform-origin:50% 92%; will-change:transform; }
@@ -150,6 +154,7 @@
 <canvas id="map"></canvas>
 <img id="himari" src="/chr/normal.png" alt="">
 <canvas id="himari-rig" width="270" height="300" hidden></canvas>
+<video id="hv-idle" muted loop playsinline preload="auto" hidden></video><video id="hv-talk" muted loop playsinline preload="auto" hidden></video>
 <div id="himari-stamp"></div>
 <div id="song"></div>
 <div id="vcard" hidden></div>
@@ -401,6 +406,7 @@ function puppetTick() {
   } else { pup.sm *= 0.8; pup.mouth = false; }
   if (now >= pup.blinkAt && !open) { pup.blinkUntil = now + 120; if (pup.dbl) { pup.dbl = false; pup.blinkAt = now + 260; } else nextBlink(now); }
   const blinking = now < pup.blinkUntil && !open;
+  if (VID) { vidTick(); return; }                                                                // 020: 動画のひまり
   if (RIG && rigReady) {                                                                          // 019: パーツ合成（体全体は呼吸だけ・傾きは頭と髪で）
     if (now - (rig.drawnAt || 0) >= 50) { rig.drawnAt = now; rigDraw(now, rot, open, blinking); }   // 描き直しは毎秒 20 回まで（CPU）
     $("himari-rig").style.transform = `translateY(${ty.toFixed(2)}px) rotate(${(rot * 0.3).toFixed(3)}deg)`;
@@ -451,6 +457,25 @@ function rigDraw(now, rot, open, blinking) {
   L("hair_front", lag, 146, 32);
   L("accessory", lag * 1.0, 65, 55);
   g.restore();
+}
+// ---- 喋りパターン動画（020・試作）: ?talk=1 の時だけ。白背景を抜いた透明つき WebM（tools/talk_alpha.py）。黙っている時は待機、
+//      話している時は感情に合った喋りの動画をループ。切り替えは 0.18 秒のフェード。見えていない動画は止めて CPU を使わない
+const VID = BC && QS.get("talk") === "1", VID_DIR = "/chr/talk020w/";
+const VID_OF = { normal: "normal_talk", happy: "happy_talk", surprised: "surprised_talk", sad: "sad_talk", thinking: "thinking_talk", angry: "normal_talk" };
+const vid = { talking: null, cur: "" };
+if (VID) {
+  const idle = $("hv-idle"); idle.src = VID_DIR + "idle.webm"; idle.hidden = false; idle.play().catch(() => {});
+  $("himari").hidden = true;
+}
+function vidTick() {
+  const idle = $("hv-idle"), talk = $("hv-talk");
+  if (himariTalking) {
+    const want = VID_OF[himariFace] || "normal_talk";
+    if (vid.cur !== want) { vid.cur = want; talk.src = VID_DIR + want + ".webm"; talk.currentTime = 0; }
+    if (vid.talking !== true) { vid.talking = true; talk.hidden = false; talk.style.opacity = 1; talk.play().catch(() => {}); idle.style.opacity = 0; setTimeout(() => { if (vid.talking) idle.pause(); }, 250); }
+  } else if (vid.talking !== false) {
+    vid.talking = false; idle.play().catch(() => {}); idle.style.opacity = 1; talk.style.opacity = 0; setTimeout(() => { if (!vid.talking) talk.pause(); }, 250);
+  }
 }
 if (BC) setInterval(puppetTick, 33);
 // ---- NEWS のテロップ（017）: 全文を右から左へ読める速さで流す。流し終わったら次へ。S は繰り返す
