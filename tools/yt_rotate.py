@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data/broadcast"
 CUR = OUT / "youtube_broadcast_id"
 PARTS = OUT / "yt_parts.json"
+PREP = OUT / "yt_prepared.json"          # 事前に作った枠（MUSE_TASK:005。Studio で縦型を設定してもらうため）
 
 def log(msg):
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} 枠の切替: {msg}"
@@ -91,6 +92,62 @@ def reconnect_ffmpeg():
     return False
 
 
+def create(tok, title: str, desc: str, when_iso: str) -> dict:
+    return send(tok, "POST", "liveBroadcasts?part=snippet,status,contentDetails", {
+        "snippet": {"title": title, "description": desc, "scheduledStartTime": when_iso},
+        "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
+        "contentDetails": {"enableAutoStart": False, "enableAutoStop": False, "recordFromStart": True, "enableDvr": True,
+                           "latencyPreference": "low", "monitorStream": {"enableMonitorStream": True, "broadcastStreamDelayMs": 0}}})
+
+
+def take_prepared(tok, part: int) -> dict | None:
+    """事前に作った枠のうち、この Part 用でまだ使える（created/ready）ものを返す。使ったら印を付ける。"""
+    if not PREP.exists():
+        return None
+    d = json.loads(PREP.read_text(encoding="utf-8"))
+    for r in d["parts"]:
+        if r.get("used") or r["part"] != part:
+            continue
+        try:
+            b = broadcast(tok, r["id"])
+        except Exception as ex:                                  # 消された枠などは飛ばす
+            log(f"事前の枠 {r['id']} を読めない（{type(ex).__name__}）→ 使わない")
+            r["used"] = "読めない"
+            continue
+        if b.get("status", {}).get("lifeCycleStatus") not in ("created", "ready"):
+            r["used"] = f"状態 {b.get('status', {}).get('lifeCycleStatus')}"
+            continue
+        r["used"] = dt.datetime.now(dt.timezone.utc).isoformat()
+        PREP.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        return b
+    PREP.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    return None
+
+
+def prepare(n: int, every_h: float, first_iso: str):
+    """今の枠の次から n 枠を前もって作る（タイトル・説明・サムネイル・横のキーの紐付けは切替と同じ）。"""
+    parts = json.loads(PARTS.read_text(encoding="utf-8"))
+    cur = parts["parts"][-1]
+    tok = token()
+    sid = broadcast(tok, cur["id"])["contentDetails"]["boundStreamId"]
+    season, year = world()
+    d = json.loads(PREP.read_text(encoding="utf-8")) if PREP.exists() else {"parts": []}
+    have = {r["part"] for r in d["parts"] if not r.get("used")}
+    t0 = dt.datetime.fromisoformat(first_iso)
+    for k in range(n):
+        part = cur["part"] + 1 + k
+        if part in have:
+            continue
+        when = (t0 + dt.timedelta(hours=every_h * k)).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        t = M.title(part, season)
+        b = create(tok, t, M.description([{"season": season, "y0": year, "y1": year}], True, prev_id=cur["id"]), when)
+        thumb = M.set_thumbnail(tok, b["id"])
+        call(tok, "POST", "liveBroadcasts/bind", id=b["id"], part="id,contentDetails", streamId=sid)
+        d["parts"].append({"part": part, "id": b["id"], "scheduled": when, "title": t, "thumbnail": bool(thumb)})
+        PREP.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        log(f"事前に Part{part:02d} の枠を作った {b['id']}（予定 {when}・サムネイル {'あり' if thumb else 'なし'}）")
+
+
 def main():
     parts = json.loads(PARTS.read_text(encoding="utf-8")) if PARTS.exists() else {"parts": []}
     if not parts["parts"]:                                       # 最初の枠（12/18 19:36 開始・創世 0 年から）
@@ -104,16 +161,18 @@ def main():
     nxt = {"part": cur["part"] + 1, "season": season, "y0": year, "snap_start": snap, "title": None}
     t = M.title(nxt["part"], season)
     prev_id = parts["parts"][-2]["id"] if len(parts["parts"]) >= 2 else None
-    b = send(tok, "POST", "liveBroadcasts?part=snippet,status,contentDetails", {
-        "snippet": {"title": t, "description": M.description([{"season": season, "y0": year, "y1": year}], True, prev_id=cur["id"]),
-                    "scheduledStartTime": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
-        "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
-        "contentDetails": {"enableAutoStart": False, "enableAutoStop": False, "recordFromStart": True, "enableDvr": True,
-                           "latencyPreference": "low", "monitorStream": {"enableMonitorStream": True, "broadcastStreamDelayMs": 0}}})
+    now_iso = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    desc = M.description([{"season": season, "y0": year, "y1": year}], True, prev_id=cur["id"])
+    b = take_prepared(tok, nxt["part"])
+    if b:                                                        # 事前に作った枠を使う（Studio の縦型の設定が付いている）
+        send(tok, "PUT", "liveBroadcasts?part=snippet", {"id": b["id"], "snippet": {"title": t, "description": desc, "scheduledStartTime": now_iso}})
+        log(f"Part{nxt['part']:02d} は事前に作った枠 {b['id']} を使う（タイトル・説明を今の年で更新）")
+    else:                                                        # 無ければ従来どおりその場で作る（縦型の設定は付かない）
+        b = create(tok, t, desc, now_iso)
+        log(f"Part{nxt['part']:02d} の枠を作った {b['id']}「{t}」")
+        log(f"サムネイル（GPT 制作）: {'設定した' if M.set_thumbnail(tok, b['id']) else '設定できなかった（Studio で設定が必要）'}")
     nxt["id"] = b["id"]
     nxt["title"] = t
-    log(f"Part{nxt['part']:02d} の枠を作った {b['id']}「{t}」")
-    log(f"サムネイル（GPT 制作）: {'設定した' if M.set_thumbnail(tok, b['id']) else '設定できなかった（Studio で設定が必要）'}")
     call(tok, "POST", "liveBroadcasts/bind", id=b["id"], part="id,contentDetails", streamId=sid)
     time.sleep(5)
     call(tok, "POST", "liveBroadcasts/transition", broadcastStatus="testing", id=b["id"], part="status")
@@ -154,4 +213,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) >= 2 and sys.argv[1] == "--prepare":       # 例: --prepare 4 11.75 2026-12-21T22:10:00+09:00
+        prepare(int(sys.argv[2]), float(sys.argv[3]), sys.argv[4])
+    else:
+        main()
