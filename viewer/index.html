@@ -81,7 +81,7 @@
   body.bc #song { display:block; position:absolute; right:10px; top:18px; width:300px; font-size:11px; color:#c9d4e0 !important; background:#0b1016d9; border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); text-align:right; pointer-events:none; }
   body.bc #himari { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; filter:drop-shadow(0 2px 6px #0008); }
   /* ひまり簡易パペット（MUSE_TASK:002）: 呼吸・揺れ（0.5倍、発話中も同じ揺れのみで跳ねない）。部屋背景は使わない */
-  body.bc #himari { transform-origin:50% 92%; animation:himari-idle 4s ease-in-out infinite; }
+  body.bc #himari { transform-origin:50% 92%; animation:himari-idle 4s ease-in-out infinite; will-change:transform; }   /* 合成レイヤーにして揺れで描き直さない */
   @keyframes himari-idle { 0%,100% { transform:rotate(-0.65deg) translateY(0); } 50% { transform:rotate(0.65deg) translateY(-1.5px); } }
   #himari-stamp { display:none; }
   body.bc #himari-stamp.show { display:flex; position:absolute; right:196px; bottom:228px; width:46px; height:46px; border-radius:50%;
@@ -1185,7 +1185,7 @@ let lastDraw = 0;
 const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
   const now = performance.now();
-  if (BC && now - lastDraw < 32) { requestAnimationFrame(frame); return; }    // 配信用は 30fps（録画・送出と同じ。負荷を半分に）
+  if (BC && now - lastDraw < (VT ? 40 : 32)) { requestAnimationFrame(frame); return; }   // 横 30fps・縦 24fps（送出と同じ）    // 配信用は 30fps（録画・送出と同じ。負荷を半分に）
   lastDraw = now;
   frames++; drawn++;
   if (now - fpsAt > 1000) { $("fps").textContent = `${frames} fps`; frames = 0; fpsAt = now; }
