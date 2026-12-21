@@ -113,8 +113,10 @@ def main():
             break
         except (OSError, ValueError, KeyError):
             time.sleep(2)
+    from himari.memory import Memory
+    mem = Memory(Path(a.out) / "memory.sqlite", live)   # 長期記憶（MUSE_TASK:011）: 事件台帳と人物カルテ
     h = Himari(Path(a.out), rosters_fn=rosters, name_fn=name_fn, clock=lambda: time.time() + a.clock_offset, world=world,
-               llm=openai_llm() if a.real else None, voice=aivis_voice if a.real else None)
+               llm=openai_llm() if a.real else None, voice=aivis_voice if a.real else None, memory=mem)
     k = 0
     amb_k, amb_hist = 0, {}
     while True:
@@ -123,6 +125,10 @@ def main():
             h.feed(r["events"])
         except OSError:
             pass                                       # 画面のサーバーが止まっていても続ける（再接続）
+        try:
+            mem.ingest()                               # 記録の続きを取り込む（軽い・失敗しても実況は続ける）
+        except Exception as ex:
+            print("記憶の取り込みに失敗", type(ex).__name__, flush=True)
         inbox = Path(a.out) / "himari_inbox.jsonl"      # 配信の案内（振り返り・次の枠）
         if inbox.exists():
             for ln in inbox.read_text(encoding="utf-8").splitlines():

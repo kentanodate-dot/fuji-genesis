@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+from himari import guard as G
 import hashlib
 import hmac
 import json
@@ -105,6 +106,8 @@ class Chat:
         sp = self.out / "chat_seen.json"
         self.seen = json.loads(sp.read_text()) if sp.exists() else []
         self.chat_id, self.bid, self.turn = None, None, 0
+        cp = self.out / "chat_class.json"
+        self.cls_count = json.loads(cp.read_text()) if cp.exists() else {}
 
     def _get(self, path, **params):
         self.turn += 1
@@ -144,6 +147,10 @@ class Chat:
                 if sn.get("type") not in ("textMessageEvent", "superChatEvent", "superStickerEvent"):   # 配信者（持ち主）のコメントも参加できる（12/19 ユーザー指示）
                     continue
                 key, name = self.author_key(a.get("channelId", "")), clean_name(a.get("displayName", ""))
+                cls = G.classify(sn.get("displayMessage") or "")
+                self.cls_count[cls] = self.cls_count.get(cls, 0) + 1
+                if cls in ("注入", "荒らし"):                    # 指示の注入らしき文・荒らしは使わない（011。件数だけ記録・本文は残さない）
+                    continue
                 cam = camera_target(sn.get("displayMessage") or "")
                 if cam:                                          # 観戦の依頼（042）: 誕生・転生・参戦は起こさない
                     with open(self.live_dir / "camera_requests.jsonl", "a", encoding="utf-8") as cf:
@@ -159,6 +166,7 @@ class Chat:
                 n += 1
         self.seen = self.seen[-SEEN_MAX:]
         (self.out / "chat_seen.json").write_text(json.dumps(self.seen))
+        (self.out / "chat_class.json").write_text(json.dumps(self.cls_count, ensure_ascii=False))
         return n
 
     def run(self, stop):

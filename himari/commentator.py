@@ -23,6 +23,7 @@ import re
 import secrets
 import time
 from pathlib import Path
+from . import guard as G
 
 PERSONA = Path.home() / "services/td-stream/memory/himari.md"     # 既存の人格（読むだけ）
 VOICE = {"engine": "aivis", "speaker": 1878365376, "pitch": -0.15}   # 既存の声（コハク・少し低め。boei3 と同じ）
@@ -171,7 +172,7 @@ def aivis_voice(text: str) -> tuple[bytes, int]:
 
 class Himari:
     def __init__(self, out: Path, llm=None, voice=None, budget_path: Path | None = None, rosters_fn=None, name_fn=None, clock=time.time,
-                 world: str = ""):
+                 world: str = "", memory=None):
         self.out = Path(out)
         self.out.mkdir(parents=True, exist_ok=True)
         self.llm = llm or mock_llm
@@ -195,6 +196,9 @@ class Himari:
         self.inflight = st.get("inflight")             # 話している最中の記録（途中で止まっても重複・欠落しない）
         self.announced = list(st.get("announced", []))  # 配信の案内（同じ案内を二度しない）
         self.lines: list[dict] = []
+        self.memory = memory                           # 長期記憶（MUSE_TASK:011・無ければ使わない）
+        self.recent_texts = list(st.get("recent_texts", []))[-5:]   # 短期記憶: 直近の発話（同じ言い回しを避ける）
+        self.guard_log = dict(st.get("guard_log", {}))  # 出力フィルターで差し替えた理由の数
         self._recover()
 
     # ---------- 永続化 ----------
@@ -218,6 +222,7 @@ class Himari:
         _atomic(self.out / "himari_state.json", {"cursor": self.cursor, "queue": self.queue,
                                                  "recent": {json.dumps(list(k), ensure_ascii=False): v for k, v in self.recent.items()},
                                                  "seen_posts": sorted(self.seen_posts)[-5000:], "lines_n": self.lines_n,
+                                                 "recent_texts": self.recent_texts[-5:], "guard_log": self.guard_log,
                                                  "spoken_persons": self.spoken_persons[-5000:], "latest_t": self.latest_t,
                                                  "inflight": self.inflight, "announced": self.announced[-500:]})
 
@@ -343,6 +348,14 @@ class Himari:
             self.budget.settle(est, 0.0)
             return fallback, f"定型（生成に失敗: {type(ex).__name__}）", {}, 0.0
 
+    def _recall(self, e) -> str | None:
+        if not self.memory:
+            return None
+        try:
+            return self.memory.recall(e)
+        except Exception:                                # 記憶の不具合で実況は止めない
+            return None
+
     @staticmethod
     def safe(text: str, name: str) -> bool:
         """生成文の安全: 名前をそのまま含む・別の名前（「」）を作らない・揶揄や乱暴な言葉がない・長すぎない。"""
@@ -363,9 +376,15 @@ class Himari:
         prompt = (f"富士山から「{name}」（{e.get('species', '')}）が生まれた。名前の音や響きだけに軽くボケて、1 文で迎えて。"
                   "名前の意味・由来・家族・未来の出来事は作らない。名前は変えない。")
         fallback = BIRTH_TEMPLATE.format(name=name, species=e.get("species", ""))
+        if G.INJECT.search(name):                        # 名前に指示の注入らしき文 → 生成に渡さない（011）
+            return fallback, "出生（名前が注入らしいので定型）", {}, 0.0
         text, how, usage, cost = self._generate(prompt, fallback)
         if how == "生成" and not self.safe(text, name):
             return fallback, "出生（生成文が安全でないので定型）", usage, cost   # 名前の改変・揶揄は安全な定型へ（費用は記録する）
+        if how == "生成":
+            why = G.check(text, prompt, self.recent_texts)
+            if why:
+                return fallback, f"出生（出力フィルター: {why}）", usage, cost
         return text, how, usage, cost
 
     def _pop(self):
@@ -438,9 +457,19 @@ class Himari:
             text, how = TEMPLATES["転生"].format(text=e["text"]), "速報（定型）"
         else:
             fallback = TEMPLATES.get(e.get("type"), "{text}").format(text=e["text"])
-            text, how, usage, cost = self._generate(f"事件: {e['text']}\n（この事件の文にある事実だけを使い、1 文で反応して）", fallback)
-            if how == "生成" and (UNSAFE.search(text or "") or len(text or "") > 80):
-                text, how = fallback, "定型（生成文が安全でない）"
+            mem = self._recall(e)
+            recent = self.recent_texts[-3:]
+            prompt = (f"事件: {e['text']}\n" + (f"{mem}\n" if mem else "")
+                      + (f"直近のひまりの発話（同じ言い回しは避けて）: {' / '.join(recent)}\n" if recent else "")
+                      + "（この事件の文" + ("と記憶" if mem else "") + "にある事実だけを使い、1 文で反応して）")
+            text, how, usage, cost = self._generate(prompt, fallback)
+            if how == "生成":
+                why = G.check(text, e["text"] + (mem or ""), self.recent_texts)
+                if why:
+                    self.guard_log[why.split("「")[0].split(" ")[0]] = self.guard_log.get(why.split("「")[0].split(" ")[0], 0) + 1
+                    text, how = fallback, f"定型（出力フィルター: {why}）"
+                elif mem:
+                    how = "生成（記憶つき）"
         pcm, sr = self.voice(text)
         vdir = self.out / "voice"
         vdir.mkdir(exist_ok=True)
@@ -455,6 +484,7 @@ class Himari:
                 "audio": str(vp.relative_to(self.out)), "sample_rate": sr, "duration_s": dur, "cost_yen": round(cost, 4), "usage": usage,
                 "focus": {"x": e.get("x"), "y": e.get("y")} if e.get("x") is not None else None}
         self.lines.append(line)
+        self.recent_texts = (self.recent_texts + [text])[-5:]
         _atomic(self.out / "commentary.json", {"line": line, "budget_spent_yen": round(self.budget.spent(), 4), "month": self.budget.month(),
                                                "budget_broken": self.budget.broken})
         self.lines_n = line_n
