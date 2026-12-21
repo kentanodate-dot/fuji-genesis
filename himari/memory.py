@@ -179,7 +179,10 @@ class Memory:
         if not c:
             return None
         r = self.db.execute("SELECT text, who FROM taught WHERE concept=? ORDER BY RANDOM() LIMIT 1", (c,)).fetchone()   # 教わったことのどれか 1 つ
-        return f"先生（{r[1]}さん）に教わったこと（確かめてはいない）: 「{r[0]}」" if r else None
+        if not r:
+            return None
+        who = r[1] if r[1].endswith("さん") else r[1] + "さん"
+        return f"先生（{who}）に教わったこと（確かめてはいない）: 「{r[0]}」"
 
     def experience_hint(self, text: str) -> tuple[str | None, int]:
         """プロンプトに足す 1 行（経験の段階）と、その概念を見た回数。"""

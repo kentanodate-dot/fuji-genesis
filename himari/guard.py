@@ -29,11 +29,11 @@ def similar(a: str, b: str) -> float:
     return len(x & y) / max(1, min(len(x), len(y)))
 
 
-def check(text: str, facts: str, recent: list[str] | None = None) -> str | None:
+def check(text: str, facts: str, recent: list[str] | None = None, max_len: int = MAX_LEN) -> str | None:
     """問題があれば理由（日本語）、無ければ None。facts は生成に渡した事実の文（事件の文・記憶など）。"""
     if not text or not text.strip():
         return "空"
-    if len(text) > MAX_LEN:
+    if len(text) > max_len:
         return "長すぎる"
     if URL.search(text) or MAIL.search(text) or HANDLE.search(text) or PHONE.search(text):
         return "個人情報・URL らしい文字列"

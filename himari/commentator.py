@@ -421,7 +421,7 @@ class Himari:
         text, how, usage, cost = self._generate(prompt, fallback, "会話")
         self.chat_day["yen"] = self.chat_day.get("yen", 0.0) + cost
         if how == "生成":
-            why = G.check(text, f"{name}{c['text']}{card or ''}", self.recent_texts)
+            why = G.check(text, f"{name}{c['text']}{card or ''}", self.recent_texts, max_len=110)   # 会話は「言い直し＋次の質問」の 2 文まで
             if why:
                 return fallback, f"会話（出力フィルター: {why}）", usage, cost, name
             return text, f"会話（{c['cls']}への返事）", usage, cost, name
