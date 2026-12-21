@@ -115,6 +115,8 @@ def main():
             time.sleep(2)
     from himari.memory import Memory
     mem = Memory(Path(a.out) / "memory.sqlite", live)   # 長期記憶（MUSE_TASK:011）: 事件台帳と人物カルテ
+    from himari.spotlight import Spotlight
+    spot = Spotlight(live)
     h = Himari(Path(a.out), rosters_fn=rosters, name_fn=name_fn, clock=lambda: time.time() + a.clock_offset, world=world,
                llm=openai_llm() if a.real else None, voice=aivis_voice if a.real else None, memory=mem,
                birth_every=BIRTH_EVERY if a.real else 1)
@@ -138,6 +140,12 @@ def main():
                     h.announce(m["text"], m["key"])
                 except (ValueError, KeyError):
                     pass
+        try:
+            intro = spot.step()                        # 注目人物（016）: 切り替えた時はひまりが名前を呼んで紹介
+            if intro and a.real:
+                h.announce(intro, f"spot-{spot.cur.get('id')}-{int(time.time())}")
+        except Exception as ex:
+            print("注目人物の更新に失敗", type(ex).__name__, flush=True)
         last = _read(Path(a.out) / "commentary.json")
         quiet = time.time() - ((last or {}).get("line") or {}).get("t", 0)
         from himari.director import quiet_after

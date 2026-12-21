@@ -100,7 +100,7 @@
   body.bc:not(.vt) #now .k { color:#0b1016; background:#ffd96b; font-size:14px; font-weight:900; padding:1px 6px; border-radius:4px; margin-right:8px; letter-spacing:.04em; }
   body.bc:not(.vt) #ticker { right:auto; width:400px; padding-right:8px; }                         /* 帯にかからない（x 0〜430） */
   body.bc:not(.vt) #dayclock { left:auto; right:25px; }                                             /* 帯の外（右下の空いた所） */
-  body.bc:not(.vt) #flow { top:236px; }
+  body.bc:not(.vt) #flow { top:266px; }
   body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; }
   body.bc:not(.vt) #invite { width:372px; }                                                         /* 枠を含めて帯（405px）に収める */
   /* 縦型（MUSE_TASK:003・?vertical=1・720x1280）: 情報を絞り、文字を大きく */
@@ -123,7 +123,10 @@
   body.bc.vt #cam { left:20px; bottom:250px; font-size:17px; }
   body.bc.vt #bigcard:not([hidden]) { left:50%; top:52%; }
   body.bc.vt #dgscene:not([hidden]) { top:310px; width:680px; height:510px; }
-  #now, #focus, #partner { display:none; }
+  #now, #focus, #partner, #spot { display:none; }
+  body.bc:not(.vt) #spot:not([hidden]) { display:block; position:absolute; left:441px; width:376px; top:228px; padding:4px 12px; border-radius:8px; background:#2a0f22e6;
+    border:1px solid #ff7ab6; color:#fff; font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+  body.bc:not(.vt) #spot .k { color:#ff9ccf; margin-right:6px; }
   body.bc #partner:not([hidden]) { display:block; position:absolute; left:441px; bottom:86px; padding:3px 10px; border-radius:12px; background:#ff7ab6e6;
     color:#fff; font-size:14px; font-weight:700; pointer-events:none; max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   body.bc.vt #partner:not([hidden]) { left:20px; bottom:14px; font-size:18px; max-width:440px; }
@@ -146,6 +149,7 @@
 <div id="story" hidden></div>
 <div id="now"></div>
 <div id="partner" hidden></div>
+<div id="spot" hidden></div>
 <div id="focus" hidden></div>
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
@@ -1161,6 +1165,16 @@ function lifeDiff(a, b) {                                        // 前回 → �
   if (b.titles > a.titles) out.push(`称号 +${b.titles - a.titles}`);
   return out;
 }
+let spot = null;
+async function pollSpot() {                                        // 注目人物（016）: 切り替わったらすぐ密着に入る
+  const d = await getJSON("/data/spotlight.json"); if (!d || !d.id) return;
+  const changed = !spot || spot.id !== d.id || spot.since !== d.since && d.why;
+  spot = d;
+  const el = $("spot");
+  el.innerHTML = `<span class="k">🎯 注目</span>${esc(d.name)}${d.gen ? `（${d.gen}代目）` : ""}${d.goal ? `・目標: ${esc(d.goal)}${d.goal_met ? "（達成）" : ""}` : ""}`;
+  el.hidden = !d.alive;
+  if (changed && d.alive) { lifeAt = -1e9; if (shot && shot.kind !== "life") shot = null; }
+}
 function lifeShot(now) {
   if (!BC || !cur || now - lifeAt < LIFE_EVERY) return null;
   if (lifeDead.length) {                                         // 亡くなった人の振り返り（映す場所は世界の全体）
@@ -1169,8 +1183,9 @@ function lifeShot(now) {
     setTimeout(storyTick, 50);
     return { kind: "life", x: null, y: null, z: ZOOM.all, until: now + 20000, label: `${r.name} さんの生涯` };
   }
-  const ids = [...new Set([...(lifeParts || []).filter((r) => r.alive).map((r) => r.id), ...cur.people.filter((p) => p.hero || (p.titles || []).length).map((p) => p.id)])]
+  let ids = [...new Set([...(lifeParts || []).filter((r) => r.alive).map((r) => r.id), ...cur.people.filter((p) => p.hero || (p.titles || []).length).map((p) => p.id)])]
     .filter((id) => cur.people.some((p) => p.id === id));
+  if (spot && spot.alive && cur.people.some((p) => p.id === spot.id)) { ids = [spot.id]; lifeK = 0; }   // 注目人物（016）がいればその人を追う
   if (!ids.length) return null;
   const id = ids[lifeK++ % ids.length], f = lifeFacts(id); if (!f) return null;
   const prev = lifeSnap[id], ch = prev ? lifeDiff(prev, f) : null;
@@ -1364,7 +1379,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); if (!VT) { vtTick(); setInterval(vtTick, 5000); } if (VT) { $("invite").innerHTML = "💬 コメントすると<br>あなたの名前の人が誕生！<small>① コメント → ② 富士山で誕生 → ③ 死んだら再コメントで転生</small>"; vtTick(); setInterval(vtTick, 5000); } setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); pollSpot(); setInterval(pollSpot, 5000); if (!VT) { vtTick(); setInterval(vtTick, 5000); } if (VT) { $("invite").innerHTML = "💬 コメントすると<br>あなたの名前の人が誕生！<small>① コメント → ② 富士山で誕生 → ③ 死んだら再コメントで転生</small>"; vtTick(); setInterval(vtTick, 5000); } setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>
