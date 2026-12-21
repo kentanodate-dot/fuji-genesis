@@ -241,3 +241,5 @@ if __name__ == "__main__":
         print("切り出した名場面", save())
     elif cmd == "short":
         short(sys.argv[2] if len(sys.argv) > 2 else None, int(sys.argv[3]) if len(sys.argv) > 3 else 3)
+        from tools import shorts_upload                          # 作ったら自動で投稿（12/21 プロデューサー承認・1 日 3 本まで）
+        shorts_upload.run()
