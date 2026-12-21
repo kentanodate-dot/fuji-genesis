@@ -11,9 +11,11 @@ from sim.tech import BIT
 
 
 def run_hours(seed, h):
-    s = Sim(seed)
-    while s.t < h * 3600:
-        s.step()
+    from tests.rules_1220 import rules_1220
+    with rules_1220():                                                  # 12/21 の変更の前の規則（自然にできた国・通貨を前提にするため）
+        s = Sim(seed)
+        while s.t < h * 3600:
+            s.step()
     return s
 
 

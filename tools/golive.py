@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import stat
 import subprocess
 import threading
@@ -51,6 +52,17 @@ def rtmp_url() -> str | None:
     return (env.get("YOUTUBE_RTMP_URL", RTMP_BASE).rstrip("/") + "/" + key) if key else None
 
 
+V_DISP, V_DEBUG, V_W, V_H = ":96", 9231, 720, 1280   # 縦型（MUSE_TASK:003・デュアルストリームの 2 本目）
+V_FPS, V_KBPS = 30, 3000
+
+
+def rtmp_url_vertical() -> str | None:
+    """縦用のストリームキー（env の STREAM_KEY_VERTICAL）。無ければ縦の系統は起動しない。"""
+    env = read_env(KEY_FILE)
+    key = env.get("STREAM_KEY_VERTICAL") or ""
+    return (env.get("YOUTUBE_RTMP_URL", RTMP_BASE).rstrip("/") + "/" + key) if key else None
+
+
 def to_stereo48(pcm: bytes, sr: int) -> np.ndarray:
     """16bit モノラルの声を 48kHz ステレオ（float）にする。"""
     x = np.frombuffer(pcm[: len(pcm) // 2 * 2], np.int16).astype(np.float32) / 32768
@@ -64,6 +76,7 @@ class Voice:
     FFmpeg が起こし直されても（パイプが切れても）開き直して続ける。"""
 
     def __init__(self, himari_dir: Path, fifo: Path, note, song_dir: Path | None = None):
+        self.taps: list[queue.Queue] = []
         self.dir, self.fifo, self.note = himari_dir, fifo, note
         self.song_dir = song_dir or himari_dir           # 曲名（観戦画面のクレジット）を書く所
         self.buf = np.zeros((0, 2), np.float32)
@@ -195,7 +208,16 @@ class Voice:
                         self.gain += (target - self.gain) * 0.15
                         out = out + m * self.gain
                         out = out + rng.normal(0.0, NOISE, out.shape).astype(np.float32)   # 聞こえない雑音（無音で音声のビットレートが 0 にならないように）
-                        f.write((np.clip(out, -1, 1) * 32767).astype(np.int16).tobytes())
+                        pcm = (np.clip(out, -1, 1) * 32767).astype(np.int16).tobytes()
+                        f.write(pcm)
+                        for q in self.taps:                              # 縦型にも同じ音（詰まったら古い分を捨てる。横は待たせない）
+                            try:
+                                q.put_nowait(pcm)
+                            except queue.Full:
+                                try:
+                                    q.get_nowait(); q.put_nowait(pcm)
+                                except (queue.Empty, queue.Full):
+                                    pass
                         t += CHUNK_S
                         time.sleep(max(0.0, t - time.monotonic()))
             except (BrokenPipeError, OSError) as ex:
@@ -220,6 +242,11 @@ class Live(LR.Run):
         super().__init__(a)
         self.rtmp = None if os.environ.get("FG_NO_RTMP") == "1" else rtmp_url()   # 試験: 手元の録画だけ
         self.fifo = self.out / "voice.fifo"
+        no_v = os.environ.get("FG_NO_VERTICAL") == "1"
+        self.v_rtmp = None if os.environ.get("FG_NO_RTMP") == "1" else rtmp_url_vertical()
+        self.v_on = not no_v and (self.v_rtmp is not None or os.environ.get("FG_VERTICAL_REC") == "1")   # 試験: 縦を手元に録画だけ
+        self.v_fifo = self.out / "voice_v.fifo"
+        self.v_next = 0.0
 
     def start_live(self, resume=False):
         cmd = [LR.PY, "-m", "sim.live", "--seed", str(self.a.seed), "--out", str(self.out / "live")]
@@ -255,6 +282,10 @@ class Live(LR.Run):
         """監督の 5 秒ごとの監視に、YouTube（RTMP）の接続の確認を足す（12/20 04:02 に接続だけ切れて 18 分止まった対策）。
         FFmpeg は接続が切れても録画を続ける（tee の onfail=ignore）ので、プロセスの生死では気づけない。20 秒以上 1935 番の接続が無ければつなぎ直す。"""
         super().watch()
+        try:
+            self.watch_vertical()
+        except Exception as ex:                                  # 縦の監視の不具合で横を止めない
+            self.note(f"縦型: 監視の例外 {type(ex).__name__}: {ex}")
         if not self.rtmp or not self.alive("ffmpeg"):
             return
         n_fix = getattr(self, "_aspect_n", 0)
@@ -294,6 +325,89 @@ class Live(LR.Run):
             self.chat = Chat(self.out, self.live_dir, self.note)
             threading.Thread(target=self.chat.run, args=(self.voice.stop,), daemon=True).start()
         self.note(f"送出先: {'YouTube（RTMP）＋手元の録画' if self.rtmp else '手元の録画だけ（配信キーが無い）'}")
+        try:
+            self.start_vertical()
+        except Exception as ex:                                # 縦の失敗で横の配信は止めない
+            self.note(f"縦型: 起動できなかった（{type(ex).__name__}: {ex}）")
+
+    # ---------- 縦型（MUSE_TASK:003） ----------
+    def start_vertical(self):
+        if not self.v_on:
+            self.note("縦型: 起動しない（STREAM_KEY_VERTICAL が無い、または FG_NO_VERTICAL=1）")
+            return
+        if not self.v_fifo.exists():
+            os.mkfifo(self.v_fifo)
+        self.v_q = queue.Queue(maxsize=50)                     # 約 1 秒分
+        self.voice.taps.append(self.v_q)
+        threading.Thread(target=self._v_audio, daemon=True).start()
+        self._v_xvfb()
+        self._v_chrome()
+        time.sleep(5)
+        self._v_ffmpeg()
+        self.note(f"縦型: {'YouTube（2 本目のキー）へ送出' if self.v_rtmp else '手元に録画だけ（試験）'}")
+
+    def _v_audio(self):
+        while not self.voice.stop.is_set():
+            try:
+                with open(self.v_fifo, "wb", buffering=0) as f:   # 縦の FFmpeg が開くまで待つ（横には影響しない）
+                    while True:                                   # 開いた時は溜まった古い音を捨てる
+                        try:
+                            self.v_q.get_nowait()
+                        except queue.Empty:
+                            break
+                    while not self.voice.stop.is_set():
+                        try:
+                            f.write(self.v_q.get(timeout=1.0))
+                        except queue.Empty:
+                            continue
+            except (BrokenPipeError, OSError):
+                time.sleep(0.5)
+
+    def _v_xvfb(self):
+        self.procs["xvfb_v"] = subprocess.Popen(["Xvfb", V_DISP, "-screen", "0", f"{V_W}x{V_H}x24", "-nolisten", "tcp"], stdout=subprocess.DEVNULL,
+                                                stderr=subprocess.DEVNULL, start_new_session=True)
+        time.sleep(1)
+
+    def _v_chrome(self):
+        url = f"http://127.0.0.1:{self.port}/?hb=1&vertical=1"
+        self.start("chrome_v", [self.a.chrome or str(LR.CHROME[-1]), "--no-sandbox", "--kiosk", f"--window-size={V_W},{V_H}", "--window-position=0,0",
+                                f"--user-data-dir={self.out / 'chrome_v'}", "--disable-dev-shm-usage", "--no-first-run", "--enable-unsafe-swiftshader",
+                                "--test-type", "--disable-infobars", "--lang=ja", "--disable-translate", "--disable-features=Translate,TranslateUI",
+                                "--autoplay-policy=no-user-gesture-required",
+                                f"--remote-debugging-port={V_DEBUG}", "--remote-debugging-address=127.0.0.1", url], env={**os.environ, "DISPLAY": V_DISP})
+
+    def _v_ffmpeg(self):
+        if self.v_rtmp:
+            dest = ["-f", "flv", self.v_rtmp]
+        else:
+            rec = self.out / "rec_v"
+            rec.mkdir(exist_ok=True)
+            dest = ["-f", "segment", "-segment_time", str(LR.SEG_S), "-reset_timestamps", "1", str(rec / "seg_%04d.mp4")]
+        self.start("ffmpeg_v", ["ffmpeg", "-v", "error", "-y",
+                                "-thread_queue_size", "1024", "-f", "s16le", "-ar", str(OUT_SR), "-ac", "2", "-i", str(self.v_fifo),
+                                "-thread_queue_size", "1024", "-f", "x11grab", "-draw_mouse", "0", "-framerate", str(V_FPS), "-video_size", f"{V_W}x{V_H}",
+                                "-i", V_DISP, "-map", "1:v", "-map", "0:a", "-fps_mode", "cfr", "-r", str(V_FPS),
+                                "-vf", "setsar=1", "-aspect", "9:16",
+                                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
+                                "-b:v", f"{V_KBPS}k", "-maxrate", f"{V_KBPS}k", "-bufsize", f"{V_KBPS * 2}k", "-g", str(V_FPS * 2),
+                                "-c:a", "aac", "-b:a", "128k", "-ar", str(OUT_SR)] + dest)
+
+    def watch_vertical(self):
+        """縦の系統だけを見て、止まっていたら起こし直す（60 秒に 1 回まで。横には触らない）。"""
+        if not self.v_on or not hasattr(self, "v_q") or time.time() < self.v_next:
+            return
+        for name, fn in (("xvfb_v", self._v_xvfb), ("chrome_v", self._v_chrome), ("ffmpeg_v", self._v_ffmpeg)):
+            if not self.alive(name):
+                self.v_next = time.time() + 60
+                self.note(f"縦型: {name} が止まっていた → 起こし直す")
+                if name == "xvfb_v":
+                    self.stop("chrome_v"); self.stop("ffmpeg_v")
+                    fn(); self._v_chrome(); time.sleep(5); self._v_ffmpeg()
+                elif name == "chrome_v":
+                    fn()
+                else:
+                    fn()
+                return
 
 
 def main():

@@ -109,8 +109,8 @@ class Run:
         p = self.procs.get(name)
         if p is None:
             return
-        if name in ("ffmpeg", "live") and p.poll() is None:
-            p.send_signal(signal.SIGINT if name == "ffmpeg" else signal.SIGTERM)
+        if (name == "live" or name.startswith("ffmpeg")) and p.poll() is None:
+            p.send_signal(signal.SIGINT if name.startswith("ffmpeg") else signal.SIGTERM)
             try:
                 p.wait(timeout=30)
                 return
