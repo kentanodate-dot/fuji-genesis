@@ -460,7 +460,7 @@ function rigDraw(now, rot, open, blinking) {
 }
 // ---- 喋りパターン動画（020・試作）: ?talk=1 の時だけ。白背景を抜いた透明つき WebM（tools/talk_alpha.py）。黙っている時は待機、
 //      話している時は感情に合った喋りの動画をループ。切り替えは 0.18 秒のフェード。見えていない動画は止めて CPU を使わない
-const VID = BC && QS.get("talk") === "1", VID_DIR = "/chr/talk020w/";
+const VID = BC && QS.get("talk") !== "0" && QS.get("rig") !== "1", VID_DIR = "/chr/talk020w/";   // 12/22 プロデューサー決定: 020 を既定に（?talk=0 で 018）
 const VID_OF = { normal: "normal_talk", happy: "happy_talk", surprised: "surprised_talk", sad: "sad_talk", thinking: "thinking_talk", angry: "normal_talk" };
 const vid = { talking: null, cur: "" };
 if (VID) {
