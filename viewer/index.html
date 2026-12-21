@@ -432,6 +432,7 @@ const cardQ = []; let cardUntil = 0;
 function cardPush(e) { if (cardQ.length < 6) cardQ.push(e); }
 function cardHtml(e) {
   const n = esc(e.name || "");
+  if (e.type === "結婚" && !e.name) return ["#ff9ccf", "💍 結婚", esc((e.text || "").replace(/（.*$/, "")), esc(((e.text || "").match(/（(.+)）/) || [, "おめでとう！"])[1]), 8];   // 一般の人の結婚（同性・複数の配偶者。040）
   if (e.type === "結婚") return ["#ff9ccf", "💍 結婚", `${n} さん × ${esc(e.partner || "")}`, "おめでとう！", 10];
   if (e.type === "出産") return ["#ff9ccf", "👶 誕生", `${n} さんに子ども`, `「${esc(e.child || "")}」が生まれた${e.partner ? `（相手: ${esc(e.partner)}）` : ""}`, 10];
   if (["就職", "転職", "昇進"].includes(e.type)) return ["#ffe066", e.type === "昇進" ? "⭐ 昇進" : "🛠 " + e.type, `${n} さん`, `${esc(e.before || "なし")} → ${esc(e.job || "")}`, 9];

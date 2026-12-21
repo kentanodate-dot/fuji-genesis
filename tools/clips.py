@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import subprocess
 import sys
 import time
@@ -29,14 +30,26 @@ SCORE = {"結婚": 6, "訃報": 5, "参戦": 5, "出産": 4, "昇進": 4, "出�
 JST = dt.timezone(dt.timedelta(hours=9))
 
 
+BIG = [("戦争", re.compile(r"宣戦|戦争が始まった"), 7), ("建国", re.compile(r"が建国された"), 7), ("攻略", re.compile(r"完全に攻略された"), 7),
+       ("英雄", re.compile(r"英雄と認められた"), 5), ("英雄の死", re.compile(r"英雄.*亡くな|亡くな.*英雄"), 7)]   # MUSE_TASK:008: 実際の事件の文から
+
+
+def kind_of(e) -> str | None:
+    for k, rx, _ in BIG:
+        if rx.search(e.get("text", "")):
+            return k
+    return None
+
+
 def is_scene(e) -> bool:
     if e.get("type") == "出生":
         return e.get("name_source") == "コメント"
-    return e.get("type") in SCORE or e.get("level", 1) >= 3
+    return e.get("type") in SCORE or e.get("level", 1) >= 3 or kind_of(e) is not None
 
 
 def score(e) -> int:
-    return SCORE.get(e.get("type"), 0) + (3 if e.get("level", 1) >= 3 else 0)
+    k = kind_of(e)
+    return max(SCORE.get(e.get("type"), 0), next((v for kk, _, v in BIG if kk == k), 0)) + (3 if e.get("level", 1) >= 3 else 0)
 
 
 def metrics():
@@ -113,7 +126,73 @@ def wrap(s: str, n: int) -> str:
     return "\n".join(s[k:k + n] for k in range(0, len(s), n))
 
 
-def short(day: str | None = None):
+BAND_FROM = dt.datetime(2026, 12, 21, 17, 58, tzinfo=JST).timestamp()   # この時刻からの録画は中央帯（x=437〜843）にひまり・字幕・参加案内がある（MUSE_TASK:007）
+HEADS = {"結婚": "コメントした人が結婚！", "訃報": "コメントした人の生涯", "参戦": "コメントした人が戦った！", "出産": "コメントした人に子ども！",
+         "昇進": "コメントした人が昇進！", "出生": "コメントで異世界に誕生！", "戦争": "戦争が始まった！", "建国": "新しい国ができた！",
+         "攻略": "ダンジョン完全攻略！", "英雄": "英雄が生まれた！", "英雄の死": "英雄が亡くなった…"}
+
+
+NPC_HEADS = {"結婚": "結婚！", "出産": "子どもが生まれた！", "訃報": "生涯を終えた", "昇進": "昇進！", "参戦": "戦いへ！"}
+
+
+def head_of(e) -> str:
+    """見出し: コメントした人の出来事（文に「〜」さん）だけ「コメントした人が…」。それ以外は事件の種類から。"""
+    k = kind_of(e)
+    if k:
+        return HEADS[k]
+    viewer = "さん" in e.get("text", "") and "「" in e.get("text", "") or e.get("name_source") == "コメント"
+    return HEADS.get(e["type"], "富士創世記の名場面") if viewer else NPC_HEADS.get(e["type"], "富士創世記の名場面")
+
+
+def render(c: dict, out: Path, live_url: str) -> tuple[bool, float]:
+    """縦 720x1280・約 40 秒のショート（MUSE_TASK:008）。冒頭 2.5 秒は大きな見出し、ずっと小さな見出しと事件の文、最後の 4 秒は参加の案内。
+    中央帯の録画はそのまま縦に（ひまり・字幕入り）、それより前の録画はぼかした背景の上に横の画面全体。音はひまりの声と BGM（録画のまま）。"""
+    e = c["event"]
+    src = CLIPS / f"{e['id']}.mp4"
+    head = head_of(e)
+    year = int(e["t"] / 360)
+    dur = PRE_S + POST_S
+    txt = out.with_suffix(".txt")
+    txt.write_text(wrap(e["text"], 15), encoding="utf-8")
+    if c["wall"] >= BAND_FROM:
+        base = "[0:v]crop=405:720:437:0,scale=720:1280:flags=lanczos[v0];"
+    else:
+        base = ("[0:v]crop=960:720:0:0,split[a][b];[a]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=20:2,eq=brightness=-0.25[bg];"
+                "[b]scale=720:-2[fg];[bg][fg]overlay=0:(H-h)/2[v0];")
+    F = f"fontfile={FONT}"
+    band = c["wall"] >= BAND_FROM
+    if band:                                                     # 中央帯: 上の参加案内（y 82〜330）を見出しの帯で隠し、事件の文もそこに。下のひまり・字幕は見せる
+        vf = (base + "[v0]"
+              f"drawbox=x=0:y=0:w=iw:h=340:color=#0b1016@0.93:t=fill,"
+              f"drawtext={F}:text='{esc_dt(head)}':fontsize=56:fontcolor=#ffe27a:borderw=5:bordercolor=#0b1016:x=(w-tw)/2:y=50,"
+              f"drawtext={F}:text='{esc_dt(f'富士創世記・創世{year}年')}':fontsize=30:fontcolor=#c9d4e0:x=(w-tw)/2:y=128,"
+              f"drawtext={F}:textfile={txt}:fontsize=36:line_spacing=10:fontcolor=white:x=(w-tw)/2:y=185,"
+              f"drawbox=x=0:y=340:w=iw:h=ih-340:color=#0b1016@0.5:t=fill:enable='lt(t,2.5)',"
+              f"drawtext={F}:text='{esc_dt(head)}':fontsize=72:fontcolor=#ffe27a:borderw=7:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)+20:enable='lt(t,2.5)',")
+    else:
+        vf = (base + "[v0]"
+          f"drawbox=x=0:y=0:w=iw:h=150:color=#0b1016@0.75:t=fill,"
+          f"drawtext={F}:text='{esc_dt(head)}':fontsize=50:fontcolor=#ffe27a:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=28:enable='gte(t,2.5)',"
+          f"drawtext={F}:text='{esc_dt(f'富士創世記・創世{year}年')}':fontsize=30:fontcolor=white:borderw=3:bordercolor=#0b1016:x=(w-tw)/2:y=98:enable='gte(t,2.5)',"
+          f"drawbox=x=0:y=0:w=iw:h=ih:color=#0b1016@0.55:t=fill:enable='lt(t,2.5)',"
+          f"drawtext={F}:text='{esc_dt(head)}':fontsize=64:fontcolor=#ffe27a:borderw=6:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)-150:enable='lt(t,2.5)',"
+          f"drawtext={F}:textfile={txt}:fontsize=40:line_spacing=10:fontcolor=white:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)-40:enable='lt(t,2.5)',"
+          f"drawtext={F}:textfile={txt}:fontsize=34:line_spacing=8:fontcolor=white:borderw=4:bordercolor=#0b1016:box=1:boxcolor=#0b1016@0.6:boxborderw=12:"
+          f"x=(w-tw)/2:y=h-250:enable='between(t,2.5,{dur - 4:.1f})',")
+    vf += (f"drawbox=x=0:y=0:w=iw:h=ih:color=#0b1016@0.7:t=fill:enable='gte(t,{dur - 4:.1f})',"
+          f"drawtext={F}:text='{esc_dt('ライブでコメントすると')}':fontsize=48:fontcolor=white:borderw=5:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)-130:enable='gte(t,{dur - 4:.1f})',"
+          f"drawtext={F}:text='{esc_dt('あなたの名前の人が誕生！')}':fontsize=54:fontcolor=#ff9ccf:borderw=5:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)-60:enable='gte(t,{dur - 4:.1f})',"
+          f"drawtext={F}:text='{esc_dt('富士創世記 24時間ライブ配信中')}':fontsize=38:fontcolor=#ffe27a:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)+40:enable='gte(t,{dur - 4:.1f})',"
+          f"drawtext={F}:text='{esc_dt('チャンネルのライブへ ▶')}':fontsize=34:fontcolor=white:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)+100:enable='gte(t,{dur - 4:.1f})'")
+    t0 = time.time()
+    r = subprocess.run(["nice", "-n", "19", "ffmpeg", "-v", "error", "-y", "-i", str(src), "-filter_complex", vf, "-t", f"{dur:.1f}",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-threads", "1", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-b:a", "160k", "-r", "30", "-movflags", "+faststart", str(out)])
+    return r.returncode == 0, round(time.time() - t0, 1)
+
+
+def short(day: str | None = None, n: int = 3):
+    """その日の名場面から点数の高い順に n 本（同じ種類は 1 本まで）。投稿はしない（タイトル・説明・タグの案を .json に）。"""
     day = day or dt.datetime.now(JST).strftime("%Y-%m-%d")
     SHORTS.mkdir(parents=True, exist_ok=True)
     cands = []
@@ -123,38 +202,37 @@ def short(day: str | None = None):
             cands.append(c)
     if not cands:
         print("今日の名場面がまだない")
-        return None
-    c = max(cands, key=lambda c: (c["score"], c["wall"]))
-    e = c["event"]
-    src = CLIPS / f"{e['id']}.mp4"
-    out = SHORTS / f"{day}_{e['id']}.mp4"
-    head = {"結婚": "コメントした人が結婚！", "訃報": "コメントした人の生涯", "参戦": "コメントした人が戦った！", "出産": "コメントした人に子ども！",
-            "昇進": "コメントした人が昇進！", "出生": "コメントで異世界に誕生！"}.get(e["type"], "富士創世記の名場面")
-    year = int(e["t"] / 360)
-    txt = SHORTS / f"{day}_{e['id']}.txt"
-    txt.write_text(wrap(e["text"], 14), encoding="utf-8")
-    vf = ("[0:v]crop=960:720:0:0,split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=24:2,eq=brightness=-0.25[bg];"
-          "[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2,"
-          f"drawtext=fontfile={FONT}:text='{esc_dt(head)}':fontsize=76:fontcolor=#ffe27a:borderw=6:bordercolor=#0b1016:x=(w-tw)/2:y=170,"
-          f"drawtext=fontfile={FONT}:text='{esc_dt(f'富士創世記・創世{year}年')}':fontsize=44:fontcolor=white:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=280,"
-          f"drawtext=fontfile={FONT}:textfile={txt}:fontsize=58:line_spacing=14:fontcolor=white:borderw=5:bordercolor=#0b1016:x=(w-tw)/2:y=1440,"
-          f"drawtext=fontfile={FONT}:text='{esc_dt('ライブでコメントすると あなたも誕生！')}':fontsize=44:fontcolor=#ff9ccf:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=1760")
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-filter_complex", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-r", "30", str(out)])
-    if r.returncode != 0:
-        print("作成に失敗")
-        return None
+        return []
     parts = json.loads((OUT / "yt_parts.json").read_text(encoding="utf-8"))["parts"]
     live_url = f"https://www.youtube.com/watch?v={parts[-1]['id']}" if parts else ""
-    meta = {"video": str(out), "event_id": e["id"], "event": e["text"], "wall": c["wall"], "status": "候補（未投稿・承認待ち）",
-            "title": f"{head}｜{e['text'][:40]} #富士創世記 #Shorts",
-            "description": (f"{e['text']}（創世{year}年）\nAIが動かす異世界のライブで、コメントするとあなたの名前のキャラクターが誕生します。\n"
-                            f"ライブ: {live_url}\n\nBGM: Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\n"
-                            "http://creativecommons.org/licenses/by/4.0/"),
-            "tags": ["富士創世記", "AIシミュレーション", "視聴者参加型", "異世界", "Shorts"]}
-    (SHORTS / f"{day}_{e['id']}.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(out)
-    return meta
+    done, kinds = [], set()
+    for c in sorted(cands, key=lambda c: (-score(c["event"]), -c["wall"])):
+        e = c["event"]
+        k = kind_of(e) or e["type"]
+        out = SHORTS / f"{day}_{e['id']}.mp4"
+        if k in kinds or len(done) >= n:
+            continue
+        kinds.add(k)
+        if out.exists() and out.with_suffix(".json").exists():
+            done.append(json.loads(out.with_suffix(".json").read_text(encoding="utf-8")))
+            continue
+        ok, sec = render(c, out, live_url)
+        if not ok:
+            print("作成に失敗", e["id"])
+            continue
+        head = head_of(e)
+        year = int(e["t"] / 360)
+        meta = {"video": str(out), "event_id": e["id"], "event": e["text"], "kind": k, "wall": c["wall"], "status": "候補（未投稿・承認待ち）",
+                "render_s": sec, "layout": "中央帯" if c["wall"] >= BAND_FROM else "全体＋ぼかし",
+                "title": f"{head}｜{e['text'][:40]} #富士創世記 #Shorts",
+                "description": (f"{e['text']}（創世{year}年・実際の記録）\nAIが動かす異世界のライブで、コメントするとあなたの名前のキャラクターが誕生します。\n"
+                                f"ライブ: {live_url}\n\nBGM: Kevin MacLeod (incompetech.com)\nLicensed under Creative Commons: By Attribution 4.0 License\n"
+                                "http://creativecommons.org/licenses/by/4.0/"),
+                "tags": ["富士創世記", "AIシミュレーション", "視聴者参加型", "異世界", "Shorts", head.rstrip("！…")]}
+        out.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(out, f"{sec} 秒")
+        done.append(meta)
+    return done
 
 
 if __name__ == "__main__":
@@ -162,4 +240,4 @@ if __name__ == "__main__":
     if cmd == "save":
         print("切り出した名場面", save())
     elif cmd == "short":
-        short(sys.argv[2] if len(sys.argv) > 2 else None)
+        short(sys.argv[2] if len(sys.argv) > 2 else None, int(sys.argv[3]) if len(sys.argv) > 3 else 3)
