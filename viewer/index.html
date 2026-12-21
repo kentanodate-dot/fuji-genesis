@@ -409,42 +409,48 @@ function puppetTick() {
   setChr(blinking && CHR.blink ? "blink" : open ? pup.talk : himariFace);
   img.style.transform = `translateY(${ty.toFixed(2)}px) rotate(${rot.toFixed(3)}deg)`;
 }
-// ---- Live2D 風のパーツ合成（019・試作）: ?rig=1 の時だけ。GPT のパーツ 21 枚（270x300・同じ座標）を重ねて、頭の傾き・髪の遅れ・視線・
-//      まばたき（半目→閉じ→半目）・口の 3 段階（音量）・感情（眉・半目・頬・口）で動かす。018 の音量・揺れ・まばたきの時刻をそのまま使う
-const RIG = BC && QS.get("rig") === "1";
-const RIG_PARTS = ["hair_back", "face", "body", "nose", "cheeks", "brows", "brows_sad", "brows_angry", "eyes_center", "eyes_left", "eyes_right", "eyes_half", "eyes_closed",
-  "mouth_closed", "mouth_half", "mouth_open", "mouth_sad", "mouth_surprised", "glasses", "hair_front", "accessory"];
+// ---- Live2D 風のパーツ合成（019 v2・試作）: ?rig=1 の時だけ。GPT が元の normal.png から画素のまま切り出した部品（rig019_v2・合成は元の絵と一致）。
+//      頭の部品は全部同じ角度で回す（継ぎ目を出さない）・髪と飾りの遅れは ±0.2 度まで・感情ごとに口 3 段階（音量）・目・眉（manifest の対応表）
+const RIG = BC && QS.get("rig") === "1", RIG_DIR = "/chr/rig019_v2/";
+const RIG_MOUTH = { normal: ["mouth_closed", "mouth_half", "mouth_open"], happy: ["mouth_happy", "mouth_open", "mouth_happy_open"], sad: ["mouth_sad", "mouth_half", "mouth_sad_open"],
+  angry: ["mouth_angry", "mouth_half", "mouth_angry_open"], thinking: ["mouth_thinking", "mouth_half", "mouth_thinking_open"], surprised: ["mouth_surprised", "mouth_open", "mouth_surprised_open"] };
+const RIG_EYES = { normal: "eyes_center", happy: "eyes_happy", sad: "eyes_sad", angry: "eyes_angry", thinking: "eyes_thinking", surprised: "eyes_surprised" };
+const RIG_BROWS = { normal: "brows", happy: "brows", sad: "brows_sad", angry: "brows_angry", thinking: "brows_thinking", surprised: "brows_surprised" };
+const RIG_PARTS = [...new Set(["hair_back", "face", "body", "nose", "cheeks", "glasses", "hair_front", "accessory", "eyes_half", "eyes_closed", "eyes_left", "eyes_right",
+  ...Object.values(RIG_MOUTH).flat(), ...Object.values(RIG_EYES), ...Object.values(RIG_BROWS)])];
 const rigImg = {}; let rigReady = false;
-const rig = { hair: 0, hairV: 0, gaze: "eyes_center", gazeUntil: 0, nextGaze: performance.now() + 5000, prevRot: 0 };
+const rig = { hair: 0, hairV: 0, gaze: null, gazeUntil: 0, nextGaze: performance.now() + 5000, drawnAt: 0 };
 if (RIG) {
   let n = 0;
-  for (const k of RIG_PARTS) { const im = new Image(); im.onload = () => { if (++n === RIG_PARTS.length) { rigReady = true; $("himari").hidden = true; $("himari-rig").hidden = false; } }; im.src = `/chr/rig019/${k}.png`; rigImg[k] = im; }
+  for (const k of RIG_PARTS) { const im = new Image(); im.onload = () => { if (++n === RIG_PARTS.length) { rigReady = true; $("himari").hidden = true; $("himari-rig").hidden = false; } }; im.src = RIG_DIR + k + ".png"; rigImg[k] = im; }
 }
 function rigDraw(now, rot, open, blinking) {
   const cv2 = $("himari-rig"), g = cv2.getContext("2d");
   g.clearRect(0, 0, 270, 300);
-  const face = himariFace, sm = pup.sm;
-  rig.hairV += ((rot - rig.hair) * 0.18 - rig.hairV) * 0.35; rig.hair += rig.hairV;          // 髪は頭の傾きに少し遅れてついてくる（ばね）
-  if (now > rig.nextGaze && !himariTalking) {                                                // ときどき視線を左右へ
+  const emo = RIG_MOUTH[himariFace] ? himariFace : "normal", sm = pup.sm;
+  rig.hairV += ((rot - rig.hair) * 0.18 - rig.hairV) * 0.35; rig.hair += rig.hairV;            // 髪のばね（遅れ）
+  const lag = Math.max(-0.2, Math.min(0.2, (rig.hair - rot) * 2));                               // 髪・飾りの相対の揺れは ±0.2 度まで
+  if (now > rig.nextGaze && !himariTalking && emo === "normal") {                                // 普通の顔で黙っている時、ときどき左右を見る
     rig.gaze = Math.random() < 0.5 ? "eyes_left" : "eyes_right"; rig.gazeUntil = now + 600 + Math.random() * 900; rig.nextGaze = now + 4000 + Math.random() * 6000;
   }
-  if (now > rig.gazeUntil) rig.gaze = "eyes_center";
-  const bt = now - (pup.blinkUntil - 120);                                                     // まばたき: 半目→閉じ→半目
-  let eyes = face === "sad" ? "eyes_half" : rig.gaze;
-  if (blinking) eyes = bt < 35 || bt > 85 ? "eyes_half" : "eyes_closed";
-  const brows = face === "sad" ? "brows_sad" : face === "angry" ? "brows_angry" : "brows";
-  let mouth = open ? (sm > 0.45 ? "mouth_open" : "mouth_half") : (face === "sad" ? "mouth_sad" : face === "surprised" ? "mouth_surprised" : face === "happy" ? "mouth_half" : "mouth_closed");
-  if (himariTalking && !open) mouth = "mouth_closed";
-  const P = (k, ang, px, py) => { const im = rigImg[k]; if (!im) return; if (!ang) { g.drawImage(im, 0, 0); return; }
-    g.save(); g.translate(px, py); g.rotate(ang * Math.PI / 180); g.translate(-px, -py); g.drawImage(im, 0, 0); g.restore(); };
-  const head = rot * 1.6;                                                                        // 頭は体より少し大きく傾く（全体の回転は 018 の 0.5 倍の範囲）
-  P("hair_back", head * 0.8 + rig.hair * 1.2, 141, 30);
-  P("body", rot * 0.4, 135, 281);
-  g.save(); g.translate(147, 193); g.rotate(head * Math.PI / 180); g.translate(-147, -193);         // 頭のグループ
-  for (const k of ["face", "nose", ...(face === "happy" ? ["cheeks"] : []), brows, eyes, mouth, "glasses"]) g.drawImage(rigImg[k], 0, 0);
+  if (now > rig.gazeUntil) rig.gaze = null;
+  let eyes = rig.gaze || (emo === "happy" && himariTalking ? "eyes_center" : RIG_EYES[emo]);    // 話している時の笑顔は目を開けたまま
+  if (blinking) { const bt = now - (pup.blinkUntil - 120); eyes = bt < 35 || bt > 85 ? "eyes_half" : "eyes_closed"; }   // 半目→閉じ→半目
+  const lvl = !himariTalking || !open ? 0 : sm > 0.45 ? 2 : 1;                                   // 口 3 段階（音量）
+  const mouth = RIG_MOUTH[emo][lvl];
+  const head = rot;                                                                               // 頭の部品は全部同じ角度
+  g.save(); g.translate(147, 193); g.rotate(head * Math.PI / 180); g.translate(-147, -193);
+  const L = (k, extra, px, py) => { if (!extra) { g.drawImage(rigImg[k], 0, 0); return; }
+    g.save(); g.translate(px, py); g.rotate(extra * Math.PI / 180); g.translate(-px, -py); g.drawImage(rigImg[k], 0, 0); g.restore(); };
+  L("hair_back", lag * 0.6, 141, 30);
+  g.drawImage(rigImg.face, 0, 0);
   g.restore();
-  P("hair_front", head + rig.hair * 0.8, 146, 32);
-  P("accessory", head + rig.hair * 1.5, 65, 55);
+  g.drawImage(rigImg.body, 0, 0);                                                                 // 体は動かさない（首の継ぎ目を出さない）
+  g.save(); g.translate(147, 193); g.rotate(head * Math.PI / 180); g.translate(-147, -193);
+  for (const k of ["nose", ...(emo === "happy" ? ["cheeks"] : []), RIG_BROWS[emo], eyes, mouth, "glasses"]) g.drawImage(rigImg[k], 0, 0);
+  L("hair_front", lag, 146, 32);
+  L("accessory", lag * 1.0, 65, 55);
+  g.restore();
 }
 if (BC) setInterval(puppetTick, 33);
 // ---- NEWS のテロップ（017）: 全文を右から左へ読める速さで流す。流し終わったら次へ。S は繰り返す
