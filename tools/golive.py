@@ -31,6 +31,8 @@ OPENAI_FILE = Path.home() / ".config/td-stream/secret.env"
 RTMP_BASE = "rtmp://a.rtmp.youtube.com/live2"
 OUT_SR = 48000
 CHUNK_S = 0.02
+SE_GAIN = 0.16                                          # 効果音の大きさ（声は最大 1・BGM は MUSIC_GAIN）
+SE_GAP = 4.0                                            # 効果音の最短の間隔（秒）
 ASPECT_FIX_S = (60, 300)   # 起動から何秒後に送出をつなぎ直すか（黒帯の対策）
 RTMP_LOST_S = 20           # YouTube への接続がこの秒数切れていたら送出をつなぎ直す
 BGM_DIR = Path(__file__).resolve().parent.parent / "data/bgm"   # Kevin MacLeod（incompetech.com・CC BY 4.0。以前の配信と同じ曲）
@@ -85,6 +87,7 @@ class Voice:
         self.stop = threading.Event()
         self.music = np.zeros((0, 2), np.float32)
         self.special = np.zeros((0, 2), np.float32)         # 結婚式の曲（流している間は通常の BGM を止めておく）
+        self.sfx = np.zeros((0, 2), np.float32)             # 効果音（MUSE_TASK:009）
         self.ngain = 1.0                                     # 通常の BGM のフェード（結婚式の曲の前後）
         self.gain = MUSIC_GAIN
         self.song = None
@@ -116,6 +119,38 @@ class Voice:
             with self.lock:
                 self.special = np.concatenate([pre, x])
             self.note("結婚式の曲を流す（結婚の事件）")
+
+    def sfx_watch(self, events: Path):
+        """実際の事件に合わせて効果音を鳴らす（MUSE_TASK:009）。同時に起きたら 1 つだけ・前の効果音から SE_GAP 秒は鳴らさない。起動前の事件は鳴らさない。"""
+        from tools import sfx as SFX
+        bank = SFX.build()
+        pos = events.stat().st_size if events.exists() else 0
+        last = 0.0
+        while not self.stop.is_set():
+            time.sleep(1)
+            try:
+                size = events.stat().st_size
+                if size < pos:
+                    pos = 0
+                with open(events, "rb") as f:
+                    f.seek(pos)
+                    chunk = f.read()
+                cut = chunk.rfind(b"\n") + 1
+                pos += cut
+                lines = chunk[:cut].decode("utf-8", "replace").splitlines()
+            except OSError:
+                continue
+            k = SFX.pick(lines)
+            if not k or time.monotonic() - last < SE_GAP:
+                continue
+            if k == "marry" and len(self.special):              # 結婚式の曲が流れている間は鐘を重ねない
+                continue
+            with self.lock:
+                if len(self.sfx) == 0:
+                    self.sfx = bank[k].copy()
+                    last = time.monotonic()
+                    self.se_count = getattr(self, "se_count", 0) + 1
+                    self.note(f"効果音: {k}")
 
     def music_player(self):
         """data/bgm の曲をシャッフルで流す（全曲が一巡するまで同じ曲を流さない）。曲名は song.json（クレジット用）。"""
@@ -208,6 +243,10 @@ class Voice:
                         target = MUSIC_GAIN * (0.3 if np.abs(out).max() > 0.01 else 1.0)   # 声の間は BGM を 3 割に
                         self.gain += (target - self.gain) * 0.15
                         out = out + m * self.gain
+                        with self.lock:
+                            se, self.sfx = self.sfx[:n], self.sfx[n:]
+                        if len(se):
+                            out[: len(se)] += se * SE_GAIN                  # 効果音（声と BGM の邪魔をしない大きさ）
                         out = out + rng.normal(0.0, NOISE, out.shape).astype(np.float32)   # 聞こえない雑音（無音で音声のビットレートが 0 にならないように）
                         pcm = (np.clip(out, -1, 1) * 32767).astype(np.int16).tobytes()
                         f.write(pcm)
@@ -321,6 +360,7 @@ class Live(LR.Run):
         threading.Thread(target=self.voice.run, daemon=True).start()
         threading.Thread(target=self.voice.music_player, daemon=True).start()
         threading.Thread(target=self.voice.wedding_watch, args=(self.live_dir / "events.jsonl",), daemon=True).start()
+        threading.Thread(target=self.voice.sfx_watch, args=(self.live_dir / "events.jsonl",), daemon=True).start()
         from tools.yt_chat import Chat
         if (self.out / "youtube_broadcast_id").exists() and self.rtmp:
             self.chat = Chat(self.out, self.live_dir, self.note)

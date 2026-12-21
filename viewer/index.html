@@ -984,7 +984,7 @@ async function pollEvents() {
     if (evLoaded && recent) { flowPush(e); if (BC) fxEvent(e); }                                                             // 流れる速報（読み込み直後の古い事件は出さない）
     if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "パーティー", "ダンジョン戦闘"].includes(e.type)) {
       cardPush(e);                                                                                    // 大きなカード
-      if (e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + 12000; }
+      if (e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + EVENT_CAM_MS; }
       if (e.type === "参戦" && e.alive !== false && cur) { follow = String(e.person); viewerFollow = true; }
       if (e.type === "訃報" && follow === String(e.person)) { follow = null; viewerFollow = false; }
     }
@@ -994,7 +994,10 @@ async function pollEvents() {
     }
     if (e.level >= 3 && evLoaded && recent) {
       banner(e.text);                                       // 速報（転生速報・世界初など）
-      if ($("tAuto").checked && e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + 12000; }   // 自動切替
+      if ($("tAuto").checked && e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + EVENT_CAM_MS; }   // 自動切替
+    }
+    if (evLoaded && recent && BIG_EVENT.test(e.text || "") && $("tAuto").checked && e.x !== undefined && !camNow) {   // 大きな事件（MUSE_TASK:009）: 場所へ寄って数秒で戻る
+      target = { x: e.x, y: e.y, label: e.text.slice(0, 30), z: ZOOM.big }; targetUntil = performance.now() + EVENT_CAM_MS;
     }
   }
   evLoaded = true;
@@ -1078,7 +1081,9 @@ function lerpPos(id, b, key) {
 }
 let frames = 0, fpsAt = performance.now(), autoPick = 0, lastCam = "";
 // ---- 自動カメラ（GPT_TASK:033-1）: 全体 → 集落 → 参加者 → 人物 → 全体 を 15〜30 秒ごと。事件・参加者の追跡が割り込む。実際の位置だけを映す
-const SHOT_S = 20000, ZOOM = { all: 1, settle: 3.5, viewer: 5, person: 4.5, event: 4 };
+const SHOT_S = 20000, ZOOM = { all: 1, settle: 3.5, viewer: 5, person: 4.5, event: 4, big: 3 };
+const EVENT_CAM_MS = 8000;                                         // 事件の場所に寄っている時間（数秒で巡回に戻る。12/21 MUSE_TASK:009 で 12 → 8 秒）
+const BIG_EVENT = /宣戦|戦争が始まった|が建国された|完全に攻略された|英雄と認められた|英雄.*亡くな/;   // 寄る大きな事件（実際の事件の文だけ）
 let shot = null, shotK = 0, camLabel = "";
 // ---- 人生密着（043-A）: 参加者・英雄から 1 人を 3 分ごとに 45 秒追い、前回からの実際の変化を出す（participants.json・state の実データだけ）
 const LIFE_EVERY = 180000, LIFE_S = 45000, lifeSnap = {}, lifeDead = []; let lifeAt = performance.now() - 120000, lifeK = 0, lifeParts = null, lifeCard = null;
@@ -1190,7 +1195,7 @@ function director(now) {                                           // 注目の�
     }
   }
   if (follow && viewerFollow) { const p = cur.people.find((q) => q.id === follow); if (p) { camLabel = `${p.name} さんを追跡中`; return [lerpPos(p.id, p, "people"), ZOOM.viewer]; } }
-  if (target && now < targetUntil) { camLabel = target.label || "事件の現場"; return [[target.x, target.y], ZOOM.event]; }
+  if (target && now < targetUntil) { camLabel = target.label || "事件の現場"; return [[target.x, target.y], target.z || ZOOM.event]; }
   if (!shot || now > shot.until) shot = lifeShot(now) || nextShot(now);
   camLabel = shot.label;
   if (shot.id) { const p = cur.people.find((q) => q.id === shot.id); if (!p) { shot = null; return [null, 1]; } return [lerpPos(p.id, p, "people"), shot.z]; }
