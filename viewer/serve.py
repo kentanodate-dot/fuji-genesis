@@ -110,7 +110,8 @@ def make_handler(data: Path, commentary=None):
             if u.path.startswith("/chr/"):                       # ひまりの立ち絵（viewer/chr の png だけ）
                 name = u.path[len("/chr/"):]
                 f = HERE / "chr" / name
-                if "/" in name or not name.endswith(".png") or not f.is_file():
+                ok_sub = re.fullmatch(r"rig019/[a-z_]+\.png", name) is not None          # 019 のパーツ（1 段の決まったフォルダだけ）
+                if ("/" in name and not ok_sub) or ".." in name or not name.endswith(".png") or not f.is_file():
                     return self._send(404, b"not found", "text/plain")
                 return self._send(200, f.read_bytes(), TYPES[".png"])
             if u.path.startswith("/data/"):

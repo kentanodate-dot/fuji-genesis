@@ -83,7 +83,12 @@
   body.bc #song { display:block; position:absolute; right:10px; top:18px; width:300px; font-size:11px; color:#c9d4e0 !important; background:#0b1016d9; border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); text-align:right; pointer-events:none; }
   body.bc #himari { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; filter:drop-shadow(0 2px 6px #0008); }
   /* ひまり簡易パペット（MUSE_TASK:002）: 呼吸・揺れ（0.5倍、発話中も同じ揺れのみで跳ねない）。部屋背景は使わない */
-  body.bc #himari { transform-origin:50% 92%; will-change:transform; }   /* 揺れ・うなずきは JS（puppetTick・018）。合成レイヤーにして描き直さない */
+  body.bc #himari { transform-origin:50% 92%; will-change:transform; }
+  #himari-rig { display:none; }
+  body.bc #himari-rig:not([hidden]) { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none;
+    transform-origin:50% 92%; will-change:transform; }
+  body.bc:not(.vt) #himari-rig:not([hidden]) { right:437px; height:236px; }
+  body.bc.vt #himari-rig:not([hidden]) { right:6px; height:340px; }   /* 揺れ・うなずきは JS（puppetTick・018）。合成レイヤーにして描き直さない */
   @keyframes himari-idle { 0%,100% { transform:rotate(-0.65deg) translateY(0); } 50% { transform:rotate(0.65deg) translateY(-1.5px); } }
   #himari-stamp { display:none; }
   body.bc #himari-stamp.show { display:flex; position:absolute; right:196px; bottom:228px; width:46px; height:46px; border-radius:50%;
@@ -144,6 +149,7 @@
 <body>
 <canvas id="map"></canvas>
 <img id="himari" src="/chr/normal.png" alt="">
+<canvas id="himari-rig" width="270" height="300" hidden></canvas>
 <div id="himari-stamp"></div>
 <div id="song"></div>
 <div id="vcard" hidden></div>
@@ -394,9 +400,51 @@ function puppetTick() {
     rot += 0.6 * pup.sm * Math.sin((now - pup.t0) / 260 + 0.7) - 0.35 * pup.sm;                   // 発話のリズムでうなずく・傾く（回転だけ）
   } else { pup.sm *= 0.8; pup.mouth = false; }
   if (now >= pup.blinkAt && !open) { pup.blinkUntil = now + 120; if (pup.dbl) { pup.dbl = false; pup.blinkAt = now + 260; } else nextBlink(now); }
-  const blinking = now < pup.blinkUntil && CHR.blink && !open;
-  setChr(blinking ? "blink" : open ? pup.talk : himariFace);
+  const blinking = now < pup.blinkUntil && !open;
+  if (RIG && rigReady) {                                                                          // 019: パーツ合成（体全体は呼吸だけ・傾きは頭と髪で）
+    if (now - (rig.drawnAt || 0) >= 50) { rig.drawnAt = now; rigDraw(now, rot, open, blinking); }   // 描き直しは毎秒 20 回まで（CPU）
+    $("himari-rig").style.transform = `translateY(${ty.toFixed(2)}px) rotate(${(rot * 0.3).toFixed(3)}deg)`;
+    return;
+  }
+  setChr(blinking && CHR.blink ? "blink" : open ? pup.talk : himariFace);
   img.style.transform = `translateY(${ty.toFixed(2)}px) rotate(${rot.toFixed(3)}deg)`;
+}
+// ---- Live2D 風のパーツ合成（019・試作）: ?rig=1 の時だけ。GPT のパーツ 21 枚（270x300・同じ座標）を重ねて、頭の傾き・髪の遅れ・視線・
+//      まばたき（半目→閉じ→半目）・口の 3 段階（音量）・感情（眉・半目・頬・口）で動かす。018 の音量・揺れ・まばたきの時刻をそのまま使う
+const RIG = BC && QS.get("rig") === "1";
+const RIG_PARTS = ["hair_back", "face", "body", "nose", "cheeks", "brows", "brows_sad", "brows_angry", "eyes_center", "eyes_left", "eyes_right", "eyes_half", "eyes_closed",
+  "mouth_closed", "mouth_half", "mouth_open", "mouth_sad", "mouth_surprised", "glasses", "hair_front", "accessory"];
+const rigImg = {}; let rigReady = false;
+const rig = { hair: 0, hairV: 0, gaze: "eyes_center", gazeUntil: 0, nextGaze: performance.now() + 5000, prevRot: 0 };
+if (RIG) {
+  let n = 0;
+  for (const k of RIG_PARTS) { const im = new Image(); im.onload = () => { if (++n === RIG_PARTS.length) { rigReady = true; $("himari").hidden = true; $("himari-rig").hidden = false; } }; im.src = `/chr/rig019/${k}.png`; rigImg[k] = im; }
+}
+function rigDraw(now, rot, open, blinking) {
+  const cv2 = $("himari-rig"), g = cv2.getContext("2d");
+  g.clearRect(0, 0, 270, 300);
+  const face = himariFace, sm = pup.sm;
+  rig.hairV += ((rot - rig.hair) * 0.18 - rig.hairV) * 0.35; rig.hair += rig.hairV;          // 髪は頭の傾きに少し遅れてついてくる（ばね）
+  if (now > rig.nextGaze && !himariTalking) {                                                // ときどき視線を左右へ
+    rig.gaze = Math.random() < 0.5 ? "eyes_left" : "eyes_right"; rig.gazeUntil = now + 600 + Math.random() * 900; rig.nextGaze = now + 4000 + Math.random() * 6000;
+  }
+  if (now > rig.gazeUntil) rig.gaze = "eyes_center";
+  const bt = now - (pup.blinkUntil - 120);                                                     // まばたき: 半目→閉じ→半目
+  let eyes = face === "sad" ? "eyes_half" : rig.gaze;
+  if (blinking) eyes = bt < 35 || bt > 85 ? "eyes_half" : "eyes_closed";
+  const brows = face === "sad" ? "brows_sad" : face === "angry" ? "brows_angry" : "brows";
+  let mouth = open ? (sm > 0.45 ? "mouth_open" : "mouth_half") : (face === "sad" ? "mouth_sad" : face === "surprised" ? "mouth_surprised" : face === "happy" ? "mouth_half" : "mouth_closed");
+  if (himariTalking && !open) mouth = "mouth_closed";
+  const P = (k, ang, px, py) => { const im = rigImg[k]; if (!im) return; if (!ang) { g.drawImage(im, 0, 0); return; }
+    g.save(); g.translate(px, py); g.rotate(ang * Math.PI / 180); g.translate(-px, -py); g.drawImage(im, 0, 0); g.restore(); };
+  const head = rot * 1.6;                                                                        // 頭は体より少し大きく傾く（全体の回転は 018 の 0.5 倍の範囲）
+  P("hair_back", head * 0.8 + rig.hair * 1.2, 141, 30);
+  P("body", rot * 0.4, 135, 281);
+  g.save(); g.translate(147, 193); g.rotate(head * Math.PI / 180); g.translate(-147, -193);         // 頭のグループ
+  for (const k of ["face", "nose", ...(face === "happy" ? ["cheeks"] : []), brows, eyes, mouth, "glasses"]) g.drawImage(rigImg[k], 0, 0);
+  g.restore();
+  P("hair_front", head + rig.hair * 0.8, 146, 32);
+  P("accessory", head + rig.hair * 1.5, 65, 55);
 }
 if (BC) setInterval(puppetTick, 33);
 // ---- NEWS のテロップ（017）: 全文を右から左へ読める速さで流す。流し終わったら次へ。S は繰り返す
