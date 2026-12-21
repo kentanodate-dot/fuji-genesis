@@ -130,7 +130,7 @@ LIVE_URL = "https://www.youtube.com/channel/UCsB7wgC2-pz9oeS9RDENz6A/live"
 BAND_FROM = dt.datetime(2026, 12, 21, 17, 58, tzinfo=JST).timestamp()   # この時刻からの録画は中央帯（x=437〜843）にひまり・字幕・参加案内がある（MUSE_TASK:007）
 HEADS = {"結婚": "コメントした人が結婚！", "訃報": "コメントした人の生涯", "参戦": "コメントした人が戦った！", "出産": "コメントした人に子ども！",
          "昇進": "コメントした人が昇進！", "出生": "コメントで異世界に誕生！", "戦争": "戦争が始まった！", "建国": "新しい国ができた！",
-         "攻略": "ダンジョン完全攻略！", "英雄": "英雄が生まれた！", "英雄の死": "英雄が亡くなった…"}
+         "攻略": "ダンジョン完全攻略！", "英雄": "英雄が生まれた！", "英雄の死": "英雄が亡くなった…", "転職": "コメントした人が転職！", "就職": "コメントした人が就職！"}
 
 
 NPC_HEADS = {"結婚": "結婚！", "出産": "子どもが生まれた！", "訃報": "生涯を終えた", "昇進": "昇進！", "参戦": "戦いへ！"}
@@ -145,6 +145,63 @@ def head_of(e) -> str:
     return HEADS.get(e["type"], "富士創世記の名場面") if viewer else NPC_HEADS.get(e["type"], "富士創世記の名場面")
 
 
+NAT_RX = re.compile(r"[ァ-ヴー]{1,8}国")
+SET_RX = re.compile(r"集落\d+")
+
+
+def nation_colors() -> dict:
+    """国名 → 地図の色（配信画面・sim/png.py と同じ式。hsl(hue, 85%, 60%) を 16 進に）。"""
+    import colorsys
+    try:
+        nats = json.loads((LIVE / "stats.json").read_text(encoding="utf-8")).get("nations", [])
+    except (OSError, ValueError):
+        return {}
+    out = {}
+    for n in nats:
+        try:
+            hue = ((int(str(n["id"]).split("-N")[1]) + 7) * 137.508) % 360
+        except (ValueError, IndexError):
+            continue
+        r, g, b = colorsys.hls_to_rgb(hue / 360, 0.6, 0.85)
+        out[n["name"]] = "#%02x%02x%02x" % (int(r * 255), int(g * 255), int(b * 255))
+    return out
+
+
+def context(e: dict) -> tuple[str | None, str | None]:
+    """きっかけ（前の関係する事件）と、その後（後の関係する事件）。同じ国・集落・人の名前が出る重要度 2 以上の実際の事件だけ。"""
+    names = set(NAT_RX.findall(e.get("text", ""))) | set(SET_RX.findall(e.get("text", ""))) | set(re.findall(r"「(.+?)」", e.get("text", "")))
+    if not names:
+        return None, None
+    before = after = None
+    t0 = e["t"]
+    try:
+        with open(LIVE / "events.jsonl", encoding="utf-8") as f:
+            for ln in f:
+                if '"level": 1' in ln and "「" not in ln:
+                    continue
+                x = json.loads(ln)
+                if x.get("id") == e.get("id") or x.get("season") != e.get("season"):
+                    continue
+                if not any(nm in x.get("text", "") for nm in names) or x.get("type") in ("出生", "コメント", "カメラ"):
+                    continue
+                if t0 - 3600 <= x["t"] < t0:
+                    before = x["text"]
+                elif t0 < x["t"] <= t0 + 3600 and after is None:
+                    after = x["text"]
+    except (OSError, ValueError):
+        return None, None
+    return before, after
+
+
+def place_of(e: dict) -> str:
+    """どこで・誰が: 文の中の国・集落の名前（戦争は「A国 → B国」）。"""
+    nats = list(dict.fromkeys(NAT_RX.findall(e.get("text", ""))))
+    sets = list(dict.fromkeys(SET_RX.findall(e.get("text", ""))))
+    if len(nats) >= 2 and re.search(r"宣戦|攻め", e.get("text", "")):
+        return f"{nats[0]} → {nats[1]}"
+    return "・".join((nats + sets)[:2])
+
+
 def render(c: dict, out: Path, live_url: str) -> tuple[bool, float]:
     """縦 720x1280・約 40 秒のショート（MUSE_TASK:008）。冒頭 2.5 秒は大きな見出し、ずっと小さな見出しと事件の文、最後の 4 秒は参加の案内。
     中央帯の録画はそのまま縦に（ひまり・字幕入り）、それより前の録画はぼかした背景の上に横の画面全体。音はひまりの声と BGM（録画のまま）。"""
@@ -155,6 +212,13 @@ def render(c: dict, out: Path, live_url: str) -> tuple[bool, float]:
     dur = PRE_S + POST_S
     txt = out.with_suffix(".txt")
     txt.write_text(wrap(e["text"], 15), encoding="utf-8")
+    before, after = context(e)
+    ctx_txt = out.with_suffix(".ctx.txt")
+    ctx_lines = ([wrap(f"きっかけ: {before[:40]}", 21)] if before else []) + ([wrap(f"その後: {after[:40]}", 21)] if after else [])
+    ctx_txt.write_text("\n".join(ctx_lines), encoding="utf-8")
+    cols = nation_colors()
+    nats = [n for n in dict.fromkeys(NAT_RX.findall(e.get("text", "")))][:3]
+    place = place_of(e)
     if c["wall"] >= BAND_FROM:
         base = "[0:v]crop=405:720:437:0,scale=720:1280:flags=lanczos[v0];"
     else:
@@ -169,7 +233,8 @@ def render(c: dict, out: Path, live_url: str) -> tuple[bool, float]:
               f"drawtext={F}:text='{esc_dt(f'富士創世記・創世{year}年')}':fontsize=30:fontcolor=#c9d4e0:x=(w-tw)/2:y=128,"
               f"drawtext={F}:textfile={txt}:fontsize=36:line_spacing=10:fontcolor=white:x=(w-tw)/2:y=185,"
               f"drawbox=x=0:y=340:w=iw:h=ih-340:color=#0b1016@0.5:t=fill:enable='lt(t,2.5)',"
-              f"drawtext={F}:text='{esc_dt(head)}':fontsize=72:fontcolor=#ffe27a:borderw=7:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)+20:enable='lt(t,2.5)',")
+              f"drawtext={F}:text='{esc_dt(head)}':fontsize=72:fontcolor=#ffe27a:borderw=7:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)+20:enable='lt(t,2.5)',"
+              + (f"drawtext={F}:text='{esc_dt('場所: ' + place)}':fontsize=40:fontcolor=white:borderw=5:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)+110:enable='lt(t,2.5)'," if place else ""))
     else:
         vf = (base + "[v0]"
           f"drawbox=x=0:y=0:w=iw:h=150:color=#0b1016@0.75:t=fill,"
@@ -180,6 +245,22 @@ def render(c: dict, out: Path, live_url: str) -> tuple[bool, float]:
           f"drawtext={F}:textfile={txt}:fontsize=40:line_spacing=10:fontcolor=white:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)-40:enable='lt(t,2.5)',"
           f"drawtext={F}:textfile={txt}:fontsize=34:line_spacing=8:fontcolor=white:borderw=4:bordercolor=#0b1016:box=1:boxcolor=#0b1016@0.6:boxborderw=12:"
           f"x=(w-tw)/2:y=h-250:enable='between(t,2.5,{dur - 4:.1f})',")
+    leg_y = 350 if band else 160                                  # 当事国の凡例（地図の色と同じ・013）
+    for k, n in enumerate(nats):
+        col = cols.get(n)
+        if not col:
+            continue
+        x0 = 20 + k * 235
+        vf += (f"drawbox=x={x0}:y={leg_y}:w=225:h=48:color=#0b1016@0.8:t=fill:enable='between(t,2.5,{dur - 4:.1f})',"
+               f"drawbox=x={x0 + 8}:y={leg_y + 10}:w=28:h=28:color={col}:t=fill:enable='between(t,2.5,{dur - 4:.1f})',"
+               f"drawtext={F}:text='{esc_dt(n)}':fontsize=30:fontcolor={col}:x={x0 + 44}:y={leg_y + 8}:enable='between(t,2.5,{dur - 4:.1f})',")
+    mk0, mk1 = PRE_S + 1.0, PRE_S + 7.0                            # 事件の場所の印（カメラが寄って画面の中央に来る間・円が広がる）
+    vf += (f"drawbox=x=(iw/2)-60-20*sin((t-{mk0})*6):y=(ih/2)-60-20*sin((t-{mk0})*6):w=120+40*sin((t-{mk0})*6):h=120+40*sin((t-{mk0})*6):"
+           f"color=#ffe27a@0.9:t=6:enable='between(t,{mk0},{mk1})',"
+           f"drawtext={F}:text='{esc_dt('ここ！')}':fontsize=40:fontcolor=#ffe27a:borderw=5:bordercolor=#0b1016:x=(w/2)+70:y=(h/2)-110:enable='between(t,{mk0},{mk1})',")
+    if ctx_lines:                                                   # きっかけと、その後（実際の事件・013）
+        vf += (f"drawtext={F}:textfile={ctx_txt}:fontsize=28:line_spacing=8:fontcolor=#ffe9b0:box=1:boxcolor=#0b1016@0.75:boxborderw=10:"
+               f"x=20:y={leg_y + 60}:enable='between(t,2.5,{dur - 4:.1f})',")
     vf += (f"drawbox=x=0:y=0:w=iw:h=ih:color=#0b1016@0.7:t=fill:enable='gte(t,{dur - 4:.1f})',"
           f"drawtext={F}:text='{esc_dt('ライブでコメントすると')}':fontsize=48:fontcolor=white:borderw=5:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)-130:enable='gte(t,{dur - 4:.1f})',"
           f"drawtext={F}:text='{esc_dt('あなたの名前の人が誕生！')}':fontsize=54:fontcolor=#ff9ccf:borderw=5:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)-60:enable='gte(t,{dur - 4:.1f})',"

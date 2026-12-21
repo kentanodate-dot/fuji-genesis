@@ -28,6 +28,8 @@
   #ticker .e { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.9; }
   #ticker .e.l3 { color:var(--accent); font-weight:600; } #ticker .e.l2 { color:#ffe9b0; }
   #ticker .tag { display:inline-block; min-width:4.5em; color:var(--dim); font-size:12px; }
+  #ticker .e.gS { font-size:18px; font-weight:800; color:#ffd96b; } #ticker .e.gA { font-size:16px; color:#ffe9b0; } #ticker .e.gB { font-size:14px; } #ticker .e.gC { font-size:12px; opacity:.7; }
+  #ticker .hm { color:#ff9ccf; font-style:italic; font-weight:700; margin-left:.6em; } #ticker .ln { color:#9fd3ff; font-size:12px; margin-left:.4em; }
   #sub { position:absolute; left:50%; bottom:118px; transform:translateX(-50%); max-width:90%; padding:6px 14px; border-radius:6px; background:#000b; color:#fff; font-size:18px; display:none; text-align:center; }
   #fps { position:absolute; right:14px; top:34px; font-size:11px; color:var(--dim); }
   #banner { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); max-width:86%; padding:14px 22px; border-radius:8px; background:#000c; border:1px solid var(--accent); color:var(--accent); font-size:22px; display:none; text-align:center; }
@@ -984,10 +986,11 @@ async function pollEvents() {
   for (const e of r.events) {
     if (seen.has(e.eseq)) continue;                         // 再接続・期の切替でも重複しない（通し番号）
     seen.add(e.eseq);
-    if (e.level >= 2) { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }
+    if (e.level >= 2 || gradeOf(e) === "A") { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }   // 珍しいもの（A 以上）も（013 B）
     const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
     noteEvent(e);                                                                                   // 世界初は読み込み直後の過去の分も拾う（043-C）
+    noteCause(e);                                                                                   // 因果のつながりの手がかり（013 B）
     if (evLoaded && recent) { flowPush(e); if (BC) fxEvent(e); }                                                             // 流れる速報（読み込み直後の古い事件は出さない）
     if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "パーティー", "ダンジョン戦闘"].includes(e.type)) {
       cardPush(e);                                                                                    // 大きなカード
@@ -1008,7 +1011,39 @@ async function pollEvents() {
     }
   }
   evLoaded = true;
-  $("ticker").innerHTML = ticker.map((e) => `<div class="e l${e.level}"><span class="tag">${esc(e.type)}</span>${esc(e.text)}</div>`).join("");
+  $("ticker").innerHTML = ticker.map((e) => { const g = gradeOf(e), hm = himariWord(e), ln = linkOf(e);
+    return `<div class="e l${e.level} g${g}"><span class="tag">${esc(e.type)}</span>${esc(e.text)}${ln ? `<span class="ln">${esc(ln)}</span>` : ""}${hm ? `<span class="hm">${esc(hm)}</span>` : ""}</div>`; }).join("");
+}
+// ---- 行動履歴（013 B）: 珍しさの格付け（演出家と同じ）・因果のつながり・ひまりの言葉（事実の文とは色と書体を分ける）
+const RX_S = /宣戦|戦争が始まった|が建国された|完全に攻略された|英雄.*亡くな|滅亡|噴火|大災害|津波|疫病|飢饉|終焉/, RX_A = /英雄と認められた|世界で初めて/;
+function gradeOf(e) {
+  if (RX_S.test(e.text || "") || (e.level || 1) >= 3) return "S";
+  if (RX_A.test(e.text || "") || ["結婚", "出産", "訃報", "昇進", "参戦"].includes(e.type) || (e.type === "出生" && e.name_source === "コメント")) return "A";
+  if (["国家", "技術", "ダンジョン", "パーティー", "ダンジョン戦闘", "伝説", "宗教", "海", "地下", "就職", "転職"].includes(e.type)) return "B";
+  return "C";
+}
+const HM_WORDS = [[/子ども.*生まれ/, ["🌱 命が植えられたよ", "👶 新しい命！", "🌱 命がひとつ増えたね"]], [/結婚/, ["💍 ふたりの世界のはじまり", "💍 二人で守る世界ができたね"]],
+  [/宣戦|攻め/, ["⚔ けんかがはじまっちゃった…", "🚩 戦いの旗があがった…"]], [/講和|不可侵|停戦/, ["🤝 もうけんかしないの指切り"]], [/建国/, ["🚩 「わたしたちはここにいるよ」の旗"]],
+  [/亡くな|戦死/, ["🕯 お別れ…"]], [/村になった|町になった/, ["🏘 集落がすこし大きくなったよ"]], [/世界で初めて/, ["💡 世界ではじめて！"]], [/英雄と認められた/, ["⭐ みんなの希望の星"]],
+  [/完全に攻略/, ["🏆 いちばん奥までたどり着いた！"]], [/指導者/, ["👑 新しいリーダー"]]];
+const hmK = {};
+function himariWord(e) {                                             // 同じ種類でも言い回しを順に変える（ひまりの解釈。事実の文の前に別の色で）
+  for (const [rx, words] of HM_WORDS) if (rx.test(e.text || "")) { if (e._hm === undefined) { hmK[rx] = ((hmK[rx] ?? -1) + 1) % words.length; e._hm = words[hmK[rx]]; } return e._hm; }
+  return null;
+}
+const causeMap = { war: {}, marry: {}, dg: {} };
+function noteCause(e) {                                              // 因果の手がかり（実際の事件の世界の時刻だけ）
+  const tx = e.text || "", nats = tx.match(/[ァ-ヴー]{1,8}国/g) || [];
+  if (/宣戦/.test(tx) && nats.length >= 2) causeMap.war[[nats[0], nats[1]].sort().join("|")] = e.t;
+  const m = tx.match(/「(.+?)」さんが.+?と結婚した|^(.+?)と(.+?)が結婚した/); if (e.type === "結婚" && m) for (const n of [m[1], m[2], m[3]].filter(Boolean)) causeMap.marry[n] = e.t;
+  const d = tx.match(/^(.+?)が.+?にできた/); if (e.type === "ダンジョン" && d) causeMap.dg[d[1]] = e.t;
+}
+function linkOf(e) {
+  const tx = e.text || "", nats = tx.match(/[ァ-ヴー]{1,8}国/g) || [], yr = (t) => Math.max(1, Math.round((e.t - t) / 360));
+  if (/講和|属国/.test(tx) && nats.length >= 2) { const t = causeMap.war[[nats[0], nats[1]].sort().join("|")]; if (t !== undefined && t < e.t) return `（${yr(t)}年続いた戦争の終わり）`; }
+  const c = tx.match(/「(.+?)」さんに子ども/); if (c && causeMap.marry[c[1]] !== undefined && causeMap.marry[c[1]] < e.t) return `（結婚から${yr(causeMap.marry[c[1]])}年）`;
+  const g = tx.match(/^(.+?)が.+?に完全に攻略された/); if (g && causeMap.dg[g[1]] !== undefined) return `（できてから${yr(causeMap.dg[g[1]])}年）`;
+  return null;
 }
 let bannerT = 0;
 function banner(t) { const b = $("banner"); b.textContent = t; b.style.display = "block"; clearTimeout(bannerT); bannerT = setTimeout(() => (b.style.display = "none"), 6000); }
@@ -1208,6 +1243,26 @@ function director(now) {                                           // 注目の�
   if (shot.id) { const p = cur.people.find((q) => q.id === shot.id); if (!p) { shot = null; return [null, 1]; } return [lerpPos(p.id, p, "people"), shot.z]; }
   return [shot.x === null ? null : [shot.x, shot.y], shot.z];
 }
+const natHue = (id) => (((Number(String(id).split("-N")[1]) + 7) * 137.508) % 360);   // 勢力の色（集落の印・sim/png.py と同じ式）
+function drawNationNames() {                                       // 国の集落の人口の重心に、その国の色で国名
+  const acc = {};
+  for (const st of cur.settlements) {
+    if (!st.nation) continue;
+    const a = acc[st.nation] || (acc[st.nation] = { x: 0, y: 0, w: 0 });
+    const w = Math.max(1, st.pop); a.x += st.x * w; a.y += st.y * w; a.w += w;
+  }
+  const names = Object.fromEntries(stats.nations.map((n) => [n.id, n.name]));
+  const fs = Math.round(Math.max(15, Math.min(26, 12 + view.s * 1.2)));
+  ctx.font = `900 ${fs}px sans-serif`; ctx.textAlign = "center"; ctx.lineJoin = "round";
+  for (const [id, a] of Object.entries(acc)) {
+    if (!names[id] || !a.w) continue;
+    const [x, y] = toS(a.x / a.w, a.y / a.w - 2.5);
+    if (x < -60 || y < -30 || x > cv.width + 60 || y > cv.height + 30) continue;
+    ctx.lineWidth = 5; ctx.strokeStyle = "#0b1016e6"; ctx.strokeText(names[id], x, y);
+    ctx.fillStyle = `hsl(${natHue(id)},85%,72%)`; ctx.fillText(names[id], x, y);
+  }
+  ctx.textAlign = "start";
+}
 let lastDraw = 0;
 const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
@@ -1265,6 +1320,7 @@ function frame() {
       ctx.fillText(st.name, x + rad + 3, y + 4); ctx.shadowBlur = 0;
     }
   }
+  if (BC && stats && stats.nations) drawNationNames();                    // 国名（013: どこがどこの国か分かるように）
   if (layers && $("tRel").checked) for (const g of (layers.religion || [])) { if (!inView(g.x, g.y)) continue; const [x, y] = toS(g.x, g.y); ctx.fillStyle = "#ffe08a"; ctx.font = "11px sans-serif"; ctx.fillText(`✦${g.god}`, x - 10, y - 8); }
   if ($("tShip").checked) { ctx.fillStyle = "#4fb3e8"; for (const sh of cur.ships) { const [wx, wy] = lerpPos(sh.id, sh, "ships"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy); ctx.beginPath(); ctx.moveTo(x, y - r * 2); ctx.lineTo(x + r * 1.5, y + r); ctx.lineTo(x - r * 1.5, y + r); ctx.fill(); } }
   if ($("tMon").checked) for (const m of cur.monsters) { if (!inView(m.x, m.y)) continue; const [x, y] = toS(m.x, m.y); ctx.fillStyle = m.kind === "ドラゴン" ? "#ff3b3b" : m.kind === "大海蛇" ? "#2ec4b6" : "#ff9f6b"; ctx.fillRect(x - r / 2, y - r / 2, r, r); }
