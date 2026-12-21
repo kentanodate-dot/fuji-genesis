@@ -126,6 +126,7 @@ def wrap(s: str, n: int) -> str:
     return "\n".join(s[k:k + n] for k in range(0, len(s), n))
 
 
+LIVE_URL = "https://www.youtube.com/channel/UCsB7wgC2-pz9oeS9RDENz6A/live"
 BAND_FROM = dt.datetime(2026, 12, 21, 17, 58, tzinfo=JST).timestamp()   # この時刻からの録画は中央帯（x=437〜843）にひまり・字幕・参加案内がある（MUSE_TASK:007）
 HEADS = {"結婚": "コメントした人が結婚！", "訃報": "コメントした人の生涯", "参戦": "コメントした人が戦った！", "出産": "コメントした人に子ども！",
          "昇進": "コメントした人が昇進！", "出生": "コメントで異世界に誕生！", "戦争": "戦争が始まった！", "建国": "新しい国ができた！",
@@ -203,8 +204,7 @@ def short(day: str | None = None, n: int = 3):
     if not cands:
         print("今日の名場面がまだない")
         return []
-    parts = json.loads((OUT / "yt_parts.json").read_text(encoding="utf-8"))["parts"]
-    live_url = f"https://www.youtube.com/watch?v={parts[-1]['id']}" if parts else ""
+    live_url = LIVE_URL                                          # 枠が変わっても今のライブに飛ぶ（チャンネルの /live）
     done, kinds = [], set()
     for c in sorted(cands, key=lambda c: (-score(c["event"]), -c["wall"])):
         e = c["event"]
