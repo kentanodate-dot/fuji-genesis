@@ -146,7 +146,7 @@ const routes = {
       '<p>'+esc(r.species||"")+'・'+(r.alive?'現役・'+num(r.age)+' 歳':yr(r.born_y)+'〜'+yr(r.died_y)+'・享年 '+num(r.age)+' 歳・死因 '+esc(r.cause||"未記録"))+'</p></section>'+
       '<div class="card"><b>住まい</b> '+esc(r.settlement||"集落なし")+(r.nation?'（'+esc(r.nation)+'）':'')+'<br><b>職業</b> '+esc(r.job||"—")+'<br><b>人生の目標</b> '+esc(r.goal||"—")+(r.goal_met?'（かなえた）':'')+
       '<br><b>功績</b> '+(deeds.length?deeds.join("・"):"目立った功績の記録なし")+'</div>'+
-      '<h2>家族</h2><div class="card"><b>配偶者</b> '+pref(r.spouse)+'<br><b>親</b> '+list(r.parents)+'<br><b>子</b> '+list(r.children)+'<br><b>きょうだい</b> '+list(r.siblings)+'</div>'+
+      '<h2>家族</h2><div class="card"><b>配偶者</b> '+(r.spouses&&r.spouses.length>1?list(r.spouses):pref(r.spouse))+'<br><b>親</b> '+list(r.parents)+'<br><b>子</b> '+list(r.children)+(r.grandchildren&&r.grandchildren.length?'<br><b>孫</b> '+list(r.grandchildren):'')+(r.lineage&&r.lineage.descendants?'<br><b>子孫</b> '+r.lineage.descendants+' 人（今も生きている '+r.lineage.alive+' 人・'+r.lineage.depth+' 世代）'+(r.lineage.feats.length?'<br><b>家系の功績</b> '+r.lineage.feats.map(esc).join('・'):''):'')+'<br><b>きょうだい</b> '+list(r.siblings)+'</div>'+
       '<h2>転生</h2><div class="card"><b>前の代</b> '+(r.prev?'<a href="#participant/'+esc(r.prev)+'">前の人生へ →</a>':(r.gen>=2?'当時未記録':'—（初代）'))+'<br><b>次の代</b> '+(r.next?'<a href="#participant/'+esc(r.next)+'">次の人生へ →</a>':'—')+'</div>'+
       (jobs?'<h2>職の変遷</h2><div class="card"><ol class="highlight-list">'+jobs+'</ol></div>':'')+
       '<h2>この人の出来事</h2>'+(evs?'<div class="card"><ol class="highlight-list">'+evs+'</ol></div>':empty("記録された出来事はまだありません。"));

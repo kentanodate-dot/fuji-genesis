@@ -423,6 +423,9 @@ class Himari:
             how = "ダンジョンの希望（定型）"
         elif e.get("type") == "パーティー":
             text = e.get("text", "").replace("に入った", "に入ったよ！"); how = "ダンジョンの隊（定型）"
+        elif e.get("type") in ("求婚", "婚姻制度") or (e.get("type") == "結婚" and ("同性の夫婦" in e.get("text", "") or "人目の配偶者" in e.get("text", ""))):
+            text = e.get("text", "") + {"求婚": "。モテモテだね！", "婚姻制度": "。国によって家族の形もいろいろだね"}.get(e.get("type"), "。おめでとう！")
+            how = "恋愛・婚姻（定型）"
         elif e.get("type") == "カメラ":
             text = (f"「{e.get('name', '')}」さん、リクエストありがとう！{e.get('label', '')}を映すね" if e.get("ok")
                     else f"「{e.get('name', '')}」さん、{e.get('why') or 'その場所は分からないよ'}")

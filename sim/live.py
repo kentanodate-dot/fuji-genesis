@@ -337,7 +337,9 @@ class Live:
                 continue
             mem = s.nations.members(nn)
             nations.append({"id": f"S{N}-N{nn['id']}", "name": nn["name"], "pop": int(len(mem)), "gov": nn.get("gov_name"),
-                            "settlements": len(nn["settlements"]), "leader": f"S{N}-P{nn['leader']}"})
+                            "settlements": len(nn["settlements"]), "leader": f"S{N}-P{nn['leader']}",
+                            "marriage": ({"kind": nn["marriage"]["kind"], "same_sex": nn["marriage"]["same_sex"], "max": nn["marriage"]["max"]}
+                                         if nn.get("marriage") else None)})
         gods = [{"id": f"G{g['id']}", "name": g["name"], "faith": round(float(g["faith"]), 1), "state": g["state"]} for g in s.religion.gods]
         return {"schema_version": SCHEMA, "world": self.world_id(), "season": N, "seq": self.seq, "t": int(s.t), "wall": round(time.time(), 3),
                 "pop": int(a.sum()), "species": {SPECIES[k]["name"]: int(v) for k, v in enumerate(sp) if v},
@@ -499,6 +501,7 @@ class Live:
             self.names()
             self.viewer_comments()
             self.camera_requests()
+            self.viewer_votes()
             self.admin_dungeons()
             self.viewer_watch()
             self.viewer_actions()
@@ -585,6 +588,7 @@ class Live:
             sib = [int(k) for k in np.where(((s.mother[:n] == m) & (m >= 0)) | ((s.father[:n] == f) & (f >= 0)))[0] if k != i][:20]
             evs = by_person.get(i, [])
             alive = bool(s.alive[i])
+            fam = self._lineage(i, kids, n)
             rows.append({"id": pid(i), "name": name, "gen": int(getattr(s, "viewer_gen", {}).get(i, 1)), "alive": alive,
                          "species": SPECIES[int(s.species[i])]["name"], "born_y": int(s.born_t[i] // 360),
                          "died_y": None if alive else int(s.died_t[i] // 360), "age": round(float(s.age[i]) / 360, 1),
@@ -593,11 +597,37 @@ class Live:
                          "jobs": [x for x in evs if x["type"] in ("就職", "転職", "昇進")], "goal": s.lifeai.goal(i), "goal_met": bool(s.goal_met[i]),
                          "titles": [t_["title"] for t_ in s.fantasy.titles if t_["person"] == i], "kills": int(s.kills[i]),
                          "hero": i in s.legends.heroes, "spouse": ref(int(s.spouse[i])) if int(s.spouse[i]) >= 0 else None,
+                         "spouses": [ref(k) for k in s.marriage.spouses(i)],
                          "parents": [r for r in (ref(m) if m >= 0 else None, ref(f) if f >= 0 else None) if r],
                          "children": [ref(k) for k in kids], "siblings": [ref(k) for k in sib],
+                         "grandchildren": [ref(k) for k in fam["grand"][:20]], "lineage": fam["summary"],
                          "prev": pid(prev_of[i]) if i in prev_of else None, "next": pid(next_of[i]) if i in next_of else None,
                          "events": evs[-80:]})
         return {"season": N, "t": int(s.t), "year": round(s.t / 360, 1), "people": rows, "rank": self.viewer_rank()}
+
+    def _lineage(self, i: int, kids: list, n: int) -> dict:
+        """家系（043-D）: 実際の親子 ID から子・孫・ひ孫…（4 代まで）を数え、子孫の功績（称号・英雄）を拾う。結果は変えない。"""
+        s = self.sim
+        par_m, par_f = s.mother[:n], s.father[:n]
+        gen_rows, cur_ = [], np.array(kids, np.int64)
+        for _ in range(3):                                   # 孫・ひ孫・やしゃご
+            if cur_.size == 0:
+                break
+            nxt = np.where(np.isin(par_m, cur_) | np.isin(par_f, cur_))[0]
+            gen_rows.append(nxt)
+            cur_ = nxt
+        allk = np.concatenate([np.array(kids, np.int64)] + gen_rows) if kids else np.array([], np.int64)
+        tset = {t_["person"]: t_["title"] for t_ in s.fantasy.titles}
+        feats = [f"{self._nm(k)}（{tset[k]}）" for k in allk.tolist() if k in tset][:5]
+        feats += [f"{self._nm(k)}（英雄）" for k in allk.tolist() if k in s.legends.heroes and k not in tset][:5 - len(feats)]
+        return {"grand": [int(k) for k in (gen_rows[0] if gen_rows else [])],
+                "summary": {"children": len(kids), "grandchildren": int(gen_rows[0].size) if gen_rows else 0,
+                            "descendants": int(allk.size), "alive": int(s.alive[allk].sum()) if allk.size else 0,
+                            "depth": len([g for g in gen_rows if g.size]) + (1 if kids else 0), "feats": feats}}
+
+    def _nm(self, k: int) -> str:
+        from .names import name as pname
+        return pname(self.sim, int(k))
 
     def viewer_rank(self) -> dict:
         """コメントした人のランキング（GPT_TASK:028-3）: 長寿（年齢）・倒した数・子の数。現役（生きている人）と歴代（亡くなった代も）。
@@ -734,6 +764,100 @@ class Live:
         s.cam_req_n = len(lines)
         s.cam_out = out[-10:]
         _json(self.out / "camera.json", {"reqs": s.cam_out})
+
+    VOTE_EVERY, VOTE_OPEN = 600, 75        # 投票は 10 分ごとに 75 秒（043-E。暫定）
+    VOTE_ORDER = ("ダンジョン", "英雄", "国", "恋愛", "参加者", "戦闘")   # 候補の順（同数の時はこの順の巡回で決める）
+
+    def viewer_votes(self):
+        """視聴者投票（043-E）: 実在する候補だけで投票を開き、1 アカウント 1 票（最初の 1 票）を数える。締切で最多の候補を
+        観戦の依頼として camera.json に出す（カメラだけ。ゲームの結果には何もしない）。0 票なら何も映さず巡回を続ける。"""
+        s, now = self.sim, time.time()
+        v = s.__dict__.setdefault("vote", {"n": 0, "open": False, "next": now + 120, "line": 0, "k": 0})
+        p = self.out / "vote_requests.jsonl"
+        lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
+        if v["line"] > len(lines):
+            v["line"] = 0
+        if not v["open"]:
+            v["line"] = len(lines)                           # 受付中でない時の投票は数えない
+            if now >= v["next"]:
+                self._vote_open(v, now)
+        else:
+            for ln in lines[v["line"]:]:
+                try:
+                    r = json.loads(ln)
+                except json.JSONDecodeError:
+                    continue
+                t, who = str(r.get("target", "")), str(r.get("author", ""))
+                if t.startswith("#") and t[1:].isdigit() and 1 <= int(t[1:]) <= len(v["choices"]):
+                    t = v["choices"][int(t[1:]) - 1]
+                if t in v["choices"] and who and who not in v["voters"]:
+                    v["voters"][who] = t
+            v["line"] = len(lines)
+            if now >= v["ends"]:
+                self._vote_close(v, now)
+        _json(self.out / "vote.json", {"open": v["open"], "n": v["n"], "choices": v.get("choices", []), "ends": v.get("ends"),
+                                       "counts": {c: sum(1 for x in v.get("voters", {}).values() if x == c) for c in v.get("choices", [])},
+                                       "result": v.get("result"), "next": v["next"], "wall": round(now, 1)})
+
+    def _vote_choices(self) -> list:
+        s = self.sim
+        out = []
+        for c in self.VOTE_ORDER:
+            if c == "恋愛":
+                ok = self._vote_love() is not None
+            elif c == "参加者":
+                ok = any(s.alive[i] for i in getattr(s, "viewer_names", {}))
+            else:
+                ok = self._cam_resolve({"target": c}, __import__("sim.names", fromlist=["name"]).name, s.season).get("ok")
+            if ok:
+                out.append(c)
+        return out
+
+    def _vote_love(self):
+        """恋愛の候補: 直近（世界の時間 1200）の実際の結婚の場所。無ければ None（恋愛は実際の出来事がある時だけ）。"""
+        s = self.sim
+        for e in reversed(s.events[-400:]):
+            if s.t - e["t"] > 1200:
+                break
+            if e.get("type") == "結婚" and "x" in e:
+                return e
+        return None
+
+    def _vote_open(self, v, now):
+        ch = self._vote_choices()
+        if len(ch) < 2:                                     # 選べる候補が 2 つ未満なら開かない（次の機会に）
+            v["next"] = now + 120
+            return
+        v.update({"open": True, "n": v["n"] + 1, "choices": ch, "voters": {}, "ends": now + self.VOTE_OPEN, "result": None})
+
+    def _vote_close(self, v, now):
+        s, N = self.sim, self.sim.season
+        counts = {c: sum(1 for x in v["voters"].values() if x == c) for c in v["choices"]}
+        top = max(counts.values()) if counts else 0
+        v.update({"open": False, "next": now + self.VOTE_EVERY})
+        if top == 0:
+            v["result"] = {"n": v["n"], "winner": None, "counts": counts, "at": round(now, 1)}
+            return
+        tied = [c for c in v["choices"] if counts[c] == top]
+        win = tied[v["k"] % len(tied)]                       # 同数は巡回の順
+        v["k"] += 1
+        from .names import name as pname
+        if win == "恋愛":
+            e = self._vote_love()
+            res = {"ok": True, "kind": "pos", "x": int(e["x"]), "y": int(e["y"]), "label": e["text"][:24]} if e else {"ok": False}
+        elif win == "参加者":
+            alive = [i for i in getattr(s, "viewer_names", {}) if s.alive[i]]
+            i = alive[v["n"] % len(alive)] if alive else None
+            res = {"ok": True, "kind": "person", "person": f"S{N}-P{int(i)}", "x": int(s.x[i]), "y": int(s.y[i]), "label": f"{pname(s, i)}さん"} if i is not None else {"ok": False}
+        else:
+            res = self._cam_resolve({"target": win}, pname, N)
+        v["result"] = {"n": v["n"], "winner": win, "counts": counts, "label": res.get("label"), "at": round(now, 1)}
+        if res.get("ok"):
+            res.update({"id": f"vote-{v['n']}", "name": "投票", "vote": True, "wall": round(now, 1)})
+            out = s.__dict__.setdefault("cam_out", [])
+            out.append(res)
+            s.cam_out = out[-10:]
+            _json(self.out / "camera.json", {"reqs": s.cam_out})
 
     def _cam_resolve(self, r, pname, N) -> dict:
         s = self.sim

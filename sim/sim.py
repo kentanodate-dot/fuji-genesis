@@ -58,7 +58,7 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
 
 # 欄を広げる・足す時に -1（なし）で埋める人の欄
 NEG_FIELDS = ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere", "died_t", "lang2",
-              "friend", "rival", "spouse", "variant", "native", "revenge")
+              "friend", "rival", "spouse", "variant", "native", "revenge", "lover")
 # 事件の種類（記録したモジュール）と、種類ごとの重要度の初期値（1 普通・2 大事・3 歴史的）。明示した level が優先
 EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家", "sim.economy": "経済", "sim.firms": "経済", "sim.logistics": "物流",
               "sim.tech": "技術", "sim.magic": "魔法", "sim.ecology": "生態", "sim.monsters": "魔物", "sim.combat": "戦闘",
@@ -68,7 +68,7 @@ EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, 
 DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤", 11: "殺人", 12: "刑死"}
 VIEWER_FERT_X = 3.0                                 # コメント参加者の夫婦の子のできやすさ（12/20 承認）
 VIEWER_EAT_AT = 10                                  # コメント参加者が食べに行く空腹（普通の人は 30）
-EXTRA_EVENT_TYPES = {"出生", "コメント", "訃報", "結婚", "出産", "就職", "転職", "昇進", "参戦", "カメラ", "ダンジョン希望", "パーティー", "ダンジョン戦闘"}                     # モジュールに結びつかない事件の種類（富士山の出生ごと。DATA_CONTRACT 15）
+EXTRA_EVENT_TYPES = {"出生", "コメント", "訃報", "結婚", "出産", "就職", "転職", "昇進", "参戦", "カメラ", "ダンジョン希望", "パーティー", "ダンジョン戦闘", "求婚", "交際", "婚姻制度"}                     # モジュールに結びつかない事件の種類（富士山の出生ごと。DATA_CONTRACT 15）
 
 
 class Sim:
@@ -89,6 +89,7 @@ class Sim:
               "aboard": bool,  # 船の上（航海中）
               "ug": np.int32, "ug_lv": np.int8,  # 地下にいる所（坑道の地域の番号 + 1、0 は地上）・階層
               "friend": np.int64, "rival": np.int64, "spouse": np.int64,  # 人間関係（-1 なし）
+              "lover": np.int64, "orient": np.int8, "rpref": np.int8, "charm": np.float32, "suitors": np.int16, "rom_init": np.int8,  # 恋愛（040-B: 恋人・恋愛の対象・重視するもの・魅力・求婚された数・割り当て済み）
               "trauma": np.float32, "jealousy": np.float32, "goal_met": bool,
               "crimes": np.int16, "jailed": np.int64, "exiled": bool,  # 罪の数・牢屋を出る時刻（0 なし）・追放された
               "variant": np.int16, "native": np.int32, "gen_local": np.int16,
@@ -163,6 +164,8 @@ class Sim:
         self.finance = Finance(self)                       # 金融（借り・ギルドの会計・支部・破産・共通通貨・銀行券）
         from .life import Life
         self.lifeai = Life(self)                           # 生活 AI（self.life は寿命の配列）
+        from .marriage import Marriage
+        self.marriage = Marriage(self)                     # 婚姻の台帳と国ごとの制度（040-C）
         from .law import Law
         self.law = Law(self)
         from .climate import Climate
@@ -211,13 +214,14 @@ class Sim:
         from .fantasy import Fantasy
         from .survivors import Survivors
         from .finance import Finance
+        from .marriage import Marriage
         if not hasattr(self, "display_names"):
             self.display_names = {}
         if not hasattr(self, "viewer_names"):
             self.viewer_names, self.viewer_of, self.viewer_req_n = {}, {}, 0
         for name, cls in (("underground", Underground), ("transport", Transport), ("info", Info), ("orgs", Orgs),
                           ("lifeai", Life), ("law", Law), ("climate", Climate), ("lineage", Lineage), ("fantasy", Fantasy),
-                          ("survivors", Survivors), ("finance", Finance)):
+                          ("survivors", Survivors), ("finance", Finance), ("marriage", Marriage)):
             if not hasattr(self, name):
                 setattr(self, name, cls(self))
                 if name == "lifeai":
@@ -270,7 +274,8 @@ class Sim:
         self.age[i] = age_years * YEAR
         self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
         self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
-        self.friend[i] = self.rival[i] = self.spouse[i] = -1
+        self.friend[i] = self.rival[i] = self.spouse[i] = self.lover[i] = -1
+        self.rom_init[i], self.suitors[i] = 0, 0                 # 恋愛の好みは生活 AI が自分の乱数で割り当てる（本体の乱数は変えない）
         lifeai = getattr(self, "lifeai", None)
         if lifeai is not None:
             lifeai.born(i)                                   # 欲望（性格から。生活 AI の乱数は本体と別）
@@ -442,6 +447,7 @@ class Sim:
             self.info.step()
             self.orgs.step()
             self.finance.step()
+            self.marriage.step()
             self.lifeai.step()
             self.law.step()
             self.lineage.step()
@@ -625,7 +631,7 @@ class Sim:
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
                 "underground": self.underground.summary(), "deaths_cave": self.underground.stats["deaths_cave"],
-                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "law": self.law.summary(), "climate": self.climate.summary(), "lineage": self.lineage.summary(), "fantasy": self.fantasy.summary(),
+                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "marriage": self.marriage.summary(), "law": self.law.summary(), "climate": self.climate.summary(), "lineage": self.lineage.summary(), "fantasy": self.fantasy.summary(),
                 "deaths_murder": self.law.stats["deaths_murder"], "deaths_executed": self.law.stats["deaths_executed"],
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

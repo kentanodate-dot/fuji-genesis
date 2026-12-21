@@ -31,8 +31,10 @@ class TestLife(unittest.TestCase):
         for i in sp[:50]:
             j = s.spouse[i]
             if s.alive[j]:
-                self.assertEqual(s.spouse[j], i)                          # 夫婦は互いに
-                self.assertNotEqual(s.sex[i], s.sex[j])
+                self.assertIn(int(i), s.marriage.spouses(int(j)))         # 夫婦は互いに（複数の配偶者もある・040-C）
+                self.assertIn(int(j), s.marriage.spouses(int(i)))
+                if s.sex[i] == s.sex[j]:                                  # 同性の夫婦は 2 人とも同性を恋愛の対象に含む（040-B）
+                    self.assertIn(int(s.orient[i]), (1, 2, 3)); self.assertIn(int(s.orient[j]), (1, 2, 3))
 
     def test_loss_brings_trauma_and_healing_brings_growth(self):
         s, life = self.s, self.s.lifeai

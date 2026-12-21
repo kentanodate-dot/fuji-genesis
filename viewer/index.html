@@ -536,6 +536,9 @@ function storyItems() {
       return `${i + 1}位 ${n.name} ${n.pop}人・${n.settlements}集落${mv}`; });
     items.push(["🏆 国家ランキング（人口）", lines[0], lines.slice(1).join("<br>") || "ほかに国はまだない"]);
     storyHist.nat = Object.fromEntries(nats.map((n, i) => [n.name, i]));
+    const laws = nats.filter((n) => n.marriage).slice(0, 4);
+    if (laws.length) items.push(["💍 国ごとの婚姻の制度", `${laws[0].name}：${laws[0].marriage.kind}${laws[0].marriage.same_sex ? "・同性婚あり" : ""}`,
+      laws.slice(1).map((n) => `${esc(n.name)}：${esc(n.marriage.kind)}${n.marriage.same_sex ? "・同性婚あり" : ""}`).join("<br>") || "ほかの国はまだ決まっていない"]);
     if (nats.length >= 2) items.push(["⚖ 国の人口の差", `${nats[0].name} と ${nats[1].name}`, `${nats[0].pop - nats[1].pop} 人差`]);
   }
   const firsts = seenFirsts.filter((e) => /^世界で初めて/.test(e.text || "")).slice(-3);
@@ -547,7 +550,33 @@ function storyItems() {
   return items;
 }
 const seenFirsts = [];
+// ---- 視聴者投票（043-E）: vote.json の受付中・結果をカードに（実際の票数だけ）。受付中と結果の 20 秒は他の話題より優先
+let voteNow = null;
+async function pollVote() {
+  const d = await getJSON("/data/vote.json"); if (!d) return;
+  voteNow = d; if (voteCard()) renderStory(voteCard());
+}
+function voteCard() {
+  const d = voteNow; if (!d) return null;
+  const now = Date.now() / 1000;
+  if (d.open && d.ends > now) {
+    const lines = d.choices.map((c, i) => `${i + 1}. ${c}　${d.counts[c] || 0} 票`).join("<br>");
+    return ["🗳 みんなで投票（観戦先）", `コメントで「!投票 番号」・残り ${Math.max(0, Math.round(d.ends - now))} 秒`, lines + "<br>1人1票・ゲームの結果は変わりません"];
+  }
+  const r = d.result;
+  if (r && !d.open && now - (r.at || 0) < 20) {
+    if (!r.winner) return ["🗳 投票の結果", "投票はありませんでした", "いつものカメラの巡回を続けます"];
+    return ["🗳 投票の結果", `${r.winner}（${r.counts[r.winner]} 票）`, `${esc(r.label || "")} を映します`];
+  }
+  return null;
+}
+function renderStory(card) {
+  const [k, h, d] = card, el = $("story");
+  el.innerHTML = `<div class="k">${esc(k)}</div><div class="h">${esc(h)}</div><div class="d">${d}</div>`;
+  el.hidden = !$("dgscene").hidden;
+}
 function storyTick() {
+  if (voteCard()) return;
   const items = storyItems(); if (!items.length || !$("dgscene").hidden) { $("story").hidden = true; return; }
   const life = shot && shot.kind === "life" && performance.now() < shot.until && lifeCard;
   const [k, h, d] = life ? lifeCard : items[storyK++ % items.length], el = $("story");
@@ -871,7 +900,7 @@ function lifeFacts(id) {                                         // 今の実際
   const kids = r && Array.isArray(r.children) ? r.children.length : null;
   return { name: p.name, age: Math.floor(p.age || 0), sp: p.sp, job: r ? r.job : null, where: r ? r.settlement : null,
     spouse: r && r.spouse ? r.spouse.name : null, kids, kills: p.kills || 0, titles: (p.titles || []).length, gen: r ? r.gen : null,
-    goal: r && r.goal && !r.goal_met ? r.goal : null, act: p.act };
+    goal: r && r.goal && !r.goal_met ? r.goal : null, act: p.act, desc: r && r.lineage ? r.lineage.descendants : null };
 }
 function lifeDiff(a, b) {                                        // 前回 → 今回の変化（変わった項目だけ）
   const out = [];
@@ -898,7 +927,7 @@ function lifeShot(now) {
   const id = ids[lifeK++ % ids.length], f = lifeFacts(id); if (!f) return null;
   const prev = lifeSnap[id], ch = prev ? lifeDiff(prev, f) : null;
   lifeSnap[id] = f; lifeAt = now;
-  const now_ = [f.job, f.where, f.spouse ? `${f.spouse}と夫婦` : null, f.kids ? `子ども ${f.kids} 人` : null, f.act].filter(Boolean).join("・");
+  const now_ = [f.job, f.where, f.spouse ? `${f.spouse}と夫婦` : null, f.kids ? `子ども ${f.kids} 人` : null, f.desc && f.desc > (f.kids || 0) ? `子孫 ${f.desc} 人` : null, f.act].filter(Boolean).join("・");
   lifeCard = ["🎥 人生密着", `${f.name} さん${f.gen ? `（${f.gen}代目）` : ""}・${f.sp}・${f.age}歳`,
     esc(now_ || "暮らしている") + "<br>" + (ch === null ? "はじめての密着" : ch.length ? "前回から: " + esc(ch.join("・")) : "前回から大きな変化なし") + (f.goal ? `<br>目標: ${esc(f.goal)}` : "")];
   setTimeout(storyTick, 50);
@@ -958,7 +987,7 @@ function director(now) {                                           // 注目の�
   {
     const c = camShot(now, !!(target && now < targetUntil));
     if (c) {
-      camLabel = `📺 視聴者リクエスト：${c.label}（${c.names.slice(0, 2).join("・")}さん）`;
+      camLabel = c.vote ? `🗳 投票の結果：${c.label}` : `📺 視聴者リクエスト：${c.label}（${c.names.slice(0, 2).join("・")}さん）`;
       if (c.kind === "all") return [null, ZOOM.all];
       if (c.kind === "person") { const p = cur.people.find((q) => q.id === c.person); if (p) return [lerpPos(p.id, p, "people"), ZOOM.viewer]; }
       return [[c.x, c.y], ZOOM.settle];
@@ -1063,7 +1092,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>

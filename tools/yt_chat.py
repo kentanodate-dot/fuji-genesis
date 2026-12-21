@@ -54,6 +54,22 @@ CAM_RE = re.compile(r"^[!！]カメラ\s*(.+)$|^(?:今の|現在の)?(.{1,16}?)(
 
 ROLES = {"剣": "剣士", "剣士": "剣士", "盾": "盾役", "盾役": "盾役", "魔": "魔法使い", "魔法": "魔法使い", "魔法使い": "魔法使い",
          "弓": "弓使い", "弓使い": "弓使い", "盗": "盗賊", "盗賊": "盗賊", "癒": "治癒師", "治癒": "治癒師", "治癒師": "治癒師", "回復": "治癒師"}
+VOTE_WORDS = {"ダンジョン": "ダンジョン", "迷宮": "ダンジョン", "塔": "ダンジョン", "英雄": "英雄", "国": "国", "国家": "国", "恋愛": "恋愛", "結婚": "恋愛",
+              "参加者": "参加者", "コメント": "参加者", "戦闘": "戦闘", "戦い": "戦闘"}
+VOTE_RE = re.compile(r"^[!！]投票\s*(\S+)\s*$")
+
+
+def vote_choice(text: str) -> str | None:
+    """視聴者投票（043-E）: 「!投票 ダンジョン」などの決まった言葉か、候補の番号（1〜6）。それ以外は投票として扱わない。"""
+    m = VOTE_RE.match((text or "").replace("\u3000", " ").strip())
+    if not m:
+        return None
+    w = m.group(1).translate(str.maketrans("１２３４５６", "123456"))
+    if w.isdigit() and 1 <= int(w) <= 6:
+        return "#" + w
+    return VOTE_WORDS.get(w)
+
+
 DG_RE = re.compile(r"^[!！](?:ダンジョン|参戦)\s*(\S*)\s*$")
 
 
@@ -132,6 +148,11 @@ class Chat:
                 if cam:                                          # 観戦の依頼（042）: 誕生・転生・参戦は起こさない
                     with open(self.live_dir / "camera_requests.jsonl", "a", encoding="utf-8") as cf:
                         cf.write(json.dumps({"id": m["id"][-24:], "author": key, "name": name, "target": cam}, ensure_ascii=False) + "\n")
+                    continue
+                vote = vote_choice(sn.get("displayMessage") or "")
+                if vote:                                         # 視聴者投票（043-E）: 観戦先を選ぶだけ。誕生・転生・参戦は起こさない
+                    with open(self.live_dir / "vote_requests.jsonl", "a", encoding="utf-8") as vf:
+                        vf.write(json.dumps({"id": m["id"][-24:], "author": key, "target": vote}, ensure_ascii=False) + "\n")
                     continue
                 role = dungeon_role(sn.get("displayMessage") or "")
                 f.write(json.dumps({"author": key, "name": name, **({"role": role} if role else {})}, ensure_ascii=False) + "\n")

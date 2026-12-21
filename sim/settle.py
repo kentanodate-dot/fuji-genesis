@@ -20,6 +20,8 @@ from .world import T
 CHECK_TICKS = 60
 HOUSE_CAP = 4
 WOOD_PER_HOUSE = 3.0
+FETCH_R = 20             # 自分の土地に森が無い時に木を取りに行く範囲（039）
+FETCH_EFF = 0.5          # 運ぶ手間（同じ人手で切れる量の半分）
 FARM_PER_FARMER = 4
 RADIUS = 6
 HOUSE_DECAY = 0.02       # 10 分ごとの家の傷み（約 80 年で壊れる）
@@ -291,6 +293,22 @@ class Settlements:
         r = st["radius"]
         return max(0, st["y"] - r), st["y"] + r + 1, max(0, st["x"] - r), st["x"] + r + 1
 
+    def _fetch_wood(self, st, power: float):
+        """近く（FETCH_R マス）の、どの集落の土地でもない森の木を切って運ぶ。木は実際に減る。"""
+        w = self.sim.world
+        y0, y1 = max(0, st["y"] - FETCH_R), st["y"] + FETCH_R + 1
+        x0, x1 = max(0, st["x"] - FETCH_R), st["x"] + FETCH_R + 1
+        wood = w.wood[y0:y1, x0:x1]
+        free = (w.owner[y0:y1, x0:x1] < 0) & (wood > 0.5)
+        avail = float(wood[free].sum())
+        cut = float(min(avail, power))
+        if cut <= 0:
+            return
+        wood[free] -= wood[free] * (cut / avail)
+        st["wood"] += cut
+        self.stats["wood_cut"] += cut
+        self.stats["wood_fetched"] = self.stats.get("wood_fetched", 0.0) + cut
+
     def _build(self, st, workers, mem):
         s, w = self.sim, self.sim.world
         builders = workers[s.job[workers] == G.J_BUILDER]
@@ -306,6 +324,9 @@ class Settlements:
                 wood[forest] -= wood[forest] * (cut / avail)
                 st["wood"] += cut
                 self.stats["wood_cut"] += cut
+            if (cut < power * 0.5 and st["houses"] * HOUSE_CAP < mem.size     # 自分の土地に森が無く家が足りない → 近くの誰の土地でもない森から運ぶ（039: 運ぶ手間で半分）
+                    and float((s.hunger[mem] < 50).mean()) >= 0.9):           # 食料が足りている集落だけ（餓死を増やさない）
+                self._fetch_wood(st, (power - cut) * FETCH_EFF)
             s.gain(builders, G.F_PROD, 2.0)
         # 家の傷みと修繕
         if st["houses"]:
@@ -466,11 +487,14 @@ class Settlements:
         age_y = s.age[adult] / YEAR
         mothers = adult[(s.sex[adult] == 0) & (age_y <= FERT_END[sp]) & (s.t - s.last_birth[adult] >= INTERVAL[sp] * YEAR)]
         fathers = adult[(s.sex[adult] == 1) & (age_y <= FERT_END[sp] * 1.2) & (FERT[sp] > 0)]   # 不死族は子を作らない
+        mar = s.marriage
+        same_only = np.fromiter((bool(mar.spouses(m_)) and all(s.sex[h] == 0 for h in mar.spouses(m_)) for m_ in mothers.tolist()), bool, mothers.size)
+        mothers = mothers[~same_only]                        # 同性の配偶者だけの人からは自然には生まれない（040-C の方針）
         if mothers.size == 0:
             return self._breed_note(st, "産める母がいない")
         if fathers.size == 0:
             return self._breed_note(st, "父になれる人がいない")
-        p = PARAMS["birth_rate"] * FERT[s.species[mothers]] * fed * st["happy"]
+        p = PARAMS["birth_rate"] * FERT[s.species[mothers]] * fed ** PARAMS.get("fed_exp", 1.0) * st["happy"]   # 食料が足りないほど強く減る（039: fed_exp）
         p *= 1 + s.ability[mothers, G.F_FERT] / 500
         p *= civ_mult(st, mem_n=int(np.count_nonzero(s.settle.home[: s.n] == st["id"])))   # 文明が進むと子が減る（040-A・12/20 承認）
         vn = getattr(s, "viewer_names", None)
@@ -486,9 +510,10 @@ class Settlements:
             same_sp = fathers[s.species[fathers] == s.species[mother]]
             pool = same_sp if (same_sp.size and s.rng.random() < 0.85) else fathers   # 同じ種族が多いが、別の種族とも結ばれる（混血）
             father = int(pool[s.rng.integers(0, pool.size)])
-            sp_ = int(s.spouse[mother])
-            if sp_ >= 0 and s.alive[sp_] and sp_ in set(fathers.tolist()):
-                father = sp_                                    # 結婚した夫婦は互いを選ぶ（家族愛）
+            fset = set(fathers.tolist())
+            hs = [h for h in mar.spouses(int(mother)) if s.alive[h] and h in fset]
+            if hs:
+                father = hs[0] if len(hs) == 1 else hs[int(s.rng.integers(0, len(hs)))]   # 結婚した夫婦は互いを選ぶ（夫が複数なら誰か 1 人）
             gm = int(s.mother[mother])
             grand = s.ranks[gm] if gm >= 0 else None
             ranks = G.inherit_ranks(s.rng, s.ranks[mother], s.ranks[father], grand)

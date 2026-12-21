@@ -31,8 +31,22 @@ def legacy_world():
     import sim.life as LIFE
     import sim.settle as SETTLE
     from sim.config import PARAMS
-    saved = (PARAMS["birth_rate"], LIFE.Life.fertile if hasattr(LIFE, "Life") else None, D.Dungeons._form_first, SETTLE.civ_mult, D.st_near)
+    saved = (PARAMS["birth_rate"], LIFE.Life.fertile if hasattr(LIFE, "Life") else None, D.Dungeons._form_first, SETTLE.civ_mult, D.st_near,
+             PARAMS.get("fed_exp", 1.0), SETTLE.Settlements._fetch_wood, LIFE.Life._romance, LIFE.Life._assign_romance)
     PARAMS["birth_rate"] = 0.06
+    PARAMS["fed_exp"] = 1.0                                             # 12/21 の変更（039 の食料のブレーキ・木を運ぶ・040 の恋愛の段階）も止める
+    SETTLE.Settlements._fetch_wood = lambda self, st, power: None
+    LIFE.Life._assign_romance = lambda self, a: None
+
+    def old_romance(self, i, j, boost, vn):                             # 12/20 の結婚（出会った男女がその場で結婚）
+        s = self.sim
+        if (s.spouse[i] < 0 and s.spouse[j] < 0 and s.sex[i] != s.sex[j] and self.fertile(i) and self.fertile(j)
+                and self.rng.random() < LIFE.MARRY_P * boost * (s.social[i] + s.social[j]) / 2):
+            s.marriage.wed(i, j, s.t)
+            self.stats["marriages"] += 1
+            return True
+        return False
+    LIFE.Life._romance = old_romance
     if hasattr(LIFE, "Life"):
         LIFE.Life.fertile = lambda self, i: True
     D.Dungeons._form_first = lambda self: None
@@ -45,6 +59,7 @@ def legacy_world():
         if saved[1] is not None:
             LIFE.Life.fertile = saved[1]
         D.Dungeons._form_first, SETTLE.civ_mult, D.st_near = saved[2], saved[3], saved[4]
+        PARAMS["fed_exp"], SETTLE.Settlements._fetch_wood, LIFE.Life._romance, LIFE.Life._assign_romance = saved[5], saved[6], saved[7], saved[8]
 
 
 class TestFinance(unittest.TestCase):
