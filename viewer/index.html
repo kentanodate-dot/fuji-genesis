@@ -88,6 +88,19 @@
     background:#fff; color:#e5484d; font-size:28px; font-weight:800; align-items:center; justify-content:center;
     box-shadow:0 3px 10px #0007; pointer-events:none; animation:himari-pop .35s ease-out; z-index:6; }
   @keyframes himari-pop { from { transform:scale(.4); } to { transform:scale(1); } }
+  /* 中央帯（MUSE_TASK:007）: 横 1280x720 の中央 405px（x=437〜843）が YouTube の縦に自動で切り抜かれる。
+     ひまり・字幕・参加案内・「今起きてること」はこの帯に収め、ランキング・参加者の欄などは帯の外（横では従来どおり） */
+  body.bc:not(.vt) #himari { right:437px; height:236px; }                                        /* 帯の右端（x 約 631〜843） */
+  body.bc:not(.vt) #himari-stamp.show { right:578px; bottom:198px; }
+  body.bc:not(.vt) #sub { left:441px; right:auto; bottom:118px; transform:none; width:200px; max-width:200px; font-size:17px; text-align:left; padding:6px 10px; }   /* 帯の左側（ひまりの横） */
+  body.bc:not(.vt) #now { display:block; position:absolute; left:441px; width:376px; top:192px; padding:5px 12px; border-radius:8px; background:#0b1016d9;
+    color:#fff; font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+  body.bc:not(.vt) #now .k { color:#ffd96b; font-size:13px; margin-right:6px; }
+  body.bc:not(.vt) #ticker { right:auto; width:400px; padding-right:8px; }                         /* 帯にかからない（x 0〜430） */
+  body.bc:not(.vt) #dayclock { left:auto; right:25px; }                                             /* 帯の外（右下の空いた所） */
+  body.bc:not(.vt) #flow { top:236px; }
+  body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; }
+  body.bc:not(.vt) #invite { width:372px; }                                                         /* 枠を含めて帯（405px）に収める */
   /* 縦型（MUSE_TASK:003・?vertical=1・720x1280）: 情報を絞り、文字を大きく */
   body.bc.vt .bar { font-size:20px; padding:12px 18px; } body.bc.vt .bar h1 { font-size:28px; }
   body.bc.vt #side, body.bc.vt #flow, body.bc.vt #ticker, body.bc.vt #dayclock, body.bc.vt #fps { display:none !important; }
@@ -352,6 +365,7 @@ function vtTick() {
   const big = evRecent.slice().reverse().find((e) => (e.level || 1) >= 2 && e.type !== "出生");
   const last = big || evRecent.slice().reverse().find((e) => e.type !== "出生");
   $("now").innerHTML = `<span class="k">今起きてること</span>${esc(last ? last.text : "人々はおだやかに暮らしている")}`;
+  if (!VT) return;                                                // 横は「今起きてること」だけ（中央帯）
   const ps = (lifeParts || []).filter((r) => r.alive);
   const live = shot && shot.kind === "life" && performance.now() < shot.until ? ps.find((r) => r.id === shot.id) : null;
   const r = live || (ps.length ? ps[Math.floor(vtK++ / 4) % ps.length] : null);
@@ -1276,7 +1290,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); if (VT) { $("invite").innerHTML = "💬 コメントすると<br>あなたの名前の人が誕生！<small>① コメント → ② 富士山で誕生 → ③ 死んだら再コメントで転生</small>"; vtTick(); setInterval(vtTick, 5000); } setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); if (!VT) { vtTick(); setInterval(vtTick, 5000); } if (VT) { $("invite").innerHTML = "💬 コメントすると<br>あなたの名前の人が誕生！<small>① コメント → ② 富士山で誕生 → ③ 死んだら再コメントで転生</small>"; vtTick(); setInterval(vtTick, 5000); } setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>
