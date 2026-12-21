@@ -95,9 +95,12 @@
   body.bc:not(.vt) #himari { right:437px; height:236px; }                                        /* 帯の右端（x 約 631〜843） */
   body.bc:not(.vt) #himari-stamp.show { right:578px; bottom:198px; }
   body.bc:not(.vt) #sub { left:441px; right:auto; bottom:118px; transform:none; width:200px; max-width:200px; font-size:17px; text-align:left; padding:6px 10px; }   /* 帯の左側（ひまりの横） */
-  body.bc:not(.vt) #now { display:block; position:absolute; left:441px; width:376px; top:192px; padding:5px 12px; border-radius:8px; background:#0b1016d9;
-    color:#fff; font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
-  body.bc:not(.vt) #now .k { color:#0b1016; background:#ffd96b; font-size:14px; font-weight:900; padding:1px 6px; border-radius:4px; margin-right:8px; letter-spacing:.04em; }
+  body.bc:not(.vt) #now { display:flex; position:absolute; left:439px; width:400px; top:190px; height:36px; border-radius:6px; background:#05080cf2;
+    border:2px solid #ffd96b; color:#fff; font-size:21px; font-weight:800; white-space:nowrap; overflow:hidden; pointer-events:none; align-items:center; }
+  #now .k { flex:none; color:#0b1016; background:#ffd96b; font-size:17px; font-weight:900; padding:0 8px; height:100%; display:flex; align-items:center; letter-spacing:.06em; z-index:1; }
+  #now .lane { position:relative; flex:1; height:100%; overflow:hidden; }
+  #now .lane span { position:absolute; left:0; top:50%; transform:translate(100%,-50%); white-space:nowrap; text-shadow:0 1px 2px #000; }
+  #now .lane span.gS { color:#ffd96b; }
   body.bc:not(.vt) #ticker { right:auto; width:400px; padding-right:8px; }                         /* 帯にかからない（x 0〜430） */
   body.bc:not(.vt) #dayclock { left:auto; right:25px; }                                             /* 帯の外（右下の空いた所） */
   body.bc:not(.vt) #flow { top:266px; }
@@ -109,9 +112,9 @@
   body.bc.vt #song { right:12px; top:58px; width:auto; max-width:440px; font-size:13px; }
   body.bc.vt #invite { top:84px; width:680px; font-size:30px; padding:12px 16px; }
   body.bc.vt #invite small { font-size:20px; }
-  body.bc.vt #now { display:block; position:absolute; left:20px; right:20px; top:250px; padding:8px 14px; border-radius:10px; background:#0b1016e0;
-    color:#fff; font-size:24px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
-  body.bc.vt #now .k { color:#ffd96b; font-size:18px; margin-right:8px; }
+  body.bc.vt #now { display:flex; position:absolute; left:20px; right:20px; top:250px; height:48px; border-radius:8px; background:#05080cf2; border:2px solid #ffd96b;
+    color:#fff; font-size:28px; font-weight:800; white-space:nowrap; overflow:hidden; pointer-events:none; align-items:center; }
+  body.bc.vt #now .k { font-size:22px; }
   body.bc.vt #story:not([hidden]) { left:20px; top:310px; width:680px; } body.bc.vt #story .h { font-size:24px; } body.bc.vt #story .d { font-size:17px; }
   body.bc.vt #focus:not([hidden]) { display:block; position:absolute; left:20px; bottom:300px; width:420px; padding:10px 14px; border-radius:12px; background:#0b1016e6;
     border:1px solid #ffd96b55; color:#fff; pointer-events:none; }
@@ -370,6 +373,30 @@ if (BC) (function blinkLoop() {
     blinkLoop();
   }, 2800 + Math.random() * 2700);
 })();
+// ---- NEWS のテロップ（017）: 全文を右から左へ読める速さで流す。流し終わったら次へ。S は繰り返す
+const NEWS_PX_S = VT ? 120 : 90, newsQ = [], newsSeen = new Set(); let newsRun = null, newsLastS = null;
+function newsPush(e) {
+  if (!e || !e.text || e.type === "出生" || e.type === "コメント" || e.type === "カメラ") return;
+  const g = gradeOf(e); if (g === "C" || (g === "B" && (e.level || 1) < 2)) return;
+  if (newsSeen.has(e.id)) return; newsSeen.add(e.id);
+  newsQ.push({ text: String(e.text).replace(/\s+/g, " "), g }); if (newsQ.length > 8) newsQ.shift();
+  if (g === "S") newsLastS = { text: String(e.text), g };
+}
+function newsTick() {
+  if (newsRun && performance.now() < newsRun.until) return;
+  if (!newsQ.length && !newsLastS) {                                  // 読み込んだ直後: 直近の重要な事件から
+    const r = evRecent.slice().reverse().find((x) => x.type !== "出生" && x.type !== "コメント" && gradeOf(x) !== "C");
+    if (r) newsQ.push({ text: String(r.text), g: gradeOf(r) });
+  }
+  const it = newsQ.shift() || newsLastS || { text: "人々はおだやかに暮らしている", g: "C" };
+  const box = $("now");
+  if (!box.querySelector(".lane")) box.innerHTML = `<span class="k">NEWS</span><div class="lane"></div>`;
+  const lane = box.querySelector(".lane"), sp = document.createElement("span");
+  sp.textContent = it.text; sp.className = "g" + it.g; lane.replaceChildren(sp);
+  const w = sp.offsetWidth, L = lane.offsetWidth, dist = w + L, ms = Math.max(4000, dist / NEWS_PX_S * 1000);
+  sp.animate([{ transform: `translate(${L}px,-50%)` }, { transform: `translate(${-w}px,-50%)` }], { duration: ms, easing: "linear", fill: "forwards" });
+  newsRun = { until: performance.now() + ms + 400 };
+}
 function newsLine(t) {                                             // NEWS の 1 行（015）: かっこ書きを外し、帯（縦の切り抜き 405px）に収まる長さに縮める
   let x = String(t).replace(/（[^（）]*）/g, "").replace(/（[^）]*$/, "").replace(/\s+/g, " ").trim();
   const max = VT ? 24 : 18;
@@ -380,7 +407,7 @@ let vtK = 0;
 function vtTick() {
   const big = evRecent.slice().reverse().find((e) => (e.level || 1) >= 2 && e.type !== "出生");
   const last = big || evRecent.slice().reverse().find((e) => e.type !== "出生");
-  $("now").innerHTML = `<span class="k">NEWS：</span>${esc(newsLine(last ? last.text : "人々はおだやかに暮らしている"))}`;
+  // NEWS は流れるテロップ（017・newsTick）
   if (!VT) return;                                                // 横は「今起きてること」だけ（中央帯）
   const ps = (lifeParts || []).filter((r) => r.alive);
   const live = shot && shot.kind === "life" && performance.now() < shot.until ? ps.find((r) => r.id === shot.id) : null;
@@ -1000,6 +1027,7 @@ async function pollEvents() {
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
     noteEvent(e);                                                                                   // 世界初は読み込み直後の過去の分も拾う（043-C）
     noteCause(e);                                                                                   // 因果のつながりの手がかり（013 B）
+    if (evLoaded && recent) newsPush(e);                                                            // NEWS のテロップ（017）
     if (evLoaded && recent) { flowPush(e); if (BC) fxEvent(e); }                                                             // 流れる速報（読み込み直後の古い事件は出さない）
     if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "パーティー", "ダンジョン戦闘"].includes(e.type)) {
       cardPush(e);                                                                                    // 大きなカード
@@ -1379,7 +1407,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); pollSpot(); setInterval(pollSpot, 5000); if (!VT) { vtTick(); setInterval(vtTick, 5000); } if (VT) { $("invite").innerHTML = "💬 コメントすると<br>あなたの名前の人が誕生！<small>① コメント → ② 富士山で誕生 → ③ 死んだら再コメントで転生</small>"; vtTick(); setInterval(vtTick, 5000); } setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); pollSpot(); setInterval(pollSpot, 5000); setInterval(newsTick, 300); if (!VT) { vtTick(); setInterval(vtTick, 5000); } if (VT) { $("invite").innerHTML = "💬 コメントすると<br>あなたの名前の人が誕生！<small>① コメント → ② 富士山で誕生 → ③ 死んだら再コメントで転生</small>"; vtTick(); setInterval(vtTick, 5000); } setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>
