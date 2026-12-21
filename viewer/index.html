@@ -97,7 +97,7 @@
   body.bc:not(.vt) #sub { left:441px; right:auto; bottom:118px; transform:none; width:200px; max-width:200px; font-size:17px; text-align:left; padding:6px 10px; }   /* 帯の左側（ひまりの横） */
   body.bc:not(.vt) #now { display:block; position:absolute; left:441px; width:376px; top:192px; padding:5px 12px; border-radius:8px; background:#0b1016d9;
     color:#fff; font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
-  body.bc:not(.vt) #now .k { color:#ffd96b; font-size:13px; margin-right:6px; }
+  body.bc:not(.vt) #now .k { color:#0b1016; background:#ffd96b; font-size:14px; font-weight:900; padding:1px 6px; border-radius:4px; margin-right:8px; letter-spacing:.04em; }
   body.bc:not(.vt) #ticker { right:auto; width:400px; padding-right:8px; }                         /* 帯にかからない（x 0〜430） */
   body.bc:not(.vt) #dayclock { left:auto; right:25px; }                                             /* 帯の外（右下の空いた所） */
   body.bc:not(.vt) #flow { top:236px; }
@@ -366,12 +366,17 @@ if (BC) (function blinkLoop() {
     blinkLoop();
   }, 2800 + Math.random() * 2700);
 })();
+function newsLine(t) {                                             // NEWS の 1 行（015）: かっこ書きを外し、帯（縦の切り抜き 405px）に収まる長さに縮める
+  let x = String(t).replace(/（[^（）]*）/g, "").replace(/（[^）]*$/, "").replace(/\s+/g, " ").trim();
+  const max = VT ? 24 : 18;
+  return x.length > max ? x.slice(0, max - 1) + "…" : x;
+}
 // ---- 縦型の「今起きてること」と注目人物カード（実データだけ）
 let vtK = 0;
 function vtTick() {
   const big = evRecent.slice().reverse().find((e) => (e.level || 1) >= 2 && e.type !== "出生");
   const last = big || evRecent.slice().reverse().find((e) => e.type !== "出生");
-  $("now").innerHTML = `<span class="k">今起きてること</span>${esc(last ? last.text : "人々はおだやかに暮らしている")}`;
+  $("now").innerHTML = `<span class="k">NEWS：</span>${esc(newsLine(last ? last.text : "人々はおだやかに暮らしている"))}`;
   if (!VT) return;                                                // 横は「今起きてること」だけ（中央帯）
   const ps = (lifeParts || []).filter((r) => r.alive);
   const live = shot && shot.kind === "life" && performance.now() < shot.until ? ps.find((r) => r.id === shot.id) : null;
