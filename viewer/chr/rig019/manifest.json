@@ -1,0 +1,26 @@
+{
+  "version": "019-gpt-preview-v1",
+  "width": 270,
+  "height": 300,
+  "coordinates": "All layers are full-size RGBA PNG. Origin (0,0) top left; no cropping or auto-centering at runtime.",
+  "reference": "../normal.png",
+  "drawOrder": ["hair_back", "face", "body", "nose", "cheeks?", "brows*", "eyes*", "mouth*", "glasses", "hair_front", "accessory"],
+  "groups": {
+    "static": ["hair_back", "face", "body", "nose", "glasses", "hair_front", "accessory"],
+    "cheeks": ["cheeks"],
+    "brows": ["brows", "brows_sad", "brows_angry"],
+    "eyes": ["eyes_center", "eyes_left", "eyes_right", "eyes_half", "eyes_closed"],
+    "mouth": ["mouth_closed", "mouth_half", "mouth_open", "mouth_sad", "mouth_surprised"]
+  },
+  "pivotsPixelsRecommended": {"head": [147,193], "hair_front": [146,32], "hair_back": [141,30], "accessory": [65,55], "body": [135,281], "mouth": [147,161], "eyes": [144,122]},
+  "default": {"eyes":"eyes_center","mouth":"mouth_closed","brows":"brows","cheeks":false},
+  "suggestedPresets": {
+    "normal":{"brows":"brows","eyes":"eyes_center","mouth":"mouth_closed","cheeks":false},
+    "happy":{"brows":"brows","eyes":"eyes_center","mouth":"mouth_half","cheeks":true},
+    "sad":{"brows":"brows_sad","eyes":"eyes_half","mouth":"mouth_sad","cheeks":false},
+    "angry":{"brows":"brows_angry","eyes":"eyes_center","mouth":"mouth_sad","cheeks":false},
+    "surprised":{"brows":"brows","eyes":"eyes_center","mouth":"mouth_surprised","cheeks":false}
+  },
+  "experimental": true,
+  "fallback": "MUSE_TASK:018 / original 15 sprites"
+}
