@@ -85,6 +85,7 @@
   /* ひまり簡易パペット（MUSE_TASK:002）: 呼吸・揺れ（0.5倍、発話中も同じ揺れのみで跳ねない）。部屋背景は使わない */
   body.bc #himari { transform-origin:50% 92%; will-change:transform; }
   #hv-idle, #hv-talk { display:none; }
+  body.bc #himari[hidden], body.bc #himari-rig[hidden], body.bc #hv-idle[hidden], body.bc #hv-talk[hidden] { display:none !important; }   /* 動画・パーツ合成の時に元の立ち絵を確実に隠す */
   body.bc #hv-idle:not([hidden]), body.bc #hv-talk:not([hidden]) { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; transition:opacity .18s linear; }
   body.bc:not(.vt) #hv-idle:not([hidden]), body.bc:not(.vt) #hv-talk:not([hidden]) { right:437px; height:250px; }
   body.bc.vt #hv-idle:not([hidden]), body.bc.vt #hv-talk:not([hidden]) { right:6px; height:360px; }
