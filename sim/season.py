@@ -20,6 +20,7 @@ from .world import T
 
 OMEN, STRIKE = 0.8, 0.9
 CAUSES = ["富士山の大噴火", "大地震", "連鎖噴火"]
+CUT_AFTER_END_H = 3.0      # 12/23 プロデューサー決定: 終焉期間に入って 3 時間で期を区切る（生存者の名簿の判定と同じ時点。残った人は名簿に残して旅を終える）
 END_GRACE_H = 12.0         # 検証のための停止の上限（実運用は全滅まで続ける）。上限で止まったら移行しない
 
 
@@ -56,6 +57,16 @@ class EndTimes:
         sv = getattr(s, "survivors", None)
         if sv is not None:
             sv.step()                                         # 終焉の生存者の判定（3 時間の時点か、最後まで生きた者）
+        if (self.phase == "終焉期間" and sv is not None and sv.judged and s.t >= L + CUT_AFTER_END_H * 3600
+                and s.alive[: s.n].any()):                    # 区切り（12/23 決定）: 名簿に残った生存者を旅の終わりにして、全滅として締める
+            ids = np.nonzero(s.alive[: s.n])[0]
+            n_cut = int(ids.size)
+            s.alive[ids] = False
+            s.mark_dead(ids, 13)
+            self.extinct_t = s.t
+            self.phase = "全滅"
+            self.stats["cut_survivors"] = n_cut
+            s.event(f"終焉期間 {CUT_AFTER_END_H:g} 時間で第{s.season}期を区切った。生き延びた {n_cut} 人は名簿に残り、次の期でかならず生まれ変わる", level=3)
 
     def done(self):
         """シーズンの終わり = 知的種族の全滅の確認だけ（時間切れでは終わらない）。"""
