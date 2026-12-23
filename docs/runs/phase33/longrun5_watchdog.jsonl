@@ -1,0 +1,8 @@
+{"t": 1797525131.1, "kind": "検知", "state": "描画の停止", "since_good_s": 20.2, "wall": "2026-12-18 01:32:11", "intended": true}
+{"t": 1797525131.1, "kind": "通知", "msg": "録画の画面の異常: 描画の停止", "wall": "2026-12-18 01:32:11", "intended": true}
+{"t": 1797525131.1, "kind": "操作", "what": "reload", "why": "描画の停止", "ok": true, "wall": "2026-12-18 01:32:11", "intended": true}
+{"t": 1797525136.1, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-18 01:32:16", "intended": true}
+{"t": 1797546727.8, "kind": "検知", "state": "描画の停止", "since_good_s": 20.0, "wall": "2026-12-18 07:32:07", "intended": true}
+{"t": 1797546727.8, "kind": "通知", "msg": "録画の画面の異常: 描画の停止", "wall": "2026-12-18 07:32:07", "intended": true}
+{"t": 1797546727.9, "kind": "操作", "what": "reload", "why": "描画の停止", "ok": true, "wall": "2026-12-18 07:32:07", "intended": true}
+{"t": 1797546732.9, "kind": "復帰", "after_s": 5.0, "state": "正常", "wall": "2026-12-18 07:32:12", "intended": true}

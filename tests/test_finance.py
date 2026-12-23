@@ -20,12 +20,55 @@ class Rng:
         return getattr(self.rng, k)
 
 
+import contextlib
+
+
+@contextlib.contextmanager
+def legacy_world():
+    """12/20 の世界の変更（出生率 0.18・結婚の年齢の条件・最初のダンジョン・ダンジョンの近くのギルド・文明の補正）の前の条件で世界を進める。
+    このテストは「国 0・1・2」などの番号と、自然にできた同盟・銀行を前提にしているため（帳簿の検算が目的。新しい機能は別の試験で確かめる）。"""
+    import sim.dungeon as D
+    import sim.life as LIFE
+    import sim.settle as SETTLE
+    from sim.config import PARAMS
+    saved = (PARAMS["birth_rate"], LIFE.Life.fertile if hasattr(LIFE, "Life") else None, D.Dungeons._form_first, SETTLE.civ_mult, D.st_near,
+             PARAMS.get("fed_exp", 1.0), SETTLE.Settlements._fetch_wood, LIFE.Life._romance, LIFE.Life._assign_romance)
+    PARAMS["birth_rate"] = 0.06
+    PARAMS["fed_exp"] = 1.0                                             # 12/21 の変更（039 の食料のブレーキ・木を運ぶ・040 の恋愛の段階）も止める
+    SETTLE.Settlements._fetch_wood = lambda self, st, power: None
+    LIFE.Life._assign_romance = lambda self, a: None
+
+    def old_romance(self, i, j, boost, vn):                             # 12/20 の結婚（出会った男女がその場で結婚）
+        s = self.sim
+        if (s.spouse[i] < 0 and s.spouse[j] < 0 and s.sex[i] != s.sex[j] and self.fertile(i) and self.fertile(j)
+                and self.rng.random() < LIFE.MARRY_P * boost * (s.social[i] + s.social[j]) / 2):
+            s.marriage.wed(i, j, s.t)
+            self.stats["marriages"] += 1
+            return True
+        return False
+    LIFE.Life._romance = old_romance
+    if hasattr(LIFE, "Life"):
+        LIFE.Life.fertile = lambda self, i: True
+    D.Dungeons._form_first = lambda self: None
+    SETTLE.civ_mult = lambda st, mem_n=0: 1.0
+    D.st_near = lambda s_, st, d: True                                  # 近くのギルドを作る処理を止める（どこかにギルドがあれば作らない）
+    try:
+        yield
+    finally:
+        PARAMS["birth_rate"] = saved[0]
+        if saved[1] is not None:
+            LIFE.Life.fertile = saved[1]
+        D.Dungeons._form_first, SETTLE.civ_mult, D.st_near = saved[2], saved[3], saved[4]
+        PARAMS["fed_exp"], SETTLE.Settlements._fetch_wood, LIFE.Life._romance, LIFE.Life._assign_romance = saved[5], saved[6], saved[7], saved[8]
+
+
 class TestFinance(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        s = Sim(1)
-        while s.t < 45 * 3600:                                          # 通貨を持つ国が 3 つ・同盟・銀行・ギルドがある頃
-            s.step()
+        with legacy_world():                                            # 帳簿の検算のための準備の世界は 12/20 の変更の前の条件で作る（国の番号に依存するため）
+            s = Sim(1)
+            while s.t < 45 * 3600:                                      # 通貨を持つ国が 3 つ・同盟・銀行・ギルドがある頃
+                s.step()
         cls.base = s
 
     def setUp(self):
@@ -86,9 +129,10 @@ class TestFinance(unittest.TestCase):
         c = st["cur"]
         surv = [int(i) for i in range(s.n) if s.alive[i] and (s.cur[i] == c or s.cash[i] <= 1e-9)][:2]
         e.mint(c, ("m", st), 100.0)
+        before = e.bal(("o", g), c)                                     # 準備の世界でダンジョンの報酬から受け取った手数料がある（038 以降）
         paid = f.guild_reward(st, surv, 10.0)
         self.assertAlmostEqual(paid, 9.0, places=6)                     # 手数料 1 割をギルドが取る
-        self.assertAlmostEqual(e.bal(("o", g), c), 1.0, places=6)
+        self.assertAlmostEqual(e.bal(("o", g), c) - before, 1.0, places=6)
         self.ok()
         e.burn(c, ("m", st), e.bal(("m", st), c))
         e.burn(c, ("o", g), e.bal(("o", g), c))
@@ -202,6 +246,7 @@ class TestFinance(unittest.TestCase):
         self.ok()
 
     # ---------- 5. 共通通貨 ----------
+
     def test_union_join_and_exit_keep_ledgers(self):
         s, e, f, NT = self.s, self.e, self.f, self.s.nations
         u = f.union_of(self.nat(0))
@@ -382,3 +427,31 @@ class TestFinance(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFinanceCurrentWorld(unittest.TestCase):
+    """現行の設定（12/20 以降の出生率・結婚の年齢・ダンジョン）の世界で、共通通貨を作る処理が台帳を壊さないこと（GPT_FOLLOWUP:TEST-REGRESSION）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        s = Sim(1)
+        while s.t < 45 * 3600:
+            s.step()
+        cls.base = s
+
+    def test_union_form_directly_keeps_ledgers(self):
+        s = copy.deepcopy(self.base)
+        e, f = s.economy, s.finance
+        cur_nats = [n for n in s.nations.list if n["alive"] and n.get("cur") is not None and f.union_of(n) is None]
+        pair = next(((a, b) for a in cur_nats for b in cur_nats if a["id"] < b["id"] and a["cur"] != b["cur"]), None)
+        if pair is None:
+            self.skipTest("通貨の違う 2 国が無い")
+        a, b = pair
+        n0 = len(f.unions)
+        f._form(a, b)
+        u = f.unions[n0]
+        self.assertTrue(u["alive"])
+        self.assertEqual(f.union_of(a), u)
+        self.assertEqual(f.union_of(b), u)
+        self.assertEqual(e.cur[u["cur"]]["issuer"], ("u", u["id"]))
+        self.assertEqual(e.audit_ok(), {})

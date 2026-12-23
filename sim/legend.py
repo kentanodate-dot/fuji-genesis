@@ -91,7 +91,7 @@ class Legends:
                 if soul["hero_count"] >= 2:
                     soul["deify_next"] = True      # 同じ魂が 2 回英雄 → 信仰に関係なく神格化（転生の実装後に使う）
                 self.stats["heroes"] += 1
-                s.event(f"{i} が英雄と認められた（功績 {sc:.0f}）", person=i)
+                s.event(f"{self.sim.nm(i)} が英雄と認められた（功績 {sc:.0f}）", person=i)
 
     def _venerate(self):
         """生きている英雄: 同じ集落の人々・一緒に戦った人々が少しずつ崇敬するようになり、崇敬の量が貯まる。"""
@@ -134,7 +134,7 @@ class Legends:
                     soul["deify_next"] = True          # 死後の認定で 2 回目になった場合も神格化
                 self.stats["heroes"] += 1
                 self.stats["posthumous"] += 1
-                s.event(f"{i} が死後に英雄と認められた（功績 {sc:.0f}）", person=i)
+                s.event(f"{self.sim.nm(i)} が死後に英雄と認められた（功績 {sc:.0f}）", person=i)
         for i, h in self.heroes.items():
             if h.get("dead") or s.alive[i]:
                 continue
@@ -150,7 +150,7 @@ class Legends:
             else:
                 self.reincarnation.append({"soul": i, "t": s.t, "score": h["score"], "cult": cult})
                 self.stats["reincarnation_candidates"] += 1
-                s.event(f"英雄 {i} が亡くなった（崇敬 {cult:.0f} で神格化には届かず、転生の候補として記録）", person=i)
+                s.event(f"英雄{self.sim.nm(i)}が亡くなった（崇敬 {cult:.0f} で神格化には届かず、転生の候補として記録）", person=i)
 
     # ---------- 勇者・魔王 ----------
     def _set_slot(self, name, who, why):
@@ -158,7 +158,7 @@ class Legends:
         self.slots[name] = who
         self.title_log.append((s.t, name, who, why))
         if who is not None:
-            s.event(f"{name}が現れた（{who}・{why}）")
+            s.event(f"{name}{s.nm(who)}が現れた（{why}）", person=int(who))
         else:
             s.event(f"{name}の称号が空いた（{why}）")
 
@@ -167,7 +167,7 @@ class Legends:
         from . import growth as G
         b = self.slots["勇者"]
         if b is not None and not s.alive[b]:
-            self._set_slot("勇者", None, f"勇者 {b} の死")
+            self._set_slot("勇者", None, f"勇者{self.sim.nm(b)}の死")
         m = self.slots["魔王"]
         if m is not None and not s.monsters.get(m)["alive"]:
             self._set_slot("魔王", None, f"魔王 #{m} の死")

@@ -275,11 +275,11 @@ class Tech:
         self.stats["genius_leaps"] += int(leap)
         if k in self.first:
             self.stats["independent" if k not in self.lost_once.get(st["id"], set()) else "reinventions"] += 1
-            s.event(f"{st['name']}で「{NAME[k]}」が発明された（{who}）", settlement=st["id"], person=who)
+            s.event(f"{st['name']}で「{NAME[k]}」が発明された（{s.nm(who)}）", settlement=st["id"], person=who)
         else:
             self.first[k] = {"t": s.t, "settlement": st["id"], "person": who}
             self.stats["inventions"] += 1
-            s.event(level=3, text=f"世界で初めて「{NAME[k]}」が発明された（{st['name']}・{who}{'・天才の飛躍' if leap else ''}）",
+            s.event(level=3, text=f"世界で初めて「{NAME[k]}」が発明された（{st['name']}・{s.nm(who)}{'・天才の飛躍' if leap else ''}）",
                     settlement=st["id"], person=who)
         s.gain(np.array([who]), G.F_RESEARCH, 20.0)
 
@@ -310,9 +310,9 @@ class Tech:
             s.alive[v] = False
             s.mark_dead(np.array([v]), 6)
             self.stats["deaths_magic"] += 1
-            s.event(f"{st['name']}で魔法の研究中に事故が起き、研究者 {v} が亡くなった", settlement=st["id"], person=v)
+            s.event(f"{st['name']}で魔法の研究中に事故が起き、研究者{s.nm(v)}が亡くなった", settlement=st["id"], person=v)
         else:
-            s.event(f"{st['name']}で魔法の研究中に事故が起き、研究者 {v} がけがをした（HP {s.hp[v]:.0f}）", settlement=st["id"], person=v)
+            s.event(f"{st['name']}で魔法の研究中に事故が起き、研究者{s.nm(v)}がけがをした（HP {s.hp[v]:.0f}）", settlement=st["id"], person=v)
 
     # ---------- 伝播 ----------
     def spread(self, src_person: int, dst):

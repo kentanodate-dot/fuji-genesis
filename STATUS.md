@@ -1,6 +1,124 @@
+# 引き継ぎ（最新・2026-12-21 07:15 JST）— まずここを読む
+1. **実装済み（12/21）**: MUSE_TASK:002 ひまりの表情差分とパペット（508bdda・本番の画面に反映済み）／MUSE_TASK:003 縦型（?vertical=1・golive の縦の系統。STREAM_KEY_VERTICAL を env に足せば次の起動から送出・HUMAN_TASKS 5）／043-B/C/F まとめカード（viewer #story・15 秒ごと）とひまりの「この10分のまとめ」（tools/himari_loop.py recent_summary）／043-A 人生密着（viewer lifeShot: 参加者・英雄を 3 分ごとに 45 秒追う・前回からの変化・亡くなった時の振り返り。participants.json を viewer/serve.py で公開）／043-E 視聴者投票（チャット「!投票 ダンジョン」「!投票 2」→ vote_requests.jsonl → sim/live.py viewer_votes が 10 分ごとに 75 秒の投票・1 人 1 票・同数は巡回順・0 票は何もしない → 結果を camera.json へ。画面は vote.json のカード）／043-D 家系（participants.json の grandchildren・lineage＝子孫の数・世代・家系の功績、博物館の参加者ページ）／039 出生の診断（集落ごとの full_rate・breed_why・breed_log、stats.json の breed_log・breed_settlements）・自分の土地に森が無い集落は近く 20 マスの無主の森から木を運ぶ（_fetch_wood・半分の効率・食料が 9 割以上の集落だけ）・出生に fed**fed_exp（3.0）／040-B 恋愛（sim/life.py: 恋愛の対象 orient・重視するもの rpref・魅力 charm を生活 AI の乱数で後から割り当て、求婚→恋人→結婚、片思い・断り、家族とは恋愛しない、参加者の人物は「異性」のまま）／040-C 婚姻の台帳と制度（sim/marriage.py: rel が正本・spouse は互換用の最初の配偶者、国ごとに一夫一妻/一夫多妻/一妻多夫/複婚と同性婚の可否・上限 3〜4、ときどき変わる＝事件「婚姻制度」、2 人目からは今の配偶者全員の同意と暮らしの力、同性の配偶者だけの人からは自然に生まれない）
+2. **本番（12/23 14:40）**: **第2期** を配信中。Part11【シーズン2】https://www.youtube.com/watch?v=JxbBmIL3GP0（14:36〜）。**次の切替は 12/24 02:20（fuji-yt-rotate12）**（22:45 の予約は取り消し）。第1期は終焉期間 3 時間で区切った（生存者 16 人は名簿・次の期で生まれ変わる）。ひまりは 020（動画）
+3. **ブランチ**: phase34-commentary（HEAD 776863c）
+4. **テスト**: 12/21 全 371 件合格（2 組に分けて実行）。`systemd-run --user --wait --pipe -p MemoryMax=3G --working-directory=$PWD -E PYTHONPATH=$PWD .venv/bin/python -m unittest discover -s tests -t .`（約 40 分）。新規 tests/test_romance.py
+5. **既知の課題**: 出生率 0.18 にしてから、長い試験（550 年）で人口が 2 万前後まで増える（変更前の版も seed 7 で 27,500・餓死 17,900）。fed_exp=3 で餓死は 2〜8 割減ったが、人口の上限の仕組みは別途検討。複数の配偶者は 333 年で 6 組とまれ
+6. **次の作業**: 投票・恋愛・婚姻制度の実配信での様子を見る／人口の上限の仕組みの判断（GPT・プロデューサー）／縦型のキーが届いたら fuji-live の次の起動で確認
+7. **長い試験**: なし（比較は scratchpad の cmp2*.py・一時的）
+# 本番配信（2026-12-18 11:32 JST 送出開始・19:36 JST 公開ライブ開始）— まずここを読む
+- **12/20 06:40**: 公開中は Part04 https://www.youtube.com/watch?v=jG1T1jncmwc（06:31〜）。Part03 は complete・博物館に出生 827・死亡 632 つきで掲載。次の切替は未予約（約 18:30・プロデューサーの承認が要る）
+- **12/19 08:40 の最新**: 公開中は Part02 https://www.youtube.com/watch?v=LdhlaGQCmEQ（07:11〜）。Part01 Blp_oCO-fYs は complete。次の切替は systemd タイマー fuji-yt-rotate2（12/19 18:50 JST・tools/yt_rotate.py）
+- タイトル・説明・サムネイルは broadcast/yt_meta.py（GPT_TASK:028 の形式・GPT 制作のサムネイル broadcast/assets/thumbnail.jpg）。切替のたびに自動で設定
+- 029・028-3（89f3e09）: 流れる速報（viewer の #flow・最大 4 レーン）・大きなカード（結婚/出産/就職/転職/昇進/参戦/生涯）・自作の結婚式 BGM（broadcast/assets/wedding.mp3・tools/make_wedding_bgm.py・golive の Voice.wedding_watch でフェード）・コメントした人のランキング（state.json の viewer_rank）。sim/combat.py の戦闘の記録に参加者 people を追加（結果は変えない）。sim/live.py viewer_watch が差分で事件を出す
+- 博物館: https://museum.128.22.162.32.sslip.io（fuji-museum・127.0.0.1:8841・Caddy はオーナーが sudo で追加済み）。第1期が終わるまで空
+- 030（c857ca6）: 博物館は GPT のデザイン（be20d37 を取り込み）。/api/broadcasts = 終わった枠は data/broadcast/museum/broadcasts.json（tools/broadcast_archive.py。yt_parts.json の開始/終了時刻＋metrics.jsonl で世界の時刻へ対応＋events.jsonl）、配信中は本体の state。fuji-museum に --live --parts を追加。枠の切替（yt_rotate）で統計 snap_start/snap_end と終了時の地図を保存して作り直す。Part01・Part02 は国・集落・出生・死亡が未取得（null）
+- 029-ADD: 配信画面の右下（地図側）に昼夜の天体時計。state.json の day_phase（同じ時刻から）。10 秒以上状態が来なければ「通信待ち」
+- 名場面ショート（028-3）: tools/clips.py。fuji-clips.timer（10 分ごとに録画から前後 40 秒を data/broadcast/clips へ）・fuji-short.timer（毎日 23:40 に data/broadcast/shorts へ縦 9:16 の候補と題名・説明・タグの案）。投稿はしない（プロデューサーの承認待ち）
+- 031-A（b8b1247）: 日常の行動 = sim/live.py viewer_actions（採集・狩り・食事・移住・経験の増加・技術・船・地下・友/敵・所持金・移動の増減から。人ごとに直近 15 件・state の viewers[].acts）。画面は右の欄の「いま/以前の行動」・追跡カード・流れる速報（移動は流さない）
+- 031-B（ef00e5b）: 博物館の参加者名鑑 #participants・#participant/<id>（/api/participants・/api/participant/<id>。本体が live の participants.json を 1 分ごとに書く）。転生の前後は viewer_prev（12/19 18:13 以降の転生から）
+- 032（d79b8bb）: コメントへのひまりのお礼（初参加/転生「そろそろ転生の準備はできた？」・生きている人「まだこの世界で生きているよ」）、同じ人は 60 秒に 1 回、投稿者は HMAC の鍵で識別し生きている間は新しく生まれない
+- **シーズン1のバランスの変更（a1e9492・12/20 プロデューサー承認）**: 結婚は 2 人とも子を作れる年齢の時だけ（life.fertile）、参加者は結婚 10 倍・毎回出会い（VIEWER_MARRY_X）、参加者の夫婦の出産 3 倍（VIEWER_FERT_X・settle.py）、参加者は空腹 10 で食べる（VIEWER_EAT_AT）。戻す時は tag before-s1-balance-20261220
+- 033（bbbb6c2）: viewer の自動カメラ director()（全体→集落→参加者→人物 20 秒前後・事件と参加者の追跡が割り込み・寄りはゆっくり）、寄った時の drawSprite（種族の色・歩く足・参加者の行動アイコン）、drawNight（day_phase で地図を暗く・集落の灯り）、#cam（今映しているもの）、参加ルールの小さな案内。sim/live.py は一般の住民 200 人を state の people に（GENERAL_PEOPLE）。tools/himari_loop.py の ambient（80 秒話さない時に世界・集落・参加者・国・参加方法を順に）
+- 035: viewer の演出（fxEvent・fxPop・drawScenery・drawFx）・配信用の描画 30fps・一般の住民の直近の行動（sim/live.py _people_act → state people[].act/act_t）。034: 縦型は API の枠にも自動で付く（中央の切り抜き）→ 注目・案内・字幕・時計を画面の中央に
+- 031-E（次クールのバランス）は保留（GPT_DECISION:031-E-HOLD）。残り: 031-B（博物館の参加者名鑑）・031-D（実配信の検証）
+- 未実装: 日常の行動の速報（本体に人の「今の行動」の状態が無いので出していない）
+- **公開中: https://www.youtube.com/watch?v=Blp_oCO-fYs**（シマリス チャンネル・public・live。19:36:09 JST 開始。API で作った枠。視聴ページで isLiveNow:true を確認）
+- 書き込み認証（scope youtube、オーナー承認 12/18）: `tools/yt_auth.py` → `~/.config/fuji-genesis/youtube_write.json`（0600・秘密は出さない）。開始は `tools/yt_start.py <枠ID>`（ready/testing → live）
+- 配信の画面（12/18 20:30 ユーザー指示）: ?hb=1（監督の画面）は配信用の配置。地図は右の列 320px を除いた横幅いっぱい、集計は右上、ひまりの立ち絵（viewer/chr、OpenTTD 配信と同じ）は右下で話す間は口が動く。19:46 に fuji-live を再起動して反映（世界は --resume で継続）
+- 枠 Blp_oCO-fYs は enableAutoStop=false に変更済み（送出の短い停止で配信が終わらない）。映像は setsar=1・16:9 を明示（YouTube の再生枠の黒帯の報告への対処、19:46）
+- fuji-live の次の自動終了は約 12/19 07:41。YouTube の 12 時間の上限（07:36）より前に枠を切り替える必要あり
+- 20:15 追加（ユーザー指示）: ①BGM（Kevin MacLeod 16 曲・CC BY 4.0、data/bgm に incompetech から取得、声の間は 3 割に下げる、画面右上と概要欄にクレジット）②音声のビットレート 0 の警告対策（-66dB の雑音）③コメントした人の出生: tools/yt_chat.py が 40 秒ごとに liveChat/messages を読み（API キーと書き込み認証を交互）、live の viewer_requests.jsonl へ → sim/live.py viewer_comments が初めての人・亡くなった人を富士山から生まれさせる（Sim.spawn_viewer・viewer_names・事件「出生」birth_kind=コメント）、生きている人の再コメントは事件「コメント」→ 観戦画面がその人を 3 倍に寄って追う（大きな事件 level 3 か次のコメントまで）。ひまりは BLESS「コメント」で迎える
+- コメントした人の今（20:40）: 状態 state.json の viewers（Live.viewer_status: 生死・年齢・集落・国・職業・配偶者・子・目標・最近の事件、新しい順 30 人）→ 観戦画面の右の欄「コメントした人の今」と、追跡中の左上のカード
+- 明朝の枠の切替: tools/yt_rotate.py を systemd タイマー fuji-yt-rotate（12/19 07:10）で予約済み（ユーザー許可 12/18）。7:20 に確認の予約あり
+- Studio の既定の枠 j9qpRjzubqo は enableAutoStart=true のため API で切り替え不可・設定も変更不可 → 使わずに ready のまま残した
+- 新しい枠を bind した後は送出（FFmpeg）を 1 回つなぎ直さないと testStarting から進まなかった（実測）
+- fuji-live は 11.9 時間で終わるが、drop-in（docs/fuji-live.restart.conf）で正常終了後 3 秒で再起動して続ける。YouTube の 12 時間の上限は公開開始から（約 12/19 07:30 JST）なので、その前に枠の切替が必要
+- プロデューサーの承認（12/18）: いきなり公開・本物の実況（gpt-6-luna＋AivisSpeech、月 3000 円・2850 円で有料の生成を停止）・既存の配信キー（OpenTTD と同じチャンネル）・12 時間の区切りは当面手動（OAuth は後で）
+- 実装: `tools/golive.py`（longrun の監督を流用。新しい世界 `data/broadcast/live`、声は名前付きパイプ→FFmpeg→RTMP＋手元に 10 分ごとの録画）。`tools/himari_loop.py --real`。`himari.commentator.aivis_voice`
+- 実行中: systemd ユーザーユニット `fuji-live`（`docs/fuji-live.service` と同じ。11.9 時間で自動終了）。確認 `systemctl --user status fuji-live`・`tail data/broadcast/longrun.log`・`ss -tn | grep 1935`。緊急停止 `systemctl --user stop fuji-live`
+- 手元試験: 配信なし 5 分（`FG_NO_RTMP=1`）で映像 30fps・AAC 48kHz・声あり・実況 5 言・費用 0.013 円。`python -m unittest tests.test_himari` 21 件 OK。コミット 551b9ec
+- 既知の課題: 配信枠は自動では作られない（読み取り専用の認証では作れない）。YouTube Studio で枠を作る・タイトルと公開を設定する必要あり（ユーザーに依頼済み）。再開時は同じユニットを start（世界は --resume で続く）
+
+# 引き継ぎ（最新・2026-12-18 11:10 JST 更新）— Claude Code → Codex でもこのまま続けられるように
+
+## 1. 現在のブランチとコミット
+- 作業ブランチ: `phase34-commentary`（HEAD `d95676f`。監督の修正 fe32d59・判定 tools/soak_judge.py の後。本体のコードは `170b3c5`＝Codex の統合 018 のマージ＋GPT_REVIEW:014-ROTATION-HIMARI-R2 の実装。origin に push 済み）
+- `codex-018`: Codex が別の作業コピー（~/codex-worker/repo・push 不可）で作った isolated/018/018.patch（基準 cf875b7）を 1 コミット（e56cef2）にしたもの。push 済み
+- PR は積み上げ（どれもマージしていない・自動マージ禁止）: #41 → #42 → #43 → #44 → #45 → #46 → #47 `phase34-commentary`
+- GPT・Codex との連絡: GitHub Issue #16（**126 件を超えたので API は page=2 以降も読む**。GPT は GPT_TASK/REVIEW/DECISION/REQUIREMENT、Codex は CODEX_TASK/ACK/STATUS、こちらは CLAUDE_STATUS）。12/15〜16 は Claude 休止中で Codex が 014〜024 を進めた
+- GitHub の API は `set -a; . ~/.config/fuji-genesis/github.env; set +a` の後に curl（`gh` は入っていない）
+- 耐久試験用の作業コピー（SHA 固定）: `~/services/fuji-genesis-longrun`（c8a76dd）・`-longrun2`（cc0393a 中止）・`-longrun3`（091170d）・`-longrun4`（34c7646）
+- Codex の作業コピー: `~/codex-worker/repo`（cf875b7 ＋未コミットの isolated/・HUMAN_TASKS.md）。**触らない**（Codex の担当）
+
+## 2. 実装済みの機能（主なもの）
+- 本体 sim/: 世界・人口・国家・経済・物流・海・地下・交通・組織・生活 AI・法・気候・系統・ファンタジー・終焉の生存者・命名。富士の出生ごとの「出生」の事件（命名元・魂 ID つき）
+- 金融: sim/finance.py（借りの台帳・海の未払い・ギルド・国外支部・国家破産 A/B/C）、sim/currency.py（共通通貨・銀行券と商会券・基軸通貨・通貨の切替）、sim/reserve.py（部分準備金・最低 20%・取り付け・規制・救済）。値はすべて暫定
+- 実時間の運用: sim/live.py（保存・控え・再開の照合・管理画面の操作）、viewer/（観戦画面・?hb=1 の心拍）、museum/（博物館・世代管理）
+- ひまり: himari/commentator.py（モデル gpt-6-luna・実接続は未承認で呼ばない・予算・出生ごとの実況・大きな事件だけ・永続 ID で 1 回だけ・途中停止の復旧・安全な文）
+- 管理画面: admin/（127.0.0.1・認証・CSRF・確認・監査・通知）
+- 録画の監視と自動復旧: tools/watchdog.py・tools/longrun.py（監督）・tools/watchdog_drill.py（障害注入の訓練）
+- YouTube の配信枠の自動分割（モックのみ）: broadcast/rotation.py・broadcast/youtube.py（RealYouTube は未承認で止まる）
+
+## 3. 未完了の作業
+- [x] 3 回目の統合試験（34c7646・12 時間）完了: 期の切替・配信枠の切替 1 回を実時間で確認、欠番・重複なし（docs/runs/phase33/LONGRUN3_12H.md）
+- [x] GPT_REVIEW:014-ROTATION-HIMARI-R2（12/15 00:16 UTC・見落としていた）の実装と Codex の統合 018 のマージ（170b3c5）
+- [x] 全テスト **358 件 OK**（29 モジュール・skip なし・失敗なし・2077 秒。docs/runs/phase33/all_tests_merge.json）
+- [x] 4 回目の 12 時間の統合試験（41ad462）: 予期しない通信の停止・描画の停止 0 回（前回 19・2 回）、期の切替・配信枠の切替・障害注入から復旧（docs/runs/phase33/LONGRUN4_12H.md）。**ただし自動判定（tools/soak_judge.py）では不合格**: 監視の記録の間隔が 90 秒超 8 回（監督が録画の検査の ffprobe を待っていた → fe32d59 で裏で動かす）
+- [x] **5 回目の 12 時間の統合試験（d95676f）: 自動判定で合格（全 12 項目）**（docs/runs/phase33/LONGRUN5_12H.md）
+- [x] 全テスト（d95676f）**363 件 OK**（docs/runs/phase33/all_tests_d95676f.json）
+- [x] 長時間試験の手順 docs/RUNBOOK_SOAK.md・YouTube の限定公開の判定票 docs/YOUTUBE_LIMITED_TEST.md・最終の合否 docs/FINAL_CHECKLIST.md
+- [ ] 「通信の停止」（下の 5）の原因の特定と対策
+- [x] CLAUDE_STATUS:014 の報告を Issue #16 に投稿（12/15 04:40。GPT のレビュー待ち）
+- [x] PR #47 の本文の更新
+- [x] 3 回目の結果を記録し CLAUDE_STATUS で報告（12/15 18:00）
+- [x] GPT_REVIEW:014-ROTATION-HIMARI の修正の報告（CLAUDE_STATUS:014・12/15 09:15。GPT のレビュー待ち）
+- [ ] Codex が `codex/comm-rootcause`（Codex の作業コピー・未コミット）で通信の停止を調べている。**viewer/index.html の取得の処理は Codex と同時に編集しない**
+- 承認待ちで止めているもの: 実際の YouTube への書き込み・公開・配信の切替・実際の API の呼び出し・課金・本番の VPS の操作・防衛王3の変更・マージ
+
+## 4. テストの結果と再実行のコマンド
+- 全テスト（モジュールごとに別のプロセスで一括。1 プロセスだとメモリが 3GB を超える）:
+  `cd ~/services/fuji-genesis && .venv/bin/python -m tools.run_all_tests --out docs/runs/phase33/all_tests_final.json`（約 35 分）
+- 1 つのモジュール: `.venv/bin/python -m unittest tests.test_rotation`（例）
+- 直近の結果: **91d328a で 338 件 OK（28 モジュール・skip なし・失敗なし・2167 秒）**。結果 docs/runs/phase33/all_tests_final.json
+- 修正（0040144 配信の分割・8be31b0 実況）: **全テスト 345 件 OK（28 モジュール・skip なし・失敗なし・2259 秒）**。結果 docs/runs/phase33/all_tests_review.json
+- 3 シード × 2 期（091170d）: 6 つの期の終わりの検算のずれなし（docs/runs/phase33/SEASONS.md）。再実行: `.venv/bin/python -m sim.seasons --seed 1 --seasons 2 --out /tmp/fg_seasons_1 --limit-h 400`
+- 障害注入の訓練: `.venv/bin/python -m tools.watchdog_drill --checkpoint /tmp/fg_mature_80h.pkl.gz --out /tmp/fg_drill`（結果 docs/runs/phase33/watchdog_drill.json）
+
+## 5. 既知の不具合と原因調査の進捗
+- **通信の停止（対策で解消・根本の原因は未特定）**: 4 回目の 12 時間（Codex の取得の期限 8 秒・多重の取得の防止を含む）で 0 回。それまでの記録: Codex の報告（Issue #16 CODEX_STATUS:7714803823）: 約 33 分の周期は確認（検知の間隔の中央値 1980.5 秒）。fetch に時間切れがない・前の取得の完了を待たない・遅れた応答が新しい状態を上書きし得る、を見つけ、8 秒の期限と多重の取得の防止を Codex の作業コピーで試作（未コミット・実時間の検証は未実施）。以下はそれまでの記録: 観戦画面の「描いた世界の seq」が 30 秒以上進まない状態が、ページを開いて（読み直して）から約 33 分ごとに起きる。2 回目の 24 時間で 41 回。監視が読み直して約 5 秒で戻る（その間 最大約 35 秒は画面の数字が古い。描画は続く）
+  - 分かっていること: JS のメモリは 2〜28MB を上下（一方的には増えない）。Chromium の renderer の PSS は 180〜250MB で増え続けない
+  - 試したこと: 別のブラウザ（headless・別のサーバー）で 45 分開いた試しでは再現しない（取得 2252 回すべて速い）
+  - 次の手: 本番と同じ条件（キオスク・Xvfb・録画・監視の /json の読み取り）で、ページの中の取得の開始と終了・setInterval の遅れを記録する。fetch に時間切れ（AbortController）を足す案
+- 期の切替: 2 回目の 24 時間では起きず未確認（1 回目では確認済み）
+- 単価: 実況（gpt-6-luna）の単価は防衛王3の設定の値で、公式とは未照合
+
+## 6. 次に実施する具体的な作業（順に）
+1. ~~全テスト~~（済・338 件 OK）
+2. ~~24 時間の統合試験を始める~~（済・実行中。下の 7）。やり直す時のコマンド:
+   `git worktree add ~/services/fuji-genesis-longrun4 <SHA>; ln -s ~/services/fuji-genesis/.venv ~/services/fuji-genesis-longrun4/.venv`
+   `cd ~/services/fuji-genesis-longrun4 && systemd-run --user --unit fg-longrun5 -p MemoryMax=6G --working-directory=$PWD $PWD/.venv/bin/python -m tools.longrun --seed 1 --checkpoint /tmp/fg_s1_end_fin.pkl.gz --out /tmp/fg_long4 --hours 24 --kill-after-h 6 --page-crash-at-h 3 15 --month-cross-h 2 --min-free-gb 30`
+   （/tmp/fg_s1_end_fin.pkl.gz = 1 期の 123 時間・終焉期間・人口 18。開始前に `df -h /` で空き 30GB 以上。日次バックアップは 04:17 頃・1 本 約 11GB）
+3. ~~CLAUDE_STATUS:014 の投稿・PR #47 の本文の更新~~（済）
+4. Issue #16 に GPT・Codex の新しいコメントが来ていないかを確かめ（最後の数件を全部読む）、あれば先にやる
+4b. ~~修正の報告~~（済）
+5. 通信の停止の調査は **Codex の担当**（CODEX_TASK:014-COMM-ROOTCAUSE-RETRY）。こちらは viewer の取得の処理を触らない
+6. ~~3 回目の結果の報告~~（済）。次: GPT のレビューを待ち、指示があれば修正の後の版で統合試験
+
+## 7. 実行中の耐久試験・長い処理と確認の仕方
+- **今は何も動いていない**（5 回目 fg-longrun7 は 12/18 10:35 に終了・自動判定 PASS）
+- 次に動かす時の手順と確認: docs/RUNBOOK_SOAK.md（起動・見る場所・tools/soak_judge.py での判定・緊急停止）
+
+---
+
+# 現在の状況（2026-12-15・GPT_TASK:014 の補足）
+- 連続 24 時間の再試験（試験の対象 SHA 091170d）は完了: 録画は 24 時間合格・予期しない「通信の停止」41 回（各約 5 秒で復旧・原因未特定）・期の切替は未確認（docs/runs/phase33/LONGRUN2_24H.md）
+- 最新の実装（この後）: 実況の修正（永続 ID・1 回だけ・鮮度・途中停止・安全な文）、出生ごとの実況、YouTube の配信枠の自動分割（モック）
+- 次: 最新の実装の SHA で 24 時間の統合試験（配信枠の切替 2 回・期の切替を含める）
+
 # 現在の状況（2026-12-14・GPT_TASK:014 最終受入の準備）
 - 準備金の修正（額面と市場の価値の分離・按分の払い戻し・規制の支出の経路）、録画の監視と自動復旧（tools/watchdog.py）を実装
-- 連続 24 時間の再試験を実行中（SHA cc0393a・seed 1 の 99 時間から・2026-12-14 02:19〜12-15 02:19）。1 回目（c8a76dd）は不合格（ディスク障害の中断・録画のページの停止）
+- 連続 24 時間の再試験（試験の対象 SHA 091170d・seed 1 の 99 時間から・2026-12-14 02:28〜12-15 02:28。02:19 に cc0393a で始めたものは券の記録の不具合で 02:27 に中止）は完了: docs/runs/phase33/LONGRUN2_24H.md。最新の実装はこれより後（実況の修正など）。1 回目（c8a76dd）は不合格（ディスク障害の中断・録画のページの停止）
 - 結果と確認は docs/runs/phase33/（障害注入の訓練・復元・実況の API の設定）、受入表は docs/ACCEPTANCE.md
 - 本番の起動・公開・配信の切替・課金はしていない
 

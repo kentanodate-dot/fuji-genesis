@@ -20,6 +20,7 @@ from .world import T
 
 OMEN, STRIKE = 0.8, 0.9
 CAUSES = ["富士山の大噴火", "大地震", "連鎖噴火"]
+CUT_AFTER_END_H = 3.0      # 12/23 プロデューサー決定: 終焉期間に入って 3 時間で期を区切る（生存者の名簿の判定と同じ時点。残った人は名簿に残して旅を終える）
 END_GRACE_H = 12.0         # 検証のための停止の上限（実運用は全滅まで続ける）。上限で止まったら移行しない
 
 
@@ -56,6 +57,16 @@ class EndTimes:
         sv = getattr(s, "survivors", None)
         if sv is not None:
             sv.step()                                         # 終焉の生存者の判定（3 時間の時点か、最後まで生きた者）
+        if (self.phase == "終焉期間" and sv is not None and sv.judged and s.t >= L + CUT_AFTER_END_H * 3600
+                and s.alive[: s.n].any()):                    # 区切り（12/23 決定）: 名簿に残った生存者を旅の終わりにして、全滅として締める
+            ids = np.nonzero(s.alive[: s.n])[0]
+            n_cut = int(ids.size)
+            s.alive[ids] = False
+            s.mark_dead(ids, 13)
+            self.extinct_t = s.t
+            self.phase = "全滅"
+            self.stats["cut_survivors"] = n_cut
+            s.event(f"終焉期間 {CUT_AFTER_END_H:g} 時間で第{s.season}期を区切った。生き延びた {n_cut} 人は名簿に残り、次の期でかならず生まれ変わる", level=3)
 
     def done(self):
         """シーズンの終わり = 知的種族の全滅の確認だけ（時間切れでは終わらない）。"""
@@ -298,7 +309,8 @@ def make_legacy(sim) -> dict:
         i = r["local"]
         v = perm_souls.setdefault(key, {"lives": [r["person"]], "hero_count": 0})
         v.update(survivor=f"S{season}", ranks=s.ranks[i].copy(), exp=s.exp[i].copy(), job=int(s.job[i]), lang=int(s.lang[i]),
-                 lang2=int(s.lang2[i]), display_name=r["name"], default_name=r["default_name"])
+                 lang2=int(s.lang2[i]), display_name=r["name"], default_name=r["default_name"],
+                 name_source=r.get("named_by") if r["name"] else None)
         if v.get("deified"):
             r["conflict"] = "神格化と確定転生の競合（判断待ち）"
     roster = surv.records() if surv is not None else []
@@ -461,12 +473,15 @@ class Inheritance:
             s.ranks[i] = v["ranks"]                             # 前世の才能（＝成長率）を引き継ぐ。能力・経験は 0 から
         self.stats["reincarnated"] += 1
         if guaranteed:
-            name = v.get("display_name") or self._late_name(k) or v.get("default_name")
+            late = self._late_name(k)
+            name = v.get("display_name") or late or v.get("default_name")
+            src = v.get("name_source") if v.get("display_name") else (self._late_source(k) if late else "既定")
             s.display_names[int(i)] = name
+            s.__dict__.setdefault("name_source", {})[int(i)] = src or "運営"
             self.stats["guaranteed_born"] = self.stats.get("guaranteed_born", 0) + 1
             s.event(f"【転生速報】終焉を生き延びた魂（{k}）が「{name}」として富士山に生まれた", person=int(i), level=3)
         else:
-            s.event(f"{i} は前世の英雄の魂（{k}）を宿して生まれた", person=int(i))
+            s.event(f"{s.nm(i)} は前世の英雄の魂（{k}）を宿して生まれた", person=int(i))
 
     def set_prev_name(self, soul, name, by="運営"):
         """期が変わった後も、前の期の終焉の生存者に名前を付けられる（同じ規則・監査）。
@@ -478,12 +493,21 @@ class Inheritance:
         audit.append({"t": int(self.sim.t), "soul": soul, "name": nm, "by": by, "ok": ok, "why": why})
         if not ok:
             return ok, why
+        from .survivors import name_kind
         r = next(x for x in roster if x["soul"] == soul)
         if soul in self.assigned:
             r["later_name"] = nm
+            r["later_named_by"] = name_kind(by)
             return True, "転生の後に付いた名前として記録した"
         r["name"] = nm
+        r["named_by"] = name_kind(by)
         return True, why
+
+    def _late_source(self, k):
+        for r in getattr(self, "roster_prev", []):
+            if r["soul"] == k and r.get("name"):
+                return r.get("named_by", "運営")
+        return None
 
     def _late_name(self, k):
         """名簿の命名（前の期の名簿の名前）。転生の時に名前がなければ None（既定の名前で生まれる）。"""
@@ -525,7 +549,7 @@ class Inheritance:
                 s.exp[i] = np.maximum(s.exp[i], past * 0.3)
             s.awakened.add(k)
             self.stats["awakened"] += 1
-            s.event(f"{i} が前世の記憶に目覚めた（{k}・{'遺物' if relic else ('同じ職業' if same_job else '戦いの功績')}）", person=int(i))
+            s.event(f"{s.nm(i)} が前世の記憶に目覚めた（{k}・{'遺物' if relic else ('同じ職業' if same_job else '戦いの功績')}）", person=int(i))
         self.stats["awaken_candidates"] = cand
         self.stats["awaken_adults"] = adult
 

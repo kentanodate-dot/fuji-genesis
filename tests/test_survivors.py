@@ -82,11 +82,11 @@ class TestSurvivors(unittest.TestCase):
         self.assertEqual(sv.set_name(c, "しね", "v")[1], "不適切な名前")
         self.assertGreaterEqual(len(sv.audit), 10)                      # すべて記録
 
-    def legacy(self, names=None, deify=None, candidate=None):
+    def legacy(self, names=None, deify=None, candidate=None, by="運営"):
         s = self.s
         sv = self.judge_at_3h()
         for soul, nm in (names or {}).items():
-            sv.set_name(soul, nm, "運営")
+            sv.set_name(soul, nm, by)
         if candidate is not None:
             s.legends.reincarnation.append({"soul": candidate, "t": s.t, "score": 1.0, "cult": 0.0})
         if deify is not None:
@@ -131,6 +131,25 @@ class TestSurvivors(unittest.TestCase):
         self.assertIn("ハナ", names)
         self.assertTrue(any(nm.startswith("名もなき生存者") for nm in names))   # 名前がなければ既定の名前
         self.assertEqual(s3.stats["fuji_births"], last + 1)             # 出生の数は増えない（予約は枠の中）
+
+    def test_birth_events_carry_name_and_naming_source(self):
+        s = self.s
+        sv0 = self.judge_at_3h()
+        soul0 = sv0.roster[0]["soul"]
+        lg, sv = self.legacy(names={soul0: "ハナ"}, by="viewer-abc123")    # 視聴者が名付けた魂
+        self.assertEqual(next(r for r in sv.roster if r["soul"] == soul0)["named_by"], "視聴者")
+        s2 = Sim(1, legacy=lg)
+        last = max(s2.inheritance.plan["slots"])
+        self.run_births(s2, last + 1)
+        births = [e for e in s2.events if e.get("type") == "出生"]
+        self.assertEqual(len(births), last + 1)                              # 出生ごとに 1 つ
+        hana = next(e for e in births if e["name"] == "ハナ")
+        self.assertEqual((hana["birth_kind"], hana["name_source"], hana["soul"]), ("確定転生", "視聴者", soul0))
+        self.assertEqual(s2.display_names[hana["person"]], "ハナ")             # 実況の側で名前を変えない
+        unnamed = [e for e in births if e["birth_kind"] == "確定転生" and e["name"].startswith("名もなき生存者")]
+        self.assertTrue(unnamed and all(e["name_source"] == "既定" for e in unnamed))
+        normal = [e for e in births if e["birth_kind"] == "通常"]
+        self.assertTrue(normal and all(e["name_source"] == "自動" and e["level"] == 1 for e in normal))
 
     def test_hero_candidate_not_doubled_and_deified_conflict(self):
         s = self.s

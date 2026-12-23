@@ -1,0 +1,7 @@
+[Unit]
+Description=富士創世記 名場面の切り出し（録画から・ローカルのみ）
+[Service]
+Type=oneshot
+WorkingDirectory=/home/ubuntu/services/fuji-genesis
+ExecStart=/usr/bin/nice -n 10 /home/ubuntu/services/fuji-genesis/.venv/bin/python -m tools.clips save
+MemoryMax=1G

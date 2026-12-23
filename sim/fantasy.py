@@ -121,7 +121,7 @@ class Fantasy:
         self.stats["duels"] += 1
         win = res["winner"] == f"勇者 {b} の一行"
         self.stats["brave_wins" if win else "demon_wins"] += 1
-        s.event(f"勇者 {b} が魔王 #{dl} に挑んだ: {'勇者の勝ち' if win else ('魔王の勝ち' if res['winner'] != '引き分け' else '引き分け')}",
+        s.event(f"勇者{s.nm(b)}が魔王 #{dl} に挑んだ: {'勇者の勝ち' if win else ('魔王の勝ち' if res['winner'] != '引き分け' else '引き分け')}",
                 person=int(b), monster=dl, level=3)
 
     def on_raid(self, m, st):
@@ -196,7 +196,7 @@ class Fantasy:
             return
         self.titles.append({"person": int(who), "title": title, "t": s.t, "why": why})
         self.stats["titles"] += 1
-        s.event(f"{who} が「{title}」と呼ばれるようになった（{why}）", person=int(who), level=2)
+        s.event(f"{s.nm(who)} が「{title}」と呼ばれるようになった（{why}）", person=int(who), level=2)
 
     def _titles(self):
         s = self.sim

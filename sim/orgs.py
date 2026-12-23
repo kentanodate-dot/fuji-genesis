@@ -57,7 +57,7 @@ class Orgs:
         self.k += 1
         self.list.append(o)
         self.stats["founded"] += 1
-        s.event(f"{kind}「{name}」が{base['name']}で作られた（創設者 {founder}）", settlement=base["id"], person=int(founder), org=o["id"])
+        s.event(f"{kind}「{name}」が{base['name']}で作られた（創設者 {s.nm(founder)}）", settlement=base["id"], person=int(founder), org=o["id"])
         return o
 
     def _dissolve(self, o, why):

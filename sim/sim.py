@@ -58,14 +58,17 @@ def land_components(walkable: np.ndarray) -> np.ndarray:
 
 # 欄を広げる・足す時に -1（なし）で埋める人の欄
 NEG_FIELDS = ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", "faith", "faith2", "revere", "died_t", "lang2",
-              "friend", "rival", "spouse", "variant", "native", "revenge")
+              "friend", "rival", "spouse", "variant", "native", "revenge", "lover")
 # 事件の種類（記録したモジュール）と、種類ごとの重要度の初期値（1 普通・2 大事・3 歴史的）。明示した level が優先
 EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家", "sim.economy": "経済", "sim.firms": "経済", "sim.logistics": "物流",
               "sim.tech": "技術", "sim.magic": "魔法", "sim.ecology": "生態", "sim.monsters": "魔物", "sim.combat": "戦闘",
               "sim.equipment": "装備", "sim.dungeon": "ダンジョン", "sim.legend": "伝説", "sim.religion": "宗教", "sim.season": "終焉",
               "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通"}
 EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, "種族": 2}
-DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤", 11: "殺人", 12: "刑死"}
+DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤", 11: "殺人", 12: "刑死", 13: "終焉（区切り）"}
+VIEWER_FERT_X = 3.0                                 # コメント参加者の夫婦の子のできやすさ（12/20 承認）
+VIEWER_EAT_AT = 10                                  # コメント参加者が食べに行く空腹（普通の人は 30）
+EXTRA_EVENT_TYPES = {"出生", "コメント", "訃報", "結婚", "出産", "就職", "転職", "昇進", "参戦", "カメラ", "ダンジョン希望", "パーティー", "ダンジョン戦闘", "求婚", "交際", "婚姻制度"}                     # モジュールに結びつかない事件の種類（富士山の出生ごと。DATA_CONTRACT 15）
 
 
 class Sim:
@@ -86,6 +89,7 @@ class Sim:
               "aboard": bool,  # 船の上（航海中）
               "ug": np.int32, "ug_lv": np.int8,  # 地下にいる所（坑道の地域の番号 + 1、0 は地上）・階層
               "friend": np.int64, "rival": np.int64, "spouse": np.int64,  # 人間関係（-1 なし）
+              "lover": np.int64, "orient": np.int8, "rpref": np.int8, "charm": np.float32, "suitors": np.int16, "rom_init": np.int8,  # 恋愛（040-B: 恋人・恋愛の対象・重視するもの・魅力・求婚された数・割り当て済み）
               "trauma": np.float32, "jealousy": np.float32, "goal_met": bool,
               "crimes": np.int16, "jailed": np.int64, "exiled": bool,  # 罪の数・牢屋を出る時刻（0 なし）・追放された
               "variant": np.int16, "native": np.int32, "gen_local": np.int16,
@@ -160,6 +164,8 @@ class Sim:
         self.finance = Finance(self)                       # 金融（借り・ギルドの会計・支部・破産・共通通貨・銀行券）
         from .life import Life
         self.lifeai = Life(self)                           # 生活 AI（self.life は寿命の配列）
+        from .marriage import Marriage
+        self.marriage = Marriage(self)                     # 婚姻の台帳と国ごとの制度（040-C）
         from .law import Law
         self.law = Law(self)
         from .climate import Climate
@@ -171,6 +177,9 @@ class Sim:
         from .survivors import Survivors
         self.survivors = Survivors(self)
         self.display_names: dict[int, str] = {}           # 転生した人の表示名（終焉の生存者の名前）
+        self.viewer_names: dict[int, str] = {}            # 配信のコメントから生まれた人の名前（人物の番号 → 名前）
+        self.viewer_of: dict[str, int] = {}               # コメントした人（鍵で区別）→ 生まれた人物の番号
+        self.viewer_req_n = 0                             # 読んだコメントの依頼の行数（再開しても二重に生まれない）
         from .dungeon import Dungeons
         self.dungeons = Dungeons(self)
         from .legend import Legends
@@ -205,11 +214,14 @@ class Sim:
         from .fantasy import Fantasy
         from .survivors import Survivors
         from .finance import Finance
+        from .marriage import Marriage
         if not hasattr(self, "display_names"):
             self.display_names = {}
+        if not hasattr(self, "viewer_names"):
+            self.viewer_names, self.viewer_of, self.viewer_req_n = {}, {}, 0
         for name, cls in (("underground", Underground), ("transport", Transport), ("info", Info), ("orgs", Orgs),
                           ("lifeai", Life), ("law", Law), ("climate", Climate), ("lineage", Lineage), ("fantasy", Fantasy),
-                          ("survivors", Survivors), ("finance", Finance)):
+                          ("survivors", Survivors), ("finance", Finance), ("marriage", Marriage)):
             if not hasattr(self, name):
                 setattr(self, name, cls(self))
                 if name == "lifeai":
@@ -262,7 +274,8 @@ class Sim:
         self.age[i] = age_years * YEAR
         self.life[i] = max(ADULT[species] + 5, self.rng.normal(LIFE[species], LIFE[species] * 0.15)) * YEAR  # 総年齢での寿命
         self.curiosity[i], self.bravery[i], self.social[i] = self.rng.random(), self.rng.random(), self.rng.random()
-        self.friend[i] = self.rival[i] = self.spouse[i] = -1
+        self.friend[i] = self.rival[i] = self.spouse[i] = self.lover[i] = -1
+        self.rom_init[i], self.suitors[i] = 0, 0                 # 恋愛の好みは生活 AI が自分の乱数で割り当てる（本体の乱数は変えない）
         lifeai = getattr(self, "lifeai", None)
         if lifeai is not None:
             lifeai.born(i)                                   # 欲望（性格から。生活 AI の乱数は本体と別）
@@ -307,6 +320,53 @@ class Sim:
             self.inheritance.on_fuji_birth(i)          # 転生（富士出生の枠の中だけ）
         if self.stats["fuji_births"] == 1:
             self.event(level=3, text=f"最初の{SPECIES[sp]['name']}が富士山から生まれた", person=i)
+        self._birth_event(i, sp)
+
+    def nm(self, i) -> str:
+        """画面に出す人物の名前（041: 事件の文で番号の代わりに使う。番号は person= の記録に残す）。"""
+        from .names import name
+        try:
+            return name(self, int(i))
+        except (ValueError, TypeError, IndexError):
+            return "名前の分からない人"
+
+    def viewer_mask(self, idx: np.ndarray) -> np.ndarray:
+        """idx のうちコメント参加者か（参加者だけの決まりに使う）。"""
+        vn = getattr(self, "viewer_names", None)
+        if not vn:
+            return np.zeros(len(idx), bool)
+        return np.isin(idx, np.fromiter(vn.keys(), np.int64, len(vn)))
+
+    def spawn_viewer(self, name: str, gen: int = 1, prev: dict | None = None) -> int:
+        """配信のコメントをくれた人を富士山から生まれさせる（富士出生の 1 期の数とは別に数える。転生の枠には入れない）。"""
+        fx, fy = self.world.fuji
+        sp = self.peoples.fuji_species()
+        i = self.new_person(fx, fy, sp, float(ADULT[sp]))
+        self.fuji[i] = True
+        ty, tx = self.reach[self.rng.integers(0, len(self.reach))]
+        self.tx[i], self.ty[i] = tx, ty
+        self.stats["viewer_births"] = self.stats.get("viewer_births", 0) + 1
+        self.viewer_names[int(i)] = name
+        self.__dict__.setdefault("viewer_gen", {})[int(i)] = gen
+        if gen >= 2 and prev:                           # 生まれ変わり（前の人生は事実だけ: 死因・年齢）
+            text = f"「{name}」さん（{SPECIES[sp]['name']}）が生まれ変わって富士山に生まれた（{gen} 代目。前は {prev['age']} 歳で{prev['cause']}）"
+        else:
+            text = f"「{name}」さん（{SPECIES[sp]['name']}）がコメントから富士山に生まれた"
+        self.event(text, level=2, type="出生", person=int(i), birth_no=None, name=name, species=SPECIES[sp]["name"], birth_kind="コメント",
+                   name_source="コメント", soul=None, gen=gen, prev_cause=(prev or {}).get("cause"), prev_age=(prev or {}).get("age"))
+        return int(i)
+
+    def _birth_event(self, i, sp):
+        """富士山の出生ごとの事件（実況用。GPT_DECISION:014-COMMENTARY-BIRTH）。名前は今の規則のまま（ここで付け直さない）。
+        命名元: 確定転生は名簿の記録（視聴者・運営・既定）、それ以外は自動。名前の由来は書かない。"""
+        from .names import name as person_name
+        soul = self.soul_of.get(int(i))
+        src = getattr(self, "name_source", {}).get(int(i))
+        kind = "確定転生" if src is not None else ("英雄の魂の転生" if soul else "通常")
+        nm = person_name(self, i)
+        self.event(f"「{nm}」（{SPECIES[sp]['name']}）が富士山から生まれた", level=1, type="出生", person=int(i),
+                   birth_no=int(self.stats["fuji_births"]), name=nm, species=SPECIES[sp]["name"], birth_kind=kind,
+                   name_source=src or "自動", soul=soul)
 
     def mark_dead(self, ids, cause: int):
         """亡くなった時刻と死因を記録する（死因の番号は DEATH）。人物の生涯の記録（博物館）に使う。"""
@@ -387,6 +447,7 @@ class Sim:
             self.info.step()
             self.orgs.step()
             self.finance.step()
+            self.marriage.step()
             self.lifeai.step()
             self.law.step()
             self.lineage.step()
@@ -411,7 +472,7 @@ class Sim:
     def _eat(self, idx: np.ndarray, x: np.ndarray, y: np.ndarray):
         """同じマスの在庫の数だけ食べられる（順番はランダム）。食べた者だけ空腹が減る。"""
         w = self.world
-        want = self.hunger[idx] > 30
+        want = self.hunger[idx] > np.where(self.viewer_mask(idx), VIEWER_EAT_AT, 30)   # コメント参加者は早めに食べに行く（12/20 承認・行動を見えやすく）
         if not want.any():
             return
         e, ex, ey = idx[want], x[want], y[want]
@@ -570,7 +631,7 @@ class Sim:
                 "peoples": self.peoples.summary(), "language": self.language.summary(),
                 "ocean": self.ocean.summary(), "deaths_sea": self.ocean.stats["drowned"],
                 "underground": self.underground.summary(), "deaths_cave": self.underground.stats["deaths_cave"],
-                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "law": self.law.summary(), "climate": self.climate.summary(), "lineage": self.lineage.summary(), "fantasy": self.fantasy.summary(),
+                "transport": self.transport.summary(), "info": self.info.summary(), "orgs": self.orgs.summary(), "life": self.lifeai.summary(), "marriage": self.marriage.summary(), "law": self.law.summary(), "climate": self.climate.summary(), "lineage": self.lineage.summary(), "fantasy": self.fantasy.summary(),
                 "deaths_murder": self.law.stats["deaths_murder"], "deaths_executed": self.law.stats["deaths_executed"],
                 "avg_hunger": round(float(self.hunger[: self.n][a].mean()), 1) if a.any() else None,
                 "food": round(float(self.world.food.sum())), "explored": round(float(self.explored.mean()), 3)}

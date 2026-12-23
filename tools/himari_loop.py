@@ -9,7 +9,81 @@ import time
 import urllib.request
 from pathlib import Path
 
-from himari.commentator import Himari
+from himari.commentator import BIRTH_EVERY, Himari, aivis_voice, openai_llm
+
+
+AMBIENT_S = 80                                         # 何も話さない時間がこれを超えたら、世界の様子を短く解説（033-4・定型・費用なし）
+
+
+def _read(p: Path):
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+SUMMARY_SPAN = 600  # 世界の時間で約 10 分
+
+
+def recent_summary(path: Path, now: float) -> str | None:
+    """直近 10 分の出来事のまとめ（実際のイベントの数と、大きな出来事 1 つ）。"""
+    try:
+        with path.open("rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 200_000))
+            lines = f.read().decode("utf-8", "ignore").splitlines()[1:]
+    except OSError:
+        return None
+    evs = []
+    for ln in lines[-400:]:
+        try:
+            e = json.loads(ln)
+        except ValueError:
+            continue
+        if now - e.get("t", 0) <= SUMMARY_SPAN:
+            evs.append(e)
+    if not evs:
+        return None
+    births = sum(1 for e in evs if e.get("type") == "出生")
+    big = [e for e in evs if e.get("level", 0) >= 2 and e.get("type") != "出生"]
+    head = f"この10分のまとめ。生まれた人は{births}人" + (f"、大きな出来事は{len(big)}件" if big else "") + "。"
+    return head + (f"いちばん新しいのは、{big[-1]['text']}。" if big else "")
+
+
+def ambient(live: Path, k: int, hist: dict) -> str | None:
+    """平穏な時の解説。実際の state・stats・参加者の記録だけから作る（変化が無ければ誇張しない）。話題は順番に回す。"""
+    st, stats, parts = _read(live / "state.json"), _read(live / "stats.json") or {}, _read(live / "participants.json") or {}
+    if not st:
+        return None
+    sts = sorted(st.get("settlements") or [], key=lambda x: -x.get("pop", 0))
+    nations = stats.get("nations") or []
+    alive = [r for r in parts.get("people", []) if r.get("alive")]
+    topics = []
+    prev = hist.get("pop")
+    diff = "" if prev is None else (f"少し前より{st['pop'] - prev:+d}人。" if st["pop"] != prev else "人の数はあまり変わっていないね。")
+    topics.append(f"今は創世{int(st['year'])}年。人口は{st['pop']}人、集落は{len(sts)}、国は{len(nations)}つだよ。{diff}")
+    if sts:
+        top = sts[0]
+        topics.append(f"いちばん大きい集落は{top['name']}で、{top['pop']}人が暮らしてるよ。")
+    if alive:
+        r = alive[k % len(alive)]
+        where = r.get("settlement") or "旅の途中"
+        job = r.get("job") if r.get("job") and r.get("job") != "なし" else "まだ仕事なし"
+        fam = f"{r['spouse']['name']}と結婚していて、" if r.get("spouse") else ""
+        topics.append(f"{r['name']}さんは今、{where}にいるよ。{fam}{job}。{r.get('age', 0):.0f}歳。")
+    if nations:
+        n_ = max(nations, key=lambda x: x.get("pop", 0))
+        topics.append(f"{n_['name']}は{n_.get('pop', 0)}人、{n_.get('settlements', 0)}つの集落をまとめる{n_.get('gov', '')}の国だよ。")
+    topics.append("コメントすると、あなたの名前の人が富士山から生まれるよ。亡くなっても、また書けば生まれ変われるよ。")
+    summ = recent_summary(live / "events.jsonl", st.get("t", 0))
+    if summ:
+        topics.append(summ)
+    hist["pop"] = st["pop"]
+    text = topics[k % len(topics)]
+    if text == hist.get("last"):
+        text = topics[(k + 1) % len(topics)]
+    hist["last"] = text
+    return text
 
 
 def main():
@@ -18,6 +92,7 @@ def main():
     ap.add_argument("--port", type=int, default=8830)
     ap.add_argument("--out", required=True)
     ap.add_argument("--clock-offset", type=float, default=0.0)
+    ap.add_argument("--real", action="store_true", help="本番: 文章は OpenAI（FG_HIMARI_REAL=1 と鍵が必要）、声は AivisSpeech。模擬のコメントは送らない")
     a = ap.parse_args()
     live = Path(a.live)
 
@@ -31,17 +106,58 @@ def main():
             f.write(json.dumps({"id": rid, "season": season, "soul": soul, "name": name, "by": by}, ensure_ascii=False) + "\n")
         return True, "本体へ依頼した"
 
-    h = Himari(Path(a.out), rosters_fn=rosters, name_fn=name_fn, clock=lambda: time.time() + a.clock_offset)
+    world = ""
+    for _ in range(30):                                # 本体の world.json（世界 ID）を待つ。話した人の永続 ID に使う
+        try:
+            world = json.loads((live / "world.json").read_text(encoding="utf-8"))["world"]
+            break
+        except (OSError, ValueError, KeyError):
+            time.sleep(2)
+    from himari.memory import Memory
+    mem = Memory(Path(a.out) / "memory.sqlite", live)   # 長期記憶（MUSE_TASK:011）: 事件台帳と人物カルテ
+    from himari.spotlight import Spotlight
+    spot = Spotlight(live)
+    h = Himari(Path(a.out), rosters_fn=rosters, name_fn=name_fn, clock=lambda: time.time() + a.clock_offset, world=world,
+               llm=openai_llm() if a.real else None, voice=aivis_voice if a.real else None, memory=mem,
+               birth_every=BIRTH_EVERY if a.real else 1)
     k = 0
+    amb_k, amb_hist = 0, {}
     while True:
         try:
             r = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{a.port}/api/events?after={h.cursor}", timeout=10).read())
             h.feed(r["events"])
         except OSError:
             pass                                       # 画面のサーバーが止まっていても続ける（再接続）
+        try:
+            mem.ingest()                               # 記録の続きを取り込む（軽い・失敗しても実況は続ける）
+        except Exception as ex:
+            print("記憶の取り込みに失敗", type(ex).__name__, flush=True)
+        inbox = Path(a.out) / "himari_inbox.jsonl"      # 配信の案内（振り返り・次の枠）
+        if inbox.exists():
+            for ln in inbox.read_text(encoding="utf-8").splitlines():
+                try:
+                    m = json.loads(ln)
+                    h.announce(m["text"], m["key"])
+                except (ValueError, KeyError):
+                    pass
+        try:
+            intro = spot.step()                        # 注目人物（016）: 切り替えた時はひまりが名前を呼んで紹介
+            if intro and a.real:
+                h.announce(intro, f"spot-{spot.cur.get('id')}-{int(time.time())}")
+        except Exception as ex:
+            print("注目人物の更新に失敗", type(ex).__name__, flush=True)
+        last = _read(Path(a.out) / "commentary.json")
+        quiet = time.time() - ((last or {}).get("line") or {}).get("t", 0)
+        from himari.director import quiet_after
+        wait_s = quiet_after(((last or {}).get("line") or {}).get("grade"), quiet)   # 大きな出来事の後は余韻・何もない時は早め（010 演出家）
+        if a.real and not h.queue and quiet >= wait_s:      # 静かな時の解説（本番だけ）
+            txt = ambient(live, amb_k, amb_hist)
+            amb_k += 1
+            if txt:
+                h.announce(txt, f"amb-{int(time.time())}")
         h.speak()
         k += 1
-        if k % 120 == 0:                               # 30 分ごとに模擬のコメント
+        if k % 120 == 0 and not a.real:                               # 30 分ごとに模擬のコメント
             st = json.loads((live / "state.json").read_text(encoding="utf-8")) if (live / "state.json").exists() else {}
             prev = st.get("season", 1) - 1
             if prev >= 1:

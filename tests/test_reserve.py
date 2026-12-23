@@ -22,9 +22,11 @@ class Rng:
 class TestReserve(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        s = Sim(1)
-        while s.t < 45 * 3600:
-            s.step()
+        from tests.rules_1220 import rules_1220
+        with rules_1220():                                              # 12/21 の変更の前の規則（自然にできた会社・券を前提にするため）
+            s = Sim(1)
+            while s.t < 45 * 3600:
+                s.step()
         cls.base = s
 
     @classmethod

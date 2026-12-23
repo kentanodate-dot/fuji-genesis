@@ -10,13 +10,14 @@ from __future__ import annotations
 import argparse
 import bisect
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 HERE = Path(__file__).resolve().parent
-ALLOWED = {"state.json", "stats.json", "terrain.png", "territory.png", "layers.json", "series.json", "commentary.json"}
+ALLOWED = {"state.json", "stats.json", "terrain.png", "territory.png", "layers.json", "series.json", "commentary.json", "song.json", "camera.json", "participants.json", "vote.json", "spotlight.json"}
 TYPES = {".json": "application/json; charset=utf-8", ".png": "image/png", ".html": "text/html; charset=utf-8"}
 
 
@@ -77,7 +78,7 @@ class EventIndex:
         return out
 
 
-def make_handler(data: Path):
+def make_handler(data: Path, commentary=None):
     index = EventIndex(data / "events.jsonl")
 
     class H(BaseHTTPRequestHandler):
@@ -96,11 +97,29 @@ def make_handler(data: Path):
             u = urlparse(self.path)
             if u.path in ("/", "/index.html"):
                 return self._send(200, (HERE / "index.html").read_bytes(), TYPES[".html"])
+            if commentary and re.fullmatch(r"/voice/line[0-9]{6,}\.pcm", u.path):
+                base = Path(commentary).parent
+                voice = base / "voice"
+                pcm = voice / Path(u.path).name
+                try:
+                    if not voice.is_symlink() and not pcm.is_symlink() and pcm.is_file():
+                        return self._send(200, pcm.read_bytes(), "application/octet-stream")
+                except FileNotFoundError:
+                    pass  # 更新時に古い音声が整理された
+                return self._send(404, b'{}')
+            if u.path.startswith("/chr/"):                       # ひまりの立ち絵（viewer/chr の png だけ）
+                name = u.path[len("/chr/"):]
+                f = HERE / "chr" / name
+                ok_sub = re.fullmatch(r"rig019(?:_v2)?/[a-z_]+\.png", name) is not None          # 019 のパーツ（1 段の決まったフォルダだけ）
+                ok_vid = re.fullmatch(r"talk020w/[a-z_]+\.webm", name) is not None                # 020 の喋りパターン（透明つきの動画）
+                if ("/" in name and not (ok_sub or ok_vid)) or ".." in name or not (name.endswith(".png") or ok_vid) or not f.is_file():
+                    return self._send(404, b"not found", "text/plain")
+                return self._send(200, f.read_bytes(), "video/webm" if ok_vid else TYPES[".png"])
             if u.path.startswith("/data/"):
                 name = u.path[len("/data/"):]
                 if name not in ALLOWED and not (name.startswith("map_S") and name.endswith(".json") and "/" not in name):
                     return self._send(404, b'{"error":"not found"}')
-                p = data / name
+                p = commentary if name == "commentary.json" and commentary else data / name
                 if not p.exists():
                     return self._send(404, b'{"error":"not yet"}')
                 return self._send(200, p.read_bytes(), TYPES.get(p.suffix, "application/octet-stream"))
@@ -122,8 +141,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/live/seed1")
     ap.add_argument("--port", type=int, default=8830)
+    ap.add_argument("--commentary", type=Path)
     a = ap.parse_args()
-    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(Path(a.data).resolve()))
+    srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(Path(a.data).resolve(), a.commentary))
     print(f"http://127.0.0.1:{a.port}/")
     srv.serve_forever()
 

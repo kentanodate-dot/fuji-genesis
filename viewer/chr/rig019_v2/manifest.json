@@ -1,0 +1,21 @@
+{
+  "version":"019-original-pixel-v2",
+  "canvas":{"width":270,"height":300,"origin":"top-left","format":"RGBA8"},
+  "reference":"../normal.png",
+  "drawOrder":["hair_back","face","body","nose","cheeks?","brows*","eyes*","mouth*","glasses","hair_front","accessory"],
+  "default":{"brows":"brows","eyes":"eyes_center","mouth":"mouth_closed","cheeks":false},
+  "mouthStates":{
+    "normal":["mouth_closed","mouth_half","mouth_open"],
+    "happy":["mouth_happy","mouth_open","mouth_happy_open"],
+    "sad":["mouth_sad","mouth_half","mouth_sad_open"],
+    "angry":["mouth_angry","mouth_half","mouth_angry_open"],
+    "thinking":["mouth_thinking","mouth_half","mouth_thinking_open"],
+    "surprised":["mouth_surprised","mouth_open","mouth_surprised_open"]
+  },
+  "eyes":{"normal":"eyes_center","happy":"eyes_happy","sad":"eyes_sad","angry":"eyes_angry","thinking":"eyes_thinking","surprised":"eyes_surprised","wink":"eyes_wink","halfBlink":"eyes_half","closed":"eyes_closed","lookLeft":"eyes_left","lookRight":"eyes_right"},
+  "brows":{"normal":"brows","happy":"brows","sad":"brows_sad","angry":"brows_angry","thinking":"brows_thinking","surprised":"brows_surprised"},
+  "pivotsPixelsRecommended":{"head":[147,193],"hair_front":[146,32],"hair_back":[141,30],"accessory":[65,55],"body":[135,281]},
+  "rigNotes":["The base is the verified existing normal.png, not a regenerated face.","Hold all facial and head pieces on a common head transform; keep relative front/rear hair and hair decoration sway very small initially (<= 0.2deg).","Glasses and surrounding face/eye patches are interdependent: draw glasses aligned with face; do not independently move them.","2 px opaque overlap from original pixels where underlying layers meet.","No body bob during speech; respect 0.5x movement constraint.","For speech smile, keep open eyes; closed smiling eyes are for short happy reactions.","Retain fallback 018 and never enable in production before preview approval."],
+  "quality":{"visiblePixels":58011,"visibleRgbaChanged":0,"visibleMaxChannelDelta":0,"imageMagickAE":0,"alphaZeroRgbOnlyDifferences":150,"outsideFaceChangedFor13Variants":0},
+  "experimental":true
+}

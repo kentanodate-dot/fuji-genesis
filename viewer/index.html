@@ -28,10 +28,121 @@
   #ticker .e { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.9; }
   #ticker .e.l3 { color:var(--accent); font-weight:600; } #ticker .e.l2 { color:#ffe9b0; }
   #ticker .tag { display:inline-block; min-width:4.5em; color:var(--dim); font-size:12px; }
+  #ticker .e.gS { font-size:18px; font-weight:800; color:#ffd96b; } #ticker .e.gA { font-size:16px; color:#ffe9b0; } #ticker .e.gB { font-size:14px; } #ticker .e.gC { font-size:12px; opacity:.7; }
+  #ticker .hm { color:#ff9ccf; font-style:italic; font-weight:700; margin-left:.6em; } #ticker .ln { color:#9fd3ff; font-size:12px; margin-left:.4em; }
   #sub { position:absolute; left:50%; bottom:118px; transform:translateX(-50%); max-width:90%; padding:6px 14px; border-radius:6px; background:#000b; color:#fff; font-size:18px; display:none; text-align:center; }
   #fps { position:absolute; right:14px; top:34px; font-size:11px; color:var(--dim); }
   #banner { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); max-width:86%; padding:14px 22px; border-radius:8px; background:#000c; border:1px solid var(--accent); color:var(--accent); font-size:22px; display:none; text-align:center; }
   #stale { position:absolute; left:12px; top:56px; font-size:12px; color:var(--war); display:none; }
+  /* 配信用（?bc=1・1280x720）: 地図は右の列（集計とひまり）を除いた所の中央。字幕は地図の下、ひまりは右下 */
+  body.bc #side { right:10px; top:50px; width:300px; max-height:390px; }
+  body.bc #fps, body.bc #toggleSide { display:none; }
+  body.bc #ticker { right:320px; }
+  body.bc #sub { left:50%; bottom:96px; font-size:20px; max-width:400px; }   /* 縦型（中央の切り抜き 約 405px）にも収まる */
+  #himari { display:none; }
+  #song { display:none; }
+  #viewers .v { padding:4px 0; border-bottom:1px solid var(--line); line-height:1.45; }
+  #viewers .v b { color:var(--accent); } #viewers .v.dead { opacity:.55; } #viewers .v .d { color:var(--dim); font-size:12px; }
+  #flow, #bigcard, #dayclock, #cam, #dgscene, #story { display:none; }
+  body.bc #story:not([hidden]) { display:block; position:absolute; left:14px; top:48px; width:300px; padding:8px 12px; border-radius:10px; background:#0b1016e0;
+    border:1px solid #3a4a5a; color:#e8eef3; font-size:14px; line-height:1.5; pointer-events:none; }
+  #story .k { color:#ffd96b; font-size:12px; font-weight:700; letter-spacing:.06em; } #story .h { font-size:17px; font-weight:800; margin:2px 0; } #story .d { color:#9aa8b5; font-size:12px; }
+  #story.new { box-shadow:0 0 0 2px #ffd96b; }
+  body.bc #dgscene:not([hidden]) { display:block; position:absolute; left:50%; top:52px; width:400px; height:300px; transform:translateX(-50%);
+    border-radius:12px; border:2px solid #c35cff; box-shadow:0 8px 28px #000d; pointer-events:none; }
+  body.bc #cam { display:block; position:absolute; left:14px; bottom:96px; padding:3px 10px; border-radius:12px; background:#0b1016cc; color:#cfe0ff;
+    font-size:13px; pointer-events:none; max-width:420px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  body.bc #dayclock { display:block; position:absolute; left:calc(50% - 135px); bottom:2px; width:270px; height:90px; pointer-events:none; }
+  #dcv { width:270px; height:90px; display:block; }
+  #dctext { position:absolute; left:0; right:0; bottom:0px; text-align:center; font-size:31px; font-weight:900; letter-spacing:.2em;
+            -webkit-text-stroke:5px #0b1016; paint-order:stroke fill; }
+  #dctext.day { color:#ffe27a; } #dctext.night { color:#cfe0ff; } #dctext.stale { color:#8a96a3; font-size:16px; letter-spacing:0; }
+  body.bc #flow { display:block; position:absolute; left:0; width:calc(100% - 320px); top:132px; height:132px; overflow:hidden; pointer-events:none; }
+  #flow .f { position:absolute; left:100%; white-space:nowrap; font-size:21px; font-weight:800; color:#fff;
+             -webkit-text-stroke:5px #0b1016; paint-order:stroke fill; text-shadow:0 2px 4px #000a; will-change:transform; }
+  #flow .c-w { color:#ffffff; } #flow .c-y { color:#ffe066; } #flow .c-p { color:#ff9ccf; } #flow .c-r { color:#ff6b5b; }
+  #flow .c-c { color:#7fdcff; } #flow .c-v { color:#c9a2ff; }
+  body.bc #bigcard:not([hidden]) { display:block; position:absolute; left:calc((100% - 320px) / 2); top:46%; transform:translate(-50%,-50%);
+    min-width:420px; max-width:640px; padding:16px 24px; border-radius:14px; background:#0b1016ee; border:2px solid var(--bc, #ff9ccf);
+    box-shadow:0 6px 24px #000c; text-align:center; pointer-events:none; animation:pop .4s ease-out; }
+  @keyframes pop { from { transform:translate(-50%,-50%) scale(.85); opacity:0; } to { transform:translate(-50%,-50%) scale(1); opacity:1; } }
+  #bigcard .k { font-size:15px; color:var(--bc, #ff9ccf); font-weight:700; letter-spacing:.1em; }
+  #bigcard .rp { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:center; margin:6px 0; text-align:left; font-size:14px; }
+  #bigcard .vs { font-weight:900; color:var(--war, #ff6b5b); } #bigcard .ru { display:grid; grid-template-columns:1fr 70px 30px; gap:4px; align-items:center; margin:2px 0; }
+  #bigcard .bar { height:8px; background:#333; border-radius:4px; overflow:hidden; } #bigcard .bar i { display:block; height:100%; background:#5ee07a; transition:width .3s; }
+  #bigcard .h { font-size:28px; font-weight:800; margin:4px 0 6px; } #bigcard .b { font-size:16px; line-height:1.6; } #bigcard .d { color:var(--dim); font-size:13px; }
+  #invite { display:none; }
+  #invite small { display:block; font-size:13px; font-weight:700; letter-spacing:.02em; margin-top:1px; opacity:.85; }
+  body.bc #invite { display:block; position:absolute; left:50%; transform:translateX(-50%); top:46px; white-space:normal; width:400px; text-align:center; line-height:1.3;
+    padding:6px 14px; border-radius:18px; background:linear-gradient(90deg,#ff7ab6,#ffb36b); color:#1a0d14; font-size:23px; font-weight:800;
+    box-shadow:0 3px 12px #0009; pointer-events:none; animation:inv 2.4s ease-in-out infinite; }
+  @keyframes inv { 0%,100% { transform:translateX(-50%) scale(1); } 50% { transform:translateX(-50%) scale(1.04); } }
+  #vcard { position:absolute; left:14px; top:270px; width:340px; padding:10px 14px; border-radius:8px; background:#0b1016e6; border:1px solid var(--accent);
+           font-size:14px; line-height:1.6; pointer-events:none; }
+  #vcard .t { color:var(--accent); font-weight:700; font-size:17px; } #vcard .d { color:var(--dim); font-size:12px; }
+  body.bc #song { display:block; position:absolute; right:10px; top:18px; width:300px; font-size:11px; color:#c9d4e0 !important; background:#0b1016d9; border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--dim); text-align:right; pointer-events:none; }
+  body.bc #himari { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; filter:drop-shadow(0 2px 6px #0008); }
+  /* ひまり簡易パペット（MUSE_TASK:002）: 呼吸・揺れ（0.5倍、発話中も同じ揺れのみで跳ねない）。部屋背景は使わない */
+  body.bc #himari { transform-origin:50% 92%; will-change:transform; }
+  #hv-idle, #hv-talk { display:none; }
+  body.bc #himari[hidden], body.bc #himari-rig[hidden], body.bc #hv-idle[hidden], body.bc #hv-talk[hidden] { display:none !important; }   /* 動画・パーツ合成の時に元の立ち絵を確実に隠す */
+  body.bc #hv-idle:not([hidden]), body.bc #hv-talk:not([hidden]) { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; transition:opacity .18s linear; }
+  body.bc:not(.vt) #hv-idle:not([hidden]), body.bc:not(.vt) #hv-talk:not([hidden]) { right:437px; height:250px; }
+  body.bc.vt #hv-idle:not([hidden]), body.bc.vt #hv-talk:not([hidden]) { right:6px; height:360px; }
+  #himari-rig { display:none; }
+  body.bc #himari-rig:not([hidden]) { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none;
+    transform-origin:50% 92%; will-change:transform; }
+  body.bc:not(.vt) #himari-rig:not([hidden]) { right:437px; height:236px; }
+  body.bc.vt #himari-rig:not([hidden]) { right:6px; height:340px; }   /* 揺れ・うなずきは JS（puppetTick・018）。合成レイヤーにして描き直さない */
+  @keyframes himari-idle { 0%,100% { transform:rotate(-0.65deg) translateY(0); } 50% { transform:rotate(0.65deg) translateY(-1.5px); } }
+  #himari-stamp { display:none; }
+  body.bc #himari-stamp.show { display:flex; position:absolute; right:196px; bottom:228px; width:46px; height:46px; border-radius:50%;
+    background:#fff; color:#e5484d; font-size:28px; font-weight:800; align-items:center; justify-content:center;
+    box-shadow:0 3px 10px #0007; pointer-events:none; animation:himari-pop .35s ease-out; z-index:6; }
+  @keyframes himari-pop { from { transform:scale(.4); } to { transform:scale(1); } }
+  /* 中央帯（MUSE_TASK:007）: 横 1280x720 の中央 405px（x=437〜843）が YouTube の縦に自動で切り抜かれる。
+     ひまり・字幕・参加案内・「今起きてること」はこの帯に収め、ランキング・参加者の欄などは帯の外（横では従来どおり） */
+  body.bc:not(.vt) #himari { right:437px; height:236px; }                                        /* 帯の右端（x 約 631〜843） */
+  body.bc:not(.vt) #himari-stamp.show { right:578px; bottom:198px; }
+  body.bc:not(.vt) #sub { left:441px; right:auto; bottom:118px; transform:none; width:200px; max-width:200px; font-size:17px; text-align:left; padding:6px 10px; }   /* 帯の左側（ひまりの横） */
+  body.bc:not(.vt) #now { display:flex; position:absolute; left:439px; width:400px; top:190px; height:36px; border-radius:6px; background:#05080cf2;
+    border:2px solid #ffd96b; color:#fff; font-size:21px; font-weight:800; white-space:nowrap; overflow:hidden; pointer-events:none; align-items:center; }
+  #now .k { flex:none; color:#0b1016; background:#ffd96b; font-size:17px; font-weight:900; padding:0 8px; height:100%; display:flex; align-items:center; letter-spacing:.06em; z-index:1; }
+  #now .lane { position:relative; flex:1; height:100%; overflow:hidden; }
+  #now .lane span { position:absolute; left:0; top:50%; transform:translate(100%,-50%); white-space:nowrap; text-shadow:0 1px 2px #000; }
+  #now .lane span.gS { color:#ffd96b; }
+  body.bc:not(.vt) #ticker { right:auto; width:400px; padding-right:8px; }                         /* 帯にかからない（x 0〜430） */
+  body.bc:not(.vt) #dayclock { left:auto; right:25px; }                                             /* 帯の外（右下の空いた所） */
+  body.bc:not(.vt) #flow { top:266px; }
+  body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; }
+  body.bc:not(.vt) #invite { width:372px; }                                                         /* 枠を含めて帯（405px）に収める */
+  /* 縦型（MUSE_TASK:003・?vertical=1・720x1280）: 情報を絞り、文字を大きく */
+  body.bc.vt .bar { font-size:20px; padding:12px 18px; } body.bc.vt .bar h1 { font-size:28px; }
+  body.bc.vt #side, body.bc.vt #flow, body.bc.vt #ticker, body.bc.vt #dayclock, body.bc.vt #fps { display:none !important; }
+  body.bc.vt #song { right:12px; top:58px; width:auto; max-width:440px; font-size:13px; }
+  body.bc.vt #invite { top:84px; width:680px; font-size:30px; padding:12px 16px; }
+  body.bc.vt #invite small { font-size:20px; }
+  body.bc.vt #now { display:flex; position:absolute; left:20px; right:20px; top:250px; height:48px; border-radius:8px; background:#05080cf2; border:2px solid #ffd96b;
+    color:#fff; font-size:28px; font-weight:800; white-space:nowrap; overflow:hidden; pointer-events:none; align-items:center; }
+  body.bc.vt #now .k { font-size:22px; }
+  body.bc.vt #story:not([hidden]) { left:20px; top:310px; width:680px; } body.bc.vt #story .h { font-size:24px; } body.bc.vt #story .d { font-size:17px; }
+  body.bc.vt #focus:not([hidden]) { display:block; position:absolute; left:20px; bottom:300px; width:420px; padding:10px 14px; border-radius:12px; background:#0b1016e6;
+    border:1px solid #ffd96b55; color:#fff; pointer-events:none; }
+  body.bc.vt #focus .k { color:#ffd96b; font-size:16px; font-weight:700; } body.bc.vt #focus .h { font-size:28px; font-weight:800; margin:2px 0; }
+  body.bc.vt #focus .d { color:#c9d4e0; font-size:19px; line-height:1.45; }
+  body.bc.vt #himari { right:6px; height:340px; }
+  body.bc.vt #himari-stamp.show { right:215px; bottom:300px; }
+  body.bc.vt #sub { left:20px; right:250px; bottom:40px; transform:none; max-width:none; font-size:26px; text-align:left; }
+  body.bc.vt #cam { left:20px; bottom:250px; font-size:17px; }
+  body.bc.vt #bigcard:not([hidden]) { left:50%; top:52%; }
+  body.bc.vt #dgscene:not([hidden]) { top:310px; width:680px; height:510px; }
+  #now, #focus, #partner, #spot { display:none; }
+  body.bc:not(.vt) #spot:not([hidden]) { display:block; position:absolute; left:441px; width:376px; top:228px; padding:4px 12px; border-radius:8px; background:#2a0f22e6;
+    border:1px solid #ff7ab6; color:#fff; font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+  body.bc:not(.vt) #spot .k { color:#ff9ccf; margin-right:6px; }
+  body.bc #partner:not([hidden]) { display:block; position:absolute; left:441px; bottom:86px; padding:3px 10px; border-radius:12px; background:#ff7ab6e6;
+    color:#fff; font-size:14px; font-weight:700; pointer-events:none; max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  body.bc.vt #partner:not([hidden]) { left:20px; bottom:14px; font-size:18px; max-width:440px; }
   @media (max-width:720px) {
     #side { left:8px; right:8px; width:auto; top:auto; bottom:86px; max-height:42%; }
     #toggleSide { display:block; bottom:90px; }
@@ -42,6 +153,23 @@
 </head>
 <body>
 <canvas id="map"></canvas>
+<img id="himari" src="/chr/normal.png" alt="">
+<canvas id="himari-rig" width="270" height="300" hidden></canvas>
+<video id="hv-idle" muted loop playsinline preload="auto" hidden></video><video id="hv-talk" muted loop playsinline preload="auto" hidden></video>
+<div id="himari-stamp"></div>
+<div id="song"></div>
+<div id="vcard" hidden></div>
+<div id="flow"></div>
+<div id="cam"></div>
+<div id="story" hidden></div>
+<div id="now"></div>
+<div id="partner" hidden></div>
+<div id="spot" hidden></div>
+<div id="focus" hidden></div>
+<div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
+<div id="bigcard" hidden></div>
+<canvas id="dgscene" width="800" height="600" hidden></canvas>
+<div id="invite">💬 コメントすると<br>あなたの名前で富士山から<br>誕生！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生<br>生きている間は1人だけ</small></div>
 <div class="bar">
   <h1>富士創世記</h1>
   <span><span class="k">期</span> <span class="v" id="season">-</span></span>
@@ -52,6 +180,8 @@
 </div>
 <div id="stale"></div>
 <div id="side">
+  <div id="viewersBox" hidden><h2>コメントした人の今</h2><div id="viewers"></div></div>
+  <div id="rankBox" hidden><h2 id="rankTitle"></h2><div id="rank"></div></div>
   <div class="toggles">
     <label><input type="checkbox" id="tTerr" checked>領土</label><label><input type="checkbox" id="tDens" checked>人口</label>
     <label><input type="checkbox" id="tRoad" checked>道路</label><label><input type="checkbox" id="tShip" checked>船</label>
@@ -87,21 +217,41 @@ const seen = new Set(), ticker = [];
 const dens = document.createElement("canvas"); dens.width = dens.height = 64;
 const lay = document.createElement("canvas"); lay.width = lay.height = 32;
 
+const QS = new URLSearchParams(location.search);
+const BC = QS.get("bc") === "1" || QS.get("hb") === "1";           // 配信用の配置（監督が開く画面 ?hb=1 も配信用）
+if (BC) document.body.classList.add("bc");
+const VT = BC && QS.get("vertical") === "1";                       // 縦型（MUSE_TASK:003）
+if (VT) document.body.classList.add("vt");
+const BC_COL = VT ? 0 : 320;                                                 // 配信用: 右の列（集計・ひまり）の幅
 function fit() {
   const r = window.devicePixelRatio || 1;
   cv.width = Math.floor(innerWidth * r); cv.height = Math.floor(innerHeight * r);
-  const s = Math.min(cv.width, cv.height) / W;
-  view = { x: (W - cv.width / s) / 2, y: (W - cv.height / s) / 2, s };
+  const aw = BC ? cv.width - BC_COL * r : cv.width;                 // 地図に使う幅
+  const s = (BC ? Math.max(aw, cv.height) : Math.min(aw, cv.height)) / W;   // 配信用は横幅いっぱい（黒い帯を出さない）
+  view = { x: (W - aw / s) / 2, y: (W - cv.height / s) / 2, s };
+  baseS = s;
 }
+let baseS = 1, viewerFollow = false;                                // コメントした人を追っている間は寄る（大きな事件・次のコメントまで）
+const FOLLOW_ZOOM = 3;
 addEventListener("resize", fit); fit();
 if (innerWidth <= 720) $("side").classList.add("closed");          // スマホでは集計を閉じておく（重ならない）
 $("toggleSide").onclick = () => $("side").classList.toggle("closed");
 
 // 画像は毎回読み捨てる（同じ URL・キャッシュなし・前の画像は close で手放す。長時間でブラウザに溜めない）
+// ヘッダーだけでなく本文の受信にも期限を設け、停止した接続を解放する。
+async function readData(url, type) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const r = await fetch(url, { cache: "no-store", signal: controller.signal });
+    if (!r.ok) return null;
+    return await r[type]();
+  } finally { clearTimeout(timer); }
+}
 async function img(url, old) {
   try {
-    const r = await fetch(url, { cache: "no-store" }); if (!r.ok) return old || null;
-    const b = await createImageBitmap(await r.blob());
+    const blob = await readData(url, "blob"); if (!blob) return old || null;
+    const b = await createImageBitmap(blob);
     if (old && old.close) old.close();
     return b;
   } catch { return old || null; }
@@ -114,17 +264,30 @@ if (HB) setInterval(() => {
   document.title = `hb|${drawn}|${lastSeq}|${heap}|${document.getElementsByTagName("*").length}|${Date.now()}`;
 }, 2000);
 async function getJSON(url) {
-  try { const r = await fetch(url, { cache: "no-store" }); if (!r.ok) return null; offline = 0; return await r.json(); }
+  try {
+    const data = await readData(url, "json");
+    if (data !== null) offline = 0;
+    return data;
+  }
   catch { offline++; return null; }                         // 再接続: 次の回にまた読む
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+// 遅い応答が新しい世界を上書きしないよう、状態の取得は同時に1件まで。
+let statePending = false;
 async function pollState() {
+  if (statePending) return;
+  statePending = true;
+  try { await updateState(); }
+  finally { statePending = false; }
+}
+async function updateState() {
   const st = await getJSON("/data/state.json");
   if (st && st.seq !== lastSeq) {
     if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png", terrain); prev = null; follow = null; banner(`第${st.season}期が始まった`); }
+    if (BC && cur && cur.season === st.season) fxPop(cur, st);
     prev = cur; cur = st; curAt = performance.now(); lastSeq = st.seq; lastWall = st.wall;
-    drawDensity(st); updateBar(); updatePeople();
+    drawDensity(st); updateBar(); updatePeople(); updateViewers(); updateRank();
   }
   const stale = cur && (Date.now() / 1000 - lastWall > 40);
   $("stale").style.display = offline || stale ? "block" : "none";
@@ -135,14 +298,827 @@ async function pollStats() {
   const se = await getJSON("/data/series.json"); if (se) { series = se; drawChart(); }
   territory = await img("/data/territory.png", territory);
 }
-let lastLine = null;
+const playVoice = new URLSearchParams(location.search).get("audio") === "1";
+let lastLine = null, subtitleTimer, voiceContext, playing, talkPending = false;
+async function prepareVoice(line) {
+  if (!playVoice || !/^voice\/line[0-9]{6,}\.pcm$/.test(line.audio) || !line.sample_rate) return null;
+  try {
+    const raw = await readData("/" + line.audio, "arrayBuffer");
+    if (!raw || !raw.byteLength) throw Error("PCM missing");
+    const pcm = new Int16Array(raw);
+    voiceContext ??= new AudioContext();
+    if (voiceContext.state !== "running") throw Error("audio suspended");
+    const buffer = voiceContext.createBuffer(1, pcm.length, line.sample_rate);
+    buffer.copyToChannel(Float32Array.from(pcm, n => n / 32768), 0);
+    const source = voiceContext.createBufferSource();
+    source.buffer = buffer;
+    source.connect(voiceContext.destination);
+    return source;
+  } catch (e) { console.warn("実況音声を再生できません", e); return null; }
+}
+async function updateTalk() {
+  if (talkPending) return;
+  talkPending = true;
+  try { await pollTalk(); } finally { talkPending = false; }
+}
+// ---- 昼夜の表示（029-ADD）: サーバーの位相（day_phase・0 正午／0.5 真夜中）だけを使う。2 秒の間だけ前の値から進め、10 秒以上止まったら「通信待ち」
+function drawDayClock() {
+  if (!BC) return;
+  const c = $("dcv"), g = c.getContext("2d"), t = $("dctext"), W2 = c.width, H2 = c.height;
+  g.clearRect(0, 0, W2, H2);
+  const age = cur ? (performance.now() - curAt) / 1000 : 1e9;
+  if (!cur || cur.day_phase === undefined || age > 10) { t.className = "stale"; t.textContent = cur && cur.day_phase === undefined ? "昼夜の記録なし" : "通信待ち"; return; }
+  const per = cur.day_period_s || 120, ph = (cur.day_phase + Math.min(age, 3) / per) % 1;
+  const bright = 0.5 + 0.5 * Math.cos(2 * Math.PI * ph), day = bright >= 0.5;
+  const sky = g.createLinearGradient(0, 0, 0, H2);                  // 空の色は明るさで滑らかに（昼 青空・夜 濃紺）
+  const mix = (a, b) => a.map((v, k) => Math.round(v + (b[k] - v) * bright));
+  const top = mix([10, 18, 44], [86, 160, 230]), bot = mix([24, 34, 70], [170, 215, 245]);
+  sky.addColorStop(0, `rgb(${top})`); sky.addColorStop(1, `rgb(${bot})`);
+  const cx = W2 / 2, cy = H2 - 6, RX = W2 / 2 - 24, RY = H2 - 34;   // 横長の弧（枠に収める）
+  g.save(); g.beginPath(); g.ellipse(cx, cy, RX + 16, RY + 16, 0, Math.PI, 0); g.closePath(); g.fillStyle = sky; g.globalAlpha = 0.92; g.fill(); g.restore();
+  if (!day) { g.fillStyle = "#fff"; for (const [sx, sy] of [[0.25, 0.45], [0.38, 0.25], [0.62, 0.3], [0.74, 0.5], [0.5, 0.15], [0.86, 0.62]]) { g.globalAlpha = 0.5 + 0.5 * (1 - bright); g.fillRect(sx * W2, sy * H2, 3, 3); } g.globalAlpha = 1; }
+  g.lineWidth = 5; g.strokeStyle = "#d8b45a"; g.beginPath(); g.ellipse(cx, cy, RX, RY, 0, Math.PI, 0); g.stroke();   // 金色の弧
+  const u = day ? ((ph + 0.25) % 1) * 2 : ((ph - 0.25 + 1) % 1) * 2;  // 太陽: 位相 0.75→0.25（正午が真上）・月: 0.25→0.75
+  const a = Math.PI + Math.max(0, Math.min(1, u)) * Math.PI, mx = cx + RX * Math.cos(a), my = cy + RY * Math.sin(a);
+  g.beginPath(); g.arc(mx, my, 15, 0, 7);
+  if (day) { g.fillStyle = "#ffd23f"; g.shadowColor = "#ffd23f"; g.shadowBlur = 16; g.fill(); g.shadowBlur = 0; }
+  else { g.fillStyle = "#f3f1e4"; g.fill(); g.beginPath(); g.arc(mx + 7, my - 4, 13, 0, 7); g.fillStyle = `rgb(${top})`; g.fill(); }   // 三日月
+  t.className = day ? "day" : "night"; t.textContent = day ? "☀ 昼" : "☾ 夜";
+}
+let flap = null;
+const CHR = {};                                                    // 立ち絵は 1 回だけ読んで使い回す（口の動きで何度も取りに行かない）
+if (BC) for (const n of ["normal", "normal_talk", "happy", "happy_talk", "surprised", "surprised_talk", "blink", "sad", "sad_talk", "thinking", "thinking_talk", "sleepy", "angry", "angry_talk", "wink"])
+  fetch("/chr/" + n + ".png").then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) CHR[n] = URL.createObjectURL(b); }).catch(() => {});
+const chr = (n) => CHR[n] || "/chr/" + n + ".png";
+const CHR_BASE = new Set(["normal", "normal_talk", "happy", "happy_talk", "surprised"]);
+const chrOk = (n) => CHR_BASE.has(n) || !!CHR[n];               // 未着の素材は使わない（404で消えないように）
+let himariFace = "normal", himariTalking = false;
+function talkFace(line) {                                          // 話している間の表情（018: 口は声の大きさで開け閉め・puppetTick が描く）
+  const img = $("himari"), stamp = $("himari-stamp");
+  clearInterval(flap); flap = null;
+  const text = (line && line.text) || "";
+  let face = /訃報|亡くな|死|滅び|飢|崩壊/.test(text) ? "sad"
+    : /戦|噴火|襲|災害|崩/.test(text) ? "surprised"
+    : /生まれ|誕生|建国|発明|結婚|おめでとう/.test(text) ? "happy"
+    : /[？?]|かな|だろう/.test(text) ? "thinking" : "normal";
+  if (line && line.face && line.face !== "normal") face = line.face;   // 演出家（010）が決めた感情を優先
+  const mark = { surprised: "!", happy: "♥", sad: "…", thinking: "?", angry: "💢" }[face];
+  if (!chrOk(face)) face = "normal";
+  himariFace = face;
+  himariTalking = !!line;
+  img.classList.toggle("talking", himariTalking);
+  stamp.textContent = mark || "";
+  stamp.classList.toggle("show", !!line && !!mark);
+  if (!line) { pup.env = null; pup.mouth = false; setChr("normal"); himariFace = "normal"; return; }
+  pup.talk = chrOk(face + "_talk") ? face + "_talk" : "normal_talk";
+  pup.env = null; pup.t0 = performance.now(); pup.dur = (line.duration_s || 6) * 1000; pup.strong = face === "sad" || face === "surprised";
+  loadEnvelope(line);
+}
+// ---- パペット（018）: 口は声の大きさ（RMS）で開け閉め、発話のリズムで小さくうなずく・傾く（上下には動かさない・動き 0.5 倍）、
+//      待機の揺れは周期の違う 2 つの波を重ねて振幅もゆっくり変える、まばたきは 3〜9 秒のばらつき（話し中・強い感情の時は減らす・時々 2 回）
+const pup = { env: null, t0: 0, dur: 0, talk: "normal_talk", mouth: false, mouthAt: 0, sm: 0, blinkAt: performance.now() + 4000, blinkUntil: 0, dbl: false, strong: false, src: "" };
+function setChr(n) { const u = chr(n); if (pup.src !== u) { pup.src = u; $("himari").src = u; } }
+async function loadEnvelope(line) {                                // 声の PCM から 40ms ごとの音量（最大で割った 0〜1）
+  if (!/^voice\/line[0-9]{6,}\.pcm$/.test(line.audio || "") || !line.sample_rate) return;
+  const raw = await readData("/" + line.audio, "arrayBuffer"); if (!raw || !raw.byteLength) return;
+  const pcm = new Int16Array(raw), hop = Math.round(line.sample_rate * 0.04), env = [];
+  for (let i = 0; i < pcm.length; i += hop) { let q = 0; const e = Math.min(pcm.length, i + hop); for (let k = i; k < e; k++) q += pcm[k] * pcm[k]; env.push(Math.sqrt(q / Math.max(1, e - i))); }
+  const mx = Math.max(1, ...env); pup.env = env.map((v) => v / mx); pup.dur = env.length * 40;
+}
+function nextBlink(now) {
+  let gap = 3000 + -Math.log(1 - Math.random()) * 2500;              // 3 秒＋指数分布（平均 5.5 秒・まれに長く）
+  if (himariTalking) gap *= 1.5; if (pup.strong) gap *= 1.5;
+  pup.blinkAt = now + Math.min(9000, gap); pup.dbl = Math.random() < 0.12;
+}
+function puppetTick() {
+  const now = performance.now(), img = $("himari"); if (!img) return;
+  const t = now / 1000, slow = 0.75 + 0.25 * Math.sin(t / 9.3);         // 揺れの大きさもゆっくり変わる
+  let rot = 0.5 * slow * (0.9 * Math.sin(t * 2 * Math.PI / 4.3) + 0.45 * Math.sin(t * 2 * Math.PI / 6.7 + 1.3));   // 待機の揺れ（deg・0.5 倍）
+  let ty = himariTalking ? 0 : -0.75 * (1 + Math.sin(t * 2 * Math.PI / 5.1));                  // 呼吸（話している間は上下させない）
+  let open = false;
+  if (himariTalking) {
+    const k = Math.floor((now - pup.t0) / 40);
+    const v = pup.env ? (pup.env[k] ?? 0) : (0.5 + 0.5 * Math.sin((now - pup.t0) / 90)) * (now - pup.t0 < pup.dur ? 1 : 0);   // 音量が来るまでは仮の波
+    pup.sm += (v - pup.sm) * 0.45;                                    // なめらかに
+    const want = pup.sm > (pup.mouth ? 0.16 : 0.24);                  // ヒステリシス（ぱくぱくしすぎない）
+    if (want !== pup.mouth && now - pup.mouthAt > 70) { pup.mouth = want; pup.mouthAt = now; }
+    open = pup.mouth;
+    rot += 0.6 * pup.sm * Math.sin((now - pup.t0) / 260 + 0.7) - 0.35 * pup.sm;                   // 発話のリズムでうなずく・傾く（回転だけ）
+  } else { pup.sm *= 0.8; pup.mouth = false; }
+  if (now >= pup.blinkAt && !open) { pup.blinkUntil = now + 120; if (pup.dbl) { pup.dbl = false; pup.blinkAt = now + 260; } else nextBlink(now); }
+  const blinking = now < pup.blinkUntil && !open;
+  if (VID) { vidTick(); return; }                                                                // 020: 動画のひまり
+  if (RIG && rigReady) {                                                                          // 019: パーツ合成（体全体は呼吸だけ・傾きは頭と髪で）
+    if (now - (rig.drawnAt || 0) >= 50) { rig.drawnAt = now; rigDraw(now, rot, open, blinking); }   // 描き直しは毎秒 20 回まで（CPU）
+    $("himari-rig").style.transform = `translateY(${ty.toFixed(2)}px) rotate(${(rot * 0.3).toFixed(3)}deg)`;
+    return;
+  }
+  setChr(blinking && CHR.blink ? "blink" : open ? pup.talk : himariFace);
+  img.style.transform = `translateY(${ty.toFixed(2)}px) rotate(${rot.toFixed(3)}deg)`;
+}
+// ---- Live2D 風のパーツ合成（019 v2・試作）: ?rig=1 の時だけ。GPT が元の normal.png から画素のまま切り出した部品（rig019_v2・合成は元の絵と一致）。
+//      頭の部品は全部同じ角度で回す（継ぎ目を出さない）・髪と飾りの遅れは ±0.2 度まで・感情ごとに口 3 段階（音量）・目・眉（manifest の対応表）
+const RIG = BC && QS.get("rig") === "1", RIG_DIR = "/chr/rig019_v2/";
+const RIG_MOUTH = { normal: ["mouth_closed", "mouth_half", "mouth_open"], happy: ["mouth_happy", "mouth_open", "mouth_happy_open"], sad: ["mouth_sad", "mouth_half", "mouth_sad_open"],
+  angry: ["mouth_angry", "mouth_half", "mouth_angry_open"], thinking: ["mouth_thinking", "mouth_half", "mouth_thinking_open"], surprised: ["mouth_surprised", "mouth_open", "mouth_surprised_open"] };
+const RIG_EYES = { normal: "eyes_center", happy: "eyes_happy", sad: "eyes_sad", angry: "eyes_angry", thinking: "eyes_thinking", surprised: "eyes_surprised" };
+const RIG_BROWS = { normal: "brows", happy: "brows", sad: "brows_sad", angry: "brows_angry", thinking: "brows_thinking", surprised: "brows_surprised" };
+const RIG_PARTS = [...new Set(["hair_back", "face", "body", "nose", "cheeks", "glasses", "hair_front", "accessory", "eyes_half", "eyes_closed", "eyes_left", "eyes_right",
+  ...Object.values(RIG_MOUTH).flat(), ...Object.values(RIG_EYES), ...Object.values(RIG_BROWS)])];
+const rigImg = {}; let rigReady = false;
+const rig = { hair: 0, hairV: 0, gaze: null, gazeUntil: 0, nextGaze: performance.now() + 5000, drawnAt: 0 };
+if (RIG) {
+  let n = 0;
+  for (const k of RIG_PARTS) { const im = new Image(); im.onload = () => { if (++n === RIG_PARTS.length) { rigReady = true; $("himari").hidden = true; $("himari-rig").hidden = false; } }; im.src = RIG_DIR + k + ".png"; rigImg[k] = im; }
+}
+function rigDraw(now, rot, open, blinking) {
+  const cv2 = $("himari-rig"), g = cv2.getContext("2d");
+  g.clearRect(0, 0, 270, 300);
+  const emo = RIG_MOUTH[himariFace] ? himariFace : "normal", sm = pup.sm;
+  rig.hairV += ((rot - rig.hair) * 0.18 - rig.hairV) * 0.35; rig.hair += rig.hairV;            // 髪のばね（遅れ）
+  const lag = Math.max(-0.2, Math.min(0.2, (rig.hair - rot) * 2));                               // 髪・飾りの相対の揺れは ±0.2 度まで
+  if (now > rig.nextGaze && !himariTalking && emo === "normal") {                                // 普通の顔で黙っている時、ときどき左右を見る
+    rig.gaze = Math.random() < 0.5 ? "eyes_left" : "eyes_right"; rig.gazeUntil = now + 600 + Math.random() * 900; rig.nextGaze = now + 4000 + Math.random() * 6000;
+  }
+  if (now > rig.gazeUntil) rig.gaze = null;
+  let eyes = rig.gaze || (emo === "happy" && himariTalking ? "eyes_center" : RIG_EYES[emo]);    // 話している時の笑顔は目を開けたまま
+  if (blinking) { const bt = now - (pup.blinkUntil - 120); eyes = bt < 35 || bt > 85 ? "eyes_half" : "eyes_closed"; }   // 半目→閉じ→半目
+  const lvl = !himariTalking || !open ? 0 : sm > 0.45 ? 2 : 1;                                   // 口 3 段階（音量）
+  const mouth = RIG_MOUTH[emo][lvl];
+  const head = rot;                                                                               // 頭の部品は全部同じ角度
+  g.save(); g.translate(147, 193); g.rotate(head * Math.PI / 180); g.translate(-147, -193);
+  const L = (k, extra, px, py) => { if (!extra) { g.drawImage(rigImg[k], 0, 0); return; }
+    g.save(); g.translate(px, py); g.rotate(extra * Math.PI / 180); g.translate(-px, -py); g.drawImage(rigImg[k], 0, 0); g.restore(); };
+  L("hair_back", lag * 0.6, 141, 30);
+  g.drawImage(rigImg.face, 0, 0);
+  g.restore();
+  g.drawImage(rigImg.body, 0, 0);                                                                 // 体は動かさない（首の継ぎ目を出さない）
+  g.save(); g.translate(147, 193); g.rotate(head * Math.PI / 180); g.translate(-147, -193);
+  for (const k of ["nose", ...(emo === "happy" ? ["cheeks"] : []), RIG_BROWS[emo], eyes, mouth, "glasses"]) g.drawImage(rigImg[k], 0, 0);
+  L("hair_front", lag, 146, 32);
+  L("accessory", lag * 1.0, 65, 55);
+  g.restore();
+}
+// ---- 喋りパターン動画（020・試作）: ?talk=1 の時だけ。白背景を抜いた透明つき WebM（tools/talk_alpha.py）。黙っている時は待機、
+//      話している時は感情に合った喋りの動画をループ。切り替えは 0.18 秒のフェード。見えていない動画は止めて CPU を使わない
+const VID = BC && QS.get("talk") !== "0" && QS.get("rig") !== "1", VID_DIR = "/chr/talk020w/";   // 12/22 プロデューサー決定: 020 を既定に（?talk=0 で 018）
+const VID_OF = { normal: "normal_talk", happy: "happy_talk", surprised: "surprised_talk", sad: "sad_talk", thinking: "thinking_talk", angry: "normal_talk" };
+const vid = { talking: null, cur: "" };
+if (VID) {
+  const idle = $("hv-idle"); idle.src = VID_DIR + "idle.webm"; idle.hidden = false; idle.play().catch(() => {});
+  $("himari").hidden = true;
+}
+function vidTick() {
+  const idle = $("hv-idle"), talk = $("hv-talk");
+  if (himariTalking) {
+    const want = VID_OF[himariFace] || "normal_talk";
+    if (vid.cur !== want) { vid.cur = want; talk.src = VID_DIR + want + ".webm"; talk.currentTime = 0; }
+    if (vid.talking !== true) { vid.talking = true; talk.hidden = false; talk.style.opacity = 1; talk.play().catch(() => {}); idle.style.opacity = 0; setTimeout(() => { if (vid.talking) idle.pause(); }, 250); }
+  } else if (vid.talking !== false) {
+    vid.talking = false; idle.play().catch(() => {}); idle.style.opacity = 1; talk.style.opacity = 0; setTimeout(() => { if (!vid.talking) talk.pause(); }, 250);
+  }
+}
+if (BC) setInterval(puppetTick, 33);
+// ---- NEWS のテロップ（017）: 全文を右から左へ読める速さで流す。流し終わったら次へ。S は繰り返す
+const NEWS_PX_S = VT ? 120 : 90, newsQ = [], newsSeen = new Set(); let newsRun = null, newsLastS = null;
+function newsPush(e) {
+  if (!e || !e.text || e.type === "出生" || e.type === "コメント" || e.type === "カメラ") return;
+  const g = gradeOf(e); if (g === "C" || (g === "B" && (e.level || 1) < 2)) return;
+  if (newsSeen.has(e.id)) return; newsSeen.add(e.id);
+  newsQ.push({ text: String(e.text).replace(/\s+/g, " "), g }); if (newsQ.length > 8) newsQ.shift();
+  if (g === "S") newsLastS = { text: String(e.text), g };
+}
+function newsTick() {
+  if (newsRun && performance.now() < newsRun.until) return;
+  if (!newsQ.length && !newsLastS) {                                  // 読み込んだ直後: 直近の重要な事件から
+    const r = evRecent.slice().reverse().find((x) => x.type !== "出生" && x.type !== "コメント" && gradeOf(x) !== "C");
+    if (r) newsQ.push({ text: String(r.text), g: gradeOf(r) });
+  }
+  const it = newsQ.shift() || newsLastS || { text: "人々はおだやかに暮らしている", g: "C" };
+  const box = $("now");
+  if (!box.querySelector(".lane")) box.innerHTML = `<span class="k">NEWS</span><div class="lane"></div>`;
+  const lane = box.querySelector(".lane"), sp = document.createElement("span");
+  sp.textContent = it.text; sp.className = "g" + it.g; lane.replaceChildren(sp);
+  const w = sp.offsetWidth, L = lane.offsetWidth, dist = w + L, ms = Math.max(4000, dist / NEWS_PX_S * 1000);
+  sp.animate([{ transform: `translate(${L}px,-50%)` }, { transform: `translate(${-w}px,-50%)` }], { duration: ms, easing: "linear", fill: "forwards" });
+  newsRun = { until: performance.now() + ms + 400 };
+}
+function newsLine(t) {                                             // NEWS の 1 行（015）: かっこ書きを外し、帯（縦の切り抜き 405px）に収まる長さに縮める
+  let x = String(t).replace(/（[^（）]*）/g, "").replace(/（[^）]*$/, "").replace(/\s+/g, " ").trim();
+  const max = VT ? 24 : 18;
+  return x.length > max ? x.slice(0, max - 1) + "…" : x;
+}
+// ---- 縦型の「今起きてること」と注目人物カード（実データだけ）
+let vtK = 0;
+function vtTick() {
+  const big = evRecent.slice().reverse().find((e) => (e.level || 1) >= 2 && e.type !== "出生");
+  const last = big || evRecent.slice().reverse().find((e) => e.type !== "出生");
+  // NEWS は流れるテロップ（017・newsTick）
+  if (!VT) return;                                                // 横は「今起きてること」だけ（中央帯）
+  const ps = (lifeParts || []).filter((r) => r.alive);
+  const live = shot && shot.kind === "life" && performance.now() < shot.until ? ps.find((r) => r.id === shot.id) : null;
+  const r = live || (ps.length ? ps[Math.floor(vtK++ / 4) % ps.length] : null);
+  const el = $("focus");
+  if (!r) {
+    el.innerHTML = `<div class="k">注目の人</div><div class="h">まだ参加者がいません</div><div class="d">コメントすると、あなたの名前の人が生まれます</div>`;
+  } else {
+    const goal = r.goal ? `目標: ${esc(r.goal)}（${r.goal_met ? "達成" : "挑戦中"}）` : "";
+    el.innerHTML = `<div class="k">${live ? "🎥 密着中" : "注目の人"}</div><div class="h">${esc(r.name)}${r.gen ? `（${r.gen}代目）` : ""}</div>` +
+      `<div class="d">${Math.floor(r.age)}歳・${esc(r.job || "仕事なし")}・${esc(r.settlement || "旅の途中")}<br>${goal}</div>`;
+  }
+  el.hidden = false;
+}
 async function pollTalk() {                                      // ひまりの実況（字幕と画面の切り替え）
   const c = await getJSON("/data/commentary.json");
   if (!c || !c.line || (lastLine && lastLine.t === c.line.t)) return;
+  const source = await prepareVoice(c.line);
+  playing?.stop();
+  playing = source;
+  playing?.start();
   lastLine = c.line;
   const s = $("sub"); s.textContent = "ひまり「" + c.line.text + "」"; s.style.display = "block";
-  setTimeout(() => (s.style.display = "none"), 8000);
+  const pt = $("partner");                                           // 会話相手（010 耳と目）: 返事をしている間だけ
+  if (c.line.partner) { pt.textContent = `💬 ${c.line.partner} さんとお話し中`; pt.hidden = false; } else pt.hidden = true;
+  clearTimeout(subtitleTimer);
+  talkFace(c.line);
+  subtitleTimer = setTimeout(() => { s.style.display = "none"; $("partner").hidden = true; talkFace(null); }, 1000 * Math.max(c.line.partner ? 12 : 0, c.line.duration_s || 8));
   if ($("tAuto").checked && c.line.focus) { target = c.line.focus; targetUntil = performance.now() + 10000; }
+}
+// ---- 流れる速報（GPT_TASK:029-1）: ゲーム内の実際の事件だけ。最大 4 レーン・右から左へ約 8 秒
+const FLOW_LANES = 4, FLOW_S = 8, FLOW_MAX = 12;
+const flowQ = [], laneFree = [0, 0, 0, 0];
+const VIEWER_TYPES = new Set(["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "コメント", "パーティー", "ダンジョン希望"]);
+function flowColor(e) {
+  if (["結婚", "出産"].includes(e.type) || (e.type === "出生" && e.name_source === "コメント")) return "p";
+  if (["参戦", "訃報", "戦闘", "終焉"].includes(e.type)) return "r";
+  if (["就職", "転職", "昇進"].includes(e.type)) return "y";
+  if (["技術"].includes(e.type)) return "c";
+  if (["国家", "伝説", "宗教"].includes(e.type) || /英雄|勇者|建国/.test(e.text || "")) return "v";
+  return "w";
+}
+function flowPush(e) {
+  const viewer = VIEWER_TYPES.has(e.type) || (e.type === "出生" && e.name_source === "コメント");
+  if (!viewer && (e.level || 1) < 2) return;                     // 普通の人は重要な事件だけ
+  if (flowQ.length >= FLOW_MAX) flowQ.splice(viewer ? flowQ.findIndex((q) => !q.viewer) : 0, 1);   // あふれたら普通の人の古い分から
+  flowQ.push({ text: e.text, color: flowColor(e), viewer, t: performance.now() });
+  flowQ.sort((a, b) => (b.viewer - a.viewer) || ((a.daily ? 1 : 0) - (b.daily ? 1 : 0)));   // コメントした人の大事な出来事 → 日常 → 普通の人
+}
+function flowTick() {
+  if (VT) return;                                                  // 縦型は流れる速報を出さない（「今起きてること」1 行）
+  const now = performance.now(), box = $("flow");
+  while (flowQ.length && now - flowQ[0].t > 60000) flowQ.shift();  // 1 分以上待った速報は捨てる（古い事件を連呼しない）
+  for (let k = 0; k < FLOW_LANES && flowQ.length; k++) {
+    if (now < laneFree[k]) continue;
+    const q = flowQ.shift(), el = document.createElement("div");
+    el.className = "f c-" + q.color; el.textContent = q.text; el.style.top = (k * 33) + "px";
+    box.appendChild(el);
+    const w = el.offsetWidth, W0 = box.offsetWidth;
+    el.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-(W0 + w + 20)}px)` }], { duration: FLOW_S * 1000 * (W0 + w) / W0, easing: "linear" })
+      .onfinish = () => el.remove();
+    laneFree[k] = now + FLOW_S * 1000 * (w + 60) / W0;              // 前の文が抜けたら次（重ならない）
+  }
+}
+// ---- 大きなカード（029-2・3・5）: 結婚・出産・昇進は 10 秒、戦闘は 10 秒、生涯の回顧は 15 秒。順番に 1 枚ずつ
+const cardQ = []; let cardUntil = 0;
+function cardPush(e) { if (cardQ.length < 6) cardQ.push(e); }
+function cardHtml(e) {
+  const n = esc(e.name || "");
+  if (e.type === "結婚" && !e.name) return ["#ff9ccf", "💍 結婚", esc((e.text || "").replace(/（.*$/, "")), esc(((e.text || "").match(/（(.+)）/) || [, "おめでとう！"])[1]), 8];   // 一般の人の結婚（同性・複数の配偶者。040）
+  if (e.type === "結婚") return ["#ff9ccf", "💍 結婚", `${n} さん × ${esc(e.partner || "")}`, "おめでとう！", 10];
+  if (e.type === "出産") return ["#ff9ccf", "👶 誕生", `${n} さんに子ども`, `「${esc(e.child || "")}」が生まれた${e.partner ? `（相手: ${esc(e.partner)}）` : ""}`, 10];
+  if (["就職", "転職", "昇進"].includes(e.type)) return ["#ffe066", e.type === "昇進" ? "⭐ 昇進" : "🛠 " + e.type, `${n} さん`, `${esc(e.before || "なし")} → ${esc(e.job || "")}`, 9];
+  if (e.type === "パーティー") return ["#c35cff", "🗝 ダンジョン", esc(e.text.split("さんの")[0].replace("「", "")) + " さんの隊",
+    `${esc((e.text.match(/が(.+)に入った/) || [])[1] || "")}<br><span class="d">${(e.members || []).map((m) => esc(m[0]) + "（" + esc(m[1]) + "）").join("・")}・${e.floor}/${e.floors}階</span>`, 10];
+  if (e.type === "参戦") {
+    const r = e.result === "勝ち" ? "勝利" : e.result === "負け" ? "敗北" : "引き分け";
+    return ["#ff6b5b", "⚔ 戦闘結果", `${n} さん vs ${esc(e.foe || "")}`,
+      `${esc(e.kind || "戦い")}・${r}<br><span class="d">人数 ${e.size ? e.size.join(" 対 ") : "—"}・倒れた者 ${e.dead ? e.dead.join("・") : "—"}・${n} さんが倒した数 ${e.kills ?? "—"}・` +
+      `${e.alive === false ? "戦死" : "HP " + (e.hp ?? "—")}</span>`, 10];
+  }
+  if (e.type === "訃報") {
+    const deeds = [];
+    if (e.hero) deeds.push("英雄"); for (const t of e.titles || []) deeds.push("称号「" + esc(t) + "」");
+    if (e.kills) deeds.push(`倒した数 ${e.kills}`); if (e.goal_met) deeds.push(`目標「${esc(e.goal || "")}」をかなえた`);
+    const where = [e.settlement, e.nation].filter(Boolean).map(esc).join("・");
+    return ["#ff6b5b", "🕯 生涯", `${n} さん${(e.gen || 1) >= 2 ? `（${e.gen}代目）` : ""}`,
+      `${esc(e.species || "")}・創世 ${e.born_y ?? "?"}〜${e.died_y ?? "?"} 年・享年 ${e.age} 歳<br>死因: ${esc(e.cause || "不明")}` +
+      `${e.job && e.job !== "なし" ? "・最後の職業 " + esc(e.job) : ""}${where ? "・" + where : ""}<br>子 ${e.kids || 0} 人` +
+      `${deeds.length ? "・" + deeds.join("・") : "・目立った功績の記録なし"}`, 15];
+  }
+  return null;
+}
+// ---- ダンジョンの戦闘の画面（038-C の見せ方の改良・12/21）: 実際の戦いの 1 発ごとの記録を、隊と魔物のドット絵・攻撃・ダメージの数字で順に再生
+const ROLE_IC = { "剣士": "⚔", "盾役": "🛡", "魔法使い": "✨", "弓使い": "🏹", "盗賊": "🗡", "治癒師": "✚" };
+const MON_COL = { "スライム": "#5fd16b", "ゴブリン": "#7fae4f", "魔狼": "#8a8f99", "ホブゴブリン": "#5f8f3f", "オーク": "#8f6f4f", "大魔狼": "#5a5f6a" };
+let dgAnim = null;
+function dgScene(e) {
+  const cv2 = $("dgscene"), g = cv2.getContext("2d"), W2 = cv2.width, H2 = cv2.height;
+  const units = (e.units || []).map((u, i) => ({ ...u, hp: u.hp0, shown: u.hp0, max: Math.max(u.hp0, 1), flash: 0, dead: false, deadT: 0, lunge: 0, idx: i }));
+  const party = units.filter((u) => u.side === 0), mons = units.filter((u) => u.side === 1);
+  const pos = (u) => { const L = u.side === 0 ? party : mons, k = L.indexOf(u), n = L.length;
+    const cols = n > 2 ? 2 : 1, rows = Math.ceil(n / cols), c = k % cols, r = Math.floor(k / cols);   // 3 人以上は 2 列
+    const cx = u.side === 0 ? W2 * (cols === 2 ? 0.14 + c * 0.2 : 0.25) : W2 * (cols === 2 ? 0.66 + c * 0.2 : 0.75);
+    return [cx, H2 * 0.36 + (r + 0.5) * (H2 * 0.52 / rows)]; };
+  const byRef = Object.fromEntries(units.map((u) => [u.ref, u]));
+  const hits = e.hits || [], step = Math.max(500, Math.min(1100, 9000 / Math.max(1, hits.length)));
+  const floats = [], shots = []; let k = 0, t0 = performance.now(), last = t0, done = false;
+  function person(u, x, y, sc) {
+    const base = Object.keys(SP_COLOR).find((kk) => (u.name || "").includes(kk)) || "人間", [skin, cloth] = SP_COLOR[base];
+    g.fillStyle = "#0008"; g.fillRect(x - 4 * sc, y + 6 * sc, 8 * sc, 2 * sc);
+    g.fillStyle = cloth; g.fillRect(x - 3 * sc, y - 2 * sc, 6 * sc, 6 * sc); g.fillStyle = "#3a2a20"; g.fillRect(x - 3 * sc, y + 4 * sc, 2 * sc, 2 * sc); g.fillRect(x + sc, y + 4 * sc, 2 * sc, 2 * sc);
+    g.fillStyle = skin; g.fillRect(x - 2 * sc, y - 6 * sc, 4 * sc, 4 * sc);
+  }
+  function monster(u, x, y, sc) {
+    const nm = u.name || "", col = MON_COL[nm] || (/ゴブリン/.test(nm) ? "#7fae4f" : /スケルトン|骨/.test(nm) ? "#e8e8e0" : /ドラゴン|竜/.test(nm) ? "#c2483a" : "#a05050");
+    g.fillStyle = "#0008"; g.fillRect(x - 6 * sc, y + 6 * sc, 12 * sc, 2 * sc);
+    g.fillStyle = col;
+    if (/ドラゴン|竜/.test(nm)) {                                    // ドラゴン: 大きく翼つき
+      const fl = Math.sin(performance.now() / 160) * 3 * sc;
+      g.beginPath(); g.moveTo(x - 2 * sc, y - 4 * sc); g.lineTo(x - 14 * sc, y - 12 * sc - fl); g.lineTo(x - 6 * sc, y + 1 * sc); g.fill();
+      g.beginPath(); g.moveTo(x + 2 * sc, y - 4 * sc); g.lineTo(x + 14 * sc, y - 12 * sc - fl); g.lineTo(x + 6 * sc, y + 1 * sc); g.fill();
+      g.fillRect(x - 6 * sc, y - 5 * sc, 12 * sc, 11 * sc); g.fillRect(x - 9 * sc, y - 10 * sc, 6 * sc, 6 * sc);
+      g.fillStyle = "#ff3b3b"; g.fillRect(x - 8 * sc, y - 9 * sc, 1.5 * sc, 1.5 * sc); return;
+    }
+    if (/スケルトン|骨/.test(nm)) {                                  // スケルトン: 白い骨
+      g.fillRect(x - 2.5 * sc, y - 8 * sc, 5 * sc, 5 * sc); g.fillRect(x - 0.6 * sc, y - 3 * sc, 1.2 * sc, 8 * sc);
+      for (let r = 0; r < 3; r++) g.fillRect(x - 3 * sc, y - 2 * sc + r * 2 * sc, 6 * sc, 0.8 * sc);
+      g.fillStyle = "#111"; g.fillRect(x - 1.5 * sc, y - 6.5 * sc, 1.2 * sc, 1.2 * sc); g.fillRect(x + 0.3 * sc, y - 6.5 * sc, 1.2 * sc, 1.2 * sc); return;
+    }
+    if (u.name === "スライム") { g.beginPath(); g.ellipse(x, y + 2 * sc, 7 * sc, 5 * sc, 0, Math.PI, 0); g.fill(); g.fillRect(x - 7 * sc, y + 2 * sc, 14 * sc, 3 * sc); }
+    else if ((u.name || "").includes("狼")) { g.fillRect(x - 7 * sc, y - 2 * sc, 12 * sc, 5 * sc); g.fillRect(x - 9 * sc, y - 4 * sc, 4 * sc, 4 * sc); g.fillRect(x - 6 * sc, y + 3 * sc, 2 * sc, 3 * sc); g.fillRect(x + 2 * sc, y + 3 * sc, 2 * sc, 3 * sc); }
+    else { const big = u.name === "オーク" || u.name === "ホブゴブリン" ? 1.3 : 1; g.fillRect(x - 3 * sc * big, y - 2 * sc * big, 6 * sc * big, 7 * sc * big); g.fillRect(x - 2.5 * sc * big, y - 7 * sc * big, 5 * sc * big, 5 * sc * big); }
+    g.fillStyle = "#ff3b3b"; g.fillRect(x - 1.5 * sc, y - (u.name === "スライム" ? 0 : 5) * sc, sc, sc); g.fillRect(x + 0.5 * sc, y - (u.name === "スライム" ? 0 : 5) * sc, sc, sc);   // 目
+  }
+  function frame2(now) {
+    const dt = now - last; last = now;
+    if (!done && now - t0 > 1200 + k * step && k < hits.length) {          // 次の 1 発（実際の記録の順）
+      const [rnd, aRef, tRef, dmg, hpAfter, kill] = hits[k++], a = byRef[aRef], t = byRef[tRef];
+      if (a && t) {
+        const ranged = a.role === "魔法使い" || a.role === "弓使い";
+        if (ranged) shots.push({ from: pos(a), to: pos(t), t: now, kind: a.role });
+        else a.lunge = 1;
+        const heal = hpAfter > t.hp;
+        t.hp = hpAfter; t.flash = 1; if (kill) { t.dead = true; t.deadT = now; }
+        floats.push({ x: pos(t)[0], y: pos(t)[1] - 20, t: now, kill, text: heal ? "+" + Math.round(hpAfter - t.shown) : (kill ? "撃破！ " : "") + "-" + Math.round(dmg),
+          col: heal ? "#5ee07a" : kill ? "#ffd23f" : t.side === 1 ? "#ffd23f" : "#ff6b5b" });   // 与えたダメージは黄・受けたダメージは赤・回復は緑
+      }
+    }
+    if (!done && k >= hits.length && now - t0 > 1200 + k * step + 900) done = now;
+    g.clearRect(0, 0, W2, H2);
+    const bg = g.createLinearGradient(0, 0, 0, H2); bg.addColorStop(0, "#1a1426"); bg.addColorStop(1, "#0b0910"); g.fillStyle = bg; g.fillRect(0, 0, W2, H2);
+    g.fillStyle = "#2a2236"; for (let yy = 120; yy < H2; yy += 36) for (let xx = (yy / 36 % 2) * 36; xx < W2; xx += 72) g.fillRect(xx, yy, 68, 32);   // 石の床
+    g.fillStyle = "rgba(255,170,80,0.18)"; g.beginPath(); g.arc(40, 70, 46 + Math.sin(now / 200) * 3, 0, 7); g.arc(W2 - 40, 70, 46 + Math.cos(now / 230) * 3, 0, 7); g.fill();   // 松明
+    g.font = "bold 30px sans-serif"; g.fillStyle = "#e7c8ff"; g.textAlign = "center"; g.fillText(((e.text || "").match(/^(.+?)の\d+階の戦い/) || [, ""])[1], W2 / 2, 44);
+    const fl = e.floor || 1, fs = e.floors || 1; g.font = "bold 24px sans-serif"; g.fillStyle = "#fff"; g.fillText(`${fl} / ${fs} 階${e.boss ? "・ボスの階" : ""}`, W2 / 2, 80);
+    g.fillStyle = "#333"; g.fillRect(W2 * 0.2, 92, W2 * 0.6, 12); g.fillStyle = "#c35cff"; g.fillRect(W2 * 0.2, 92, W2 * 0.6 * fl / fs, 12);
+    for (const u of units) {
+      const da = u.dead ? Math.min(1, (now - u.deadT) / 700) : 0;                   // 倒れる（傾いて消える）
+      if (u.dead && da >= 1) continue;
+      let [x, y] = pos(u); if (u.lunge > 0) { x += (u.side === 0 ? 1 : -1) * 70 * Math.sin(u.lunge * Math.PI); u.lunge = Math.max(0, u.lunge - dt / 350); }
+      y += Math.sin(now / 420 + u.idx) * 3;                                          // 待機中の呼吸
+      if (u.flash > 0) x += Math.sin(now / 25) * 6 * u.flash;                       // 被弾で揺れる
+      g.save(); g.globalAlpha = 1 - da;
+      if (da > 0) { g.translate(x, y + 40); g.rotate((u.side === 0 ? -1 : 1) * da * Math.PI / 2); g.translate(-x, -y - 40); }
+      if (u.flash > 0.4) g.filter = "brightness(3.5)";                              // 白く光る
+      (u.side === 0 ? person : monster)(u, x, y, 7);
+      g.restore();
+      if (u.flash > 0) u.flash = Math.max(0, u.flash - dt / 500);
+      u.shown += (Math.max(0, u.hp) - u.shown) * Math.min(1, dt / 160);             // HP バーはなめらかに減る・増える
+      if (u.dead) { g.globalAlpha = 1 - da; }
+      g.font = "bold 26px sans-serif"; g.lineWidth = 5; g.strokeStyle = "#000"; g.textAlign = "center";
+      const lb = (u.role ? ROLE_IC[u.role] + " " : "") + (u.name || "").slice(0, 7); g.strokeText(lb, x, y - 66); g.fillStyle = "#fff"; g.fillText(lb, x, y - 66);
+      g.fillStyle = "#333"; g.fillRect(x - 50, y - 60, 100, 10); g.fillStyle = "#fff6"; g.fillRect(x - 50, y - 60, 100 * Math.max(0, Math.max(u.hp, u.shown)) / u.max, 10);
+      g.fillStyle = u.hp / u.max > 0.4 ? "#5ee07a" : "#ff9a3b"; g.fillRect(x - 50, y - 60, 100 * Math.max(0, Math.min(u.hp, u.shown)) / u.max, 10); g.globalAlpha = 1;
+    }
+    for (let i = shots.length - 1; i >= 0; i--) { const sh = shots[i], a = (now - sh.t) / 350; if (a >= 1) { shots.splice(i, 1); continue; }
+      const x = sh.from[0] + (sh.to[0] - sh.from[0]) * a, y = sh.from[1] - 20 + (sh.to[1] - sh.from[1]) * a;
+      g.fillStyle = sh.kind === "魔法使い" ? "#9fdcff" : "#e0c080"; g.beginPath(); g.arc(x, y, sh.kind === "魔法使い" ? 10 : 5, 0, 7); g.fill(); }
+    for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i], a = (now - f.t) / 1100; if (a >= 1) { floats.splice(i, 1); continue; }
+      g.globalAlpha = 1 - a; g.font = `bold ${f.kill ? 44 : 38}px sans-serif`; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(f.text, f.x, f.y - a * 40);
+      g.fillStyle = f.col || (f.kill ? "#ffd23f" : "#ff6b5b"); g.fillText(f.text, f.x, f.y - a * 40); g.globalAlpha = 1; }
+    g.font = "20px sans-serif"; g.fillStyle = "#bbb"; g.fillText(`第${(hits[Math.max(0, k - 1)] || [1])[0]}ラウンド・実際の戦いの記録 ${k}/${hits.length}`, W2 / 2, H2 - 16);
+    if (done) { const r = e.result || ""; g.globalAlpha = Math.min(1, (now - done) / 300); g.font = "bold 72px sans-serif"; g.lineWidth = 10; g.strokeStyle = "#000";
+      const txt = r.startsWith("勝") ? "勝利！" : "撤退…"; g.strokeText(txt, W2 / 2, H2 / 2 + 20); g.fillStyle = r.startsWith("勝") ? "#ffd23f" : "#9fb0c4"; g.fillText(txt, W2 / 2, H2 / 2 + 20); g.globalAlpha = 1; }
+    g.textAlign = "start";
+    if (done && now - done > 2200) { cv2.hidden = true; $("flow").style.visibility = ""; $("invite").style.visibility = ""; dgAnim = null; return; }
+    dgAnim = requestAnimationFrame(frame2);
+  }
+  cancelAnimationFrame(dgAnim); cv2.hidden = false; $("flow").style.visibility = "hidden"; $("invite").style.visibility = "hidden"; dgAnim = requestAnimationFrame(frame2);
+  return (1200 + hits.length * step + 900 + 2200) / 1000;
+}
+// ---- ダンジョンの戦闘のリプレイ（038-C）: 実際の戦いの 1 発ごとの記録を順に見せる（直近の結果。進行中の戦いではない）
+let replayT = null;
+function replay(e, c) {
+  const units = e.units || [], hits = e.hits || [], hp = Object.fromEntries(units.map((u) => [u.ref, u.hp0]));
+  const row = (u) => `<div class="ru" id="ru_${u.ref}"><span>${esc(u.name)}${u.role ? `<span class="d">（${esc(u.role)}）</span>` : ""}</span>` +
+    `<span class="bar"><i style="width:${Math.max(0, Math.min(100, hp[u.ref]))}%"></i></span><b>${Math.round(hp[u.ref])}</b></div>`;
+  const draw = (k) => {
+    const last = hits[k - 1], name = (r) => (units.find((u) => u.ref === r) || {}).name || "?";
+    c.innerHTML = `<div class="k">⚔ 戦闘のリプレイ（実際の結果）</div><div class="h">${esc(e.text.split(":")[0])}</div>` +
+      `<div class="rp"><div>${units.filter((u) => u.side === 0).map(row).join("")}</div><div class="vs">VS</div><div>${units.filter((u) => u.side === 1).map(row).join("")}</div></div>` +
+      `<div class="b">${last ? `第${last[0]}ラウンド: ${esc(name(last[1]))} → ${esc(name(last[2]))} に ${last[3]} ダメージ${last[5] ? "・倒した！" : ""}` : "戦闘開始"}</div>` +
+      `<div class="d">${k >= hits.length ? `結果: ${esc(e.result || "")}（${e.rounds || "?"} ラウンド）` : `${k}/${hits.length}`}</div>`;
+  };
+  let k = 0; draw(0); clearInterval(replayT);
+  const step = Math.max(250, Math.min(900, 10000 / Math.max(1, hits.length)));
+  replayT = setInterval(() => { if (k >= hits.length) { clearInterval(replayT); return; } const h = hits[k++]; hp[h[2]] = h[4]; draw(k); }, step);
+  return 3 + hits.length * step / 1000 + 3;
+}
+function cardTick() {
+  const now = performance.now(), c = $("bigcard");
+  if (now < cardUntil) return;
+  c.hidden = true; clearInterval(replayT);
+  const e = cardQ.shift(); if (!e) return;
+  if (e.type === "ダンジョン戦闘") { const sec = dgScene(e); cardUntil = now + sec * 1000; return; }   // 専用の戦闘の画面（カードの代わり）
+  const h = cardHtml(e); if (!h) return;
+  c.style.setProperty("--bc", h[0]);
+  c.innerHTML = `<div class="k">${h[1]}</div><div class="h">${h[2]}</div><div class="b">${h[3]}</div>`;
+  c.hidden = false; cardUntil = now + h[4] * 1000;
+}
+function vLine(v) {                                              // コメントした人の今（事実だけ）
+  const parts = [];
+  if (!v.alive) parts.push(`${v.age} 歳で${v.cause || "死去"}`);
+  else {
+    parts.push(v.aboard ? "船の上" : v.settlement ? `${v.settlement}${v.nation ? "（" + v.nation + "）" : ""}に住む` : "旅の途中（集落なし）");
+    if (v.job && v.job !== "なし") parts.push(v.job);
+    parts.push(v.spouse ? `${v.spouse}と結婚` : "未婚");
+    if (v.kids) parts.push(`子 ${v.kids} 人` + ((v.partners || []).length ? `（相手: ${v.partners.join("・")}）` : ""));
+    if (v.role) parts.push(`⚔${v.role}` + (v.dg_wait ? `（準備中: ${v.dg_wait}）` : "・出撃可"));
+  }
+  return parts.join("・");
+}
+// ---- 人が暮らす画面（033-2）: 種族ごとの色の小さなドット絵。動いている時だけ足を動かす。参加者には実際の行動のアイコン（記録のある行動だけ）
+const SP_COLOR = { "人間": ["#f1c9a5", "#4f7cc9"], "獣人": ["#c98a4b", "#8a5a2b"], "エルフ": ["#f5e1c8", "#3f9e5a"], "ドワーフ": ["#e0a98a", "#9c5a2e"],
+  "魔族": ["#b49ad8", "#5b2f7a"], "龍族": ["#9fd0a0", "#c2483a"], "不死族": ["#d9dde2", "#56606b"] };
+const ACT_ICON = { "採集": "🧺", "農業": "🌾", "狩り": "🏹", "食事": "🍖", "生産": "🔨", "研究": "📖", "戦闘": "⚔", "商業": "💰", "統率": "🚩", "魔法": "✨", "技術": "💡", "交流": "💬", "移住": "🏠", "航海": "⛵", "地下": "⛏" };
+const lastPos = {};
+// ---- うろうろ歩きと行動のモーション（MUSE_TASK:006）: 見た目だけの演出（データは変えない）。実際の行動（act・60 以内）があればそれ、無ければ職業
+const JOB_MOTION = { "狩人": "bow", "採集者": "pick", "農民": "hoe", "大工": "hammer", "研究者": "read", "長": "flag", "商人": "trade", "鉱夫": "pickaxe", "冒険者": "sword", "漁師": "fish" };
+const ACT_MOTION = { "採集": "pick", "農業": "hoe", "狩り": "bow", "食事": "eat", "生産": "hammer", "研究": "read", "戦闘": "sword", "商業": "trade", "統率": "flag", "魔法": "read", "技術": "read", "地下": "pickaxe", "航海": "fish" };
+const JOB_ICON = { "狩人": "🏹", "採集者": "🧺", "農民": "🌾", "大工": "🔨", "研究者": "📖", "長": "🚩", "商人": "💰", "鉱夫": "⛏", "冒険者": "⚔", "漁師": "🎣" };
+const MOTION_ICON = { bow: "🏹", pick: "🧺", hoe: "🌾", hammer: "🔨", read: "📖", flag: "🚩", trade: "💰", pickaxe: "⛏", sword: "⚔", fish: "🎣", eat: "🍖", sleep: "💤" };
+const hashId = (id) => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
+const rnd2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+function wander(p, now) {                                       // 実際の位置のまわりを歩く・止まる（1 人ごとに向き・速さ・止まる長さが違う）
+  const h = hashId(p.id), per = 5000 + h * 5000, k = Math.floor((now + h * per) / per), f = ((now + h * per) % per) / per;
+  const walk = 0.35 + rnd2(h, 7) * 0.3, R = 1.1;                 // 世界の 1.1 マス以内
+  const ax = (rnd2(h, k) - 0.5) * 2 * R, ay = (rnd2(h + 3, k) - 0.5) * 2 * R, bx = (rnd2(h, k + 1) - 0.5) * 2 * R, by = (rnd2(h + 3, k + 1) - 0.5) * 2 * R;
+  const a = Math.min(1, f / walk);
+  return { dx: ax + (bx - ax) * a, dy: ay + (by - ay) * a, walking: f < walk, face: bx >= ax ? 1 : -1 };
+}
+function motionOf(p) {
+  if (p.act && cur && cur.t - p.act_t <= 60 && ACT_MOTION[p.act]) return ACT_MOTION[p.act];
+  return JOB_MOTION[p.job] || null;
+}
+const isNight = () => cur && typeof cur.day_phase === "number" && Math.abs(cur.day_phase - 0.5) < 0.17;   // 0 正午・0.5 真夜中（夜の深い時間だけ眠る）
+const iconCache = {};
+function iconImg(ic) {                                          // 絵文字は 1 回だけ小さな画像にして使い回す（軽くする）
+  if (iconCache[ic]) return iconCache[ic];
+  const c = document.createElement("canvas"); c.width = c.height = 32; const g = c.getContext("2d");
+  g.fillStyle = "#fffaf0e6"; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); g.strokeStyle = "#0b1016"; g.lineWidth = 2; g.stroke();
+  g.font = "20px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(ic, 16, 17);
+  return (iconCache[ic] = c);
+}
+function drawTool(m, x, y, u, now, face, h) {                   // 手の位置から道具を振る（コードで描くドット絵）
+  const sw = Math.sin(now / 140 + h * 6), hx = x + face * 1.6 * u, hy = y;
+  ctx.lineWidth = Math.max(1, u * 0.5);
+  if (m === "hammer" || m === "pickaxe" || m === "hoe") {
+    const ang = -0.9 + sw * 0.9, L = (m === "hoe" ? 4 : 3) * u, ex = hx + face * Math.cos(ang) * L, ey = hy + Math.sin(ang) * L;
+    ctx.strokeStyle = "#8a5a2b"; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.fillStyle = m === "hammer" ? "#9aa4ad" : m === "pickaxe" ? "#c0c8d0" : "#7d6b55"; ctx.fillRect(ex - u * 0.8, ey - u * 0.5, u * 1.6, u);
+    if (sw > 0.85) { ctx.fillStyle = m === "hammer" ? "#d9b27a" : m === "pickaxe" ? "#b8b8b8" : "#7a5a3a";       // 木屑・石・土の粒
+      for (let q = 0; q < 3; q++) ctx.fillRect(ex + (rnd2(h, q + Math.floor(now / 140)) - 0.5) * 3 * u, ey - rnd2(q, h) * 2 * u, u * 0.5, u * 0.5); }
+  } else if (m === "sword") {
+    const ang = -1.2 + (sw + 1) * 0.9, ex = hx + face * Math.cos(ang) * 3.5 * u, ey = hy + Math.sin(ang) * 3.5 * u;
+    ctx.strokeStyle = "#e8eef5"; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(ex, ey); ctx.stroke();
+  } else if (m === "bow") {
+    const pull = (sw + 1) * 0.5 * u; ctx.strokeStyle = "#8a5a2b"; ctx.beginPath(); ctx.arc(hx + face * u, hy - u, 2 * u, face > 0 ? -1.2 : Math.PI - 1.9, face > 0 ? 1.2 : Math.PI + 1.9); ctx.stroke();
+    ctx.strokeStyle = "#ddd"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hx + face * 1.7 * u, hy - 2.8 * u); ctx.lineTo(hx - face * pull, hy - u); ctx.lineTo(hx + face * 1.7 * u, hy + 0.8 * u); ctx.stroke();
+  } else if (m === "fish") {
+    const tx = hx + face * 5 * u, ty = hy - 3 * u; ctx.strokeStyle = "#8a5a2b"; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.strokeStyle = "#ddd"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx, y + 3 * u); ctx.stroke();
+    const r = ((now / 900 + h) % 1) * 2.5 * u; ctx.strokeStyle = `rgba(160,210,255,${1 - r / (2.5 * u)})`; ctx.beginPath(); ctx.ellipse(tx, y + 3.2 * u, r, r * 0.4, 0, 0, 7); ctx.stroke();   // 波紋
+  } else if (m === "read") {
+    ctx.fillStyle = "#c9a26b"; ctx.fillRect(hx - u, hy - 1.2 * u, 2.2 * u, 1.6 * u); ctx.fillStyle = "#fff8e6"; ctx.fillRect(hx - 0.8 * u, hy - u, 1.8 * u, 1.2 * u);
+    if (sw > 0.6) { ctx.fillStyle = "#ffe36b"; ctx.fillRect(hx + face * 1.5 * u, hy - 3.5 * u - sw * u, u * 0.6, u * 0.6); }          // ひらめき
+  } else if (m === "trade") {
+    ctx.fillStyle = "#a07a4a"; ctx.fillRect(x - face * 2.6 * u, y - 1.6 * u, 1.6 * u, 2.2 * u);                                       // 背中の荷
+    if (sw > 0.7) { ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.arc(hx, hy - 2 * u - sw * u, u * 0.6, 0, 7); ctx.fill(); }      // 金貨
+  } else if (m === "flag") {
+    ctx.strokeStyle = "#ddd"; ctx.beginPath(); ctx.moveTo(hx, hy + u); ctx.lineTo(hx, hy - 5 * u); ctx.stroke();
+    ctx.fillStyle = "#e5484d"; ctx.beginPath(); ctx.moveTo(hx, hy - 5 * u); ctx.lineTo(hx + face * (2.5 + sw * 0.4) * u, hy - 4.3 * u); ctx.lineTo(hx, hy - 3.5 * u); ctx.fill();
+  } else if (m === "pick") {
+    if (sw > 0) { ctx.fillStyle = "#5fd16b"; ctx.fillRect(hx, y + 2.2 * u, u * 0.7, u * 0.7); }
+  } else if (m === "eat") {
+    ctx.fillStyle = "#c8743a"; ctx.fillRect(hx - face * 0.5 * u, y - (1.5 + (sw + 1)) * u, u, u);
+  }
+}
+function drawSprite(p, x, y, wx, wy, now) {
+  const base = Object.keys(SP_COLOR).find((k) => (p.sp || "").includes(k)) || "人間", [skin, cloth] = SP_COLOR[base];
+  const lp = lastPos[p.id], moved = lp && Math.hypot(lp[0] - wx, lp[1] - wy) > 0.002; lastPos[p.id] = [wx, wy];
+  const u = Math.max(2.5, Math.min(7, view.s / 1.6)), viewer = p.role === "コメント", h = hashId(p.id);
+  const wd = p.sea ? { dx: 0, dy: 0, walking: false, face: 1 } : wander(p, now);
+  x += wd.dx * view.s; y += wd.dy * view.s;
+  const night = isNight(), m = motionOf(p), sleep = night && !moved && !wd.walking && h < 0.6 && !viewer;
+  if (x < -40 || y < -40 || x > cv.width + 40 || y > cv.height + 40) return;
+  const moving = moved || wd.walking, step = moving ? Math.floor(now / 180) % 2 : 0, face = wd.face;
+  ctx.fillStyle = "#0008"; ctx.fillRect(x - 2 * u, y + 3 * u, 4 * u, u);                                   // 影
+  if (sleep) {                                                                                                // 夜は横になって眠る
+    ctx.fillStyle = cloth; ctx.fillRect(x - 2 * u, y + 1 * u, 4 * u, 2 * u); ctx.fillStyle = skin; ctx.fillRect(x - 3.6 * u, y + 0.8 * u, 1.8 * u, 1.8 * u);
+    const zt = (now / 1200 + h) % 1; ctx.globalAlpha = 1 - zt; ctx.fillStyle = "#cfe0ff"; ctx.font = `bold ${Math.round(3 * u)}px sans-serif`; ctx.fillText("Z", x + u + zt * 2 * u, y - zt * 4 * u); ctx.globalAlpha = 1;
+    return;
+  }
+  const crouch = !moving && (m === "pick" || m === "hoe") ? u * 0.8 : 0;
+  ctx.fillStyle = cloth; ctx.fillRect(x - 1.5 * u, y - u + crouch, 3 * u, 3 * u - crouch);                   // 体
+  ctx.fillStyle = "#3a2a20"; ctx.fillRect(x - 1.5 * u + (step ? u : 0), y + 2 * u, u, u); ctx.fillRect(x + 0.5 * u - (step ? u : 0), y + 2 * u, u, u);   // 足（歩く）
+  ctx.fillStyle = skin; ctx.fillRect(x - u, y - 3 * u + crouch, 2 * u, 2 * u);                              // 頭
+  ctx.fillStyle = "#1a1a1a"; ctx.fillRect(x + face * 0.4 * u - 0.2 * u, y - 2.4 * u + crouch, 0.4 * u, 0.4 * u);   // 目（向き）
+  if (base === "エルフ" || base === "魔族") { ctx.fillStyle = skin; ctx.fillRect(x - 1.6 * u, y - 2.6 * u + crouch, 0.6 * u, 0.6 * u); ctx.fillRect(x + u, y - 2.6 * u + crouch, 0.6 * u, 0.6 * u); }   // 耳
+  if (base === "龍族") { ctx.fillStyle = "#c2483a"; ctx.fillRect(x - u, y - 3.8 * u + crouch, 0.6 * u, 0.8 * u); ctx.fillRect(x + 0.4 * u, y - 3.8 * u + crouch, 0.6 * u, 0.8 * u); }   // 角
+  if (!moving && m) drawTool(m, x, y + crouch, u, now, face, h);                                             // 止まっている間は仕事・行動のモーション
+  if (viewer || p.hero || p.id === follow) { ctx.strokeStyle = viewer ? "#ff7ab6" : "#f2c14e"; ctx.lineWidth = 1.5; ctx.strokeRect(x - 2 * u, y - 3.5 * u, 4 * u, 7 * u); }
+  if (viewer) { drawActBubble(p, x, y, u, now); ctx.font = `bold ${Math.round(Math.max(11, 2.2 * u))}px sans-serif`; ctx.fillStyle = "#ffd6ea"; ctx.fillText(p.name, x + 2.5 * u, y - 3.5 * u); }
+}
+function drawIcon(p, x, y, now) {                               // 引きの時: 何をしているかのアイコンだけ（モーションは寄った時）
+  const m = motionOf(p), ic = isNight() && hashId(p.id) < 0.6 && p.role !== "コメント" ? "💤" : m && MOTION_ICON[m];
+  if (!ic) return;
+  const sz = 18; ctx.drawImage(iconImg(ic), x - sz / 2, y - sz - 6, sz, sz);
+}
+const bubbleSeen = {};
+let bubbleBudget = 30;
+function drawActBubble(p, x, y, u, now, generalKind) {                         // 頭上の行動のマーク（033-ADD）: 実際に記録された直近の行動だけ（世界の時刻で 60 以内）。台座つき・縁取り
+  let a, kind;
+  if (generalKind) { a = { t: p.act_t }; kind = generalKind; }
+  else {
+    const v = ((cur && cur.viewers) || []).find((q) => q.id === p.id); a = v && (v.acts || []).at(-1);
+    if (!a || (v.now_t - a.t) > 60) return;
+    kind = (a.kinds || []).find((k) => ACT_ICON[k] && k !== "移動") || ((a.kinds || []).includes("移動") ? "移動" : null);
+  }
+  const ic = kind === "移動" ? "👣" : kind && ACT_ICON[kind];
+  if (!ic) return;
+  const key = p.id + "|" + a.t + "|" + kind;
+  if (bubbleSeen[p.id] !== key) { bubbleSeen[p.id] = key; bubbleSeen[p.id + "@"] = now; }   // 変わった時だけ弾む
+  const pop = Math.max(0, 1 - (now - (bubbleSeen[p.id + "@"] || 0)) / 400), sz = Math.max(16, 6 * u) * (1 + 0.3 * pop);
+  const bx = x, by = y - 4 * u - sz * 0.75;
+  ctx.fillStyle = "#fffaf0f0"; ctx.strokeStyle = "#0b1016"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(bx, by, sz * 0.62, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx - sz * 0.15, by + sz * 0.55); ctx.lineTo(bx, by + sz * 0.8); ctx.lineTo(bx + sz * 0.15, by + sz * 0.55); ctx.fill();
+  ctx.font = `${Math.round(sz * 0.72)}px sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
+  ctx.fillText(ic, bx, by + 1); ctx.textAlign = "start"; ctx.textBaseline = "alphabetic";
+}
+// ---- 進行中の物語・国家ランキング・世界初・直近のまとめ（043-B・C・F）: 実際の state・stats・事件だけ。15 秒ごとに話題を切り替え
+const storyHist = { nat: null }; let storyK = 0;
+function storyItems() {
+  const items = [], st = cur, now = st && st.t;
+  if (!st) return items;
+  for (const d of (st.dungeons || []).filter((d) => d.alive))
+    items.push(["⚔ ダンジョン攻略中", `${d.name}`, `${d.rank}級・${d.cleared} / ${d.floors} 階・残り ${d.floors - d.cleared} 階`]);
+  const nextP = (Math.floor(st.pop / 100) + 1) * 100;
+  items.push(["👥 人口", `${st.pop.toLocaleString()} 人`, `${nextP.toLocaleString()} 人まであと ${nextP - st.pop} 人`]);
+  const nats = ((stats && stats.nations) || []).slice().sort((a, b) => (b.pop || 0) - (a.pop || 0));
+  if (nats.length) {
+    const prevRank = storyHist.nat || {}, lines = nats.slice(0, 3).map((n, i) => {
+      const was = prevRank[n.name], mv = was === undefined ? "" : was > i ? " ↑" : was < i ? " ↓" : "";
+      return `${i + 1}位 ${n.name} ${n.pop}人・${n.settlements}集落${mv}`; });
+    items.push(["🏆 国家ランキング（人口）", lines[0], lines.slice(1).join("<br>") || "ほかに国はまだない"]);
+    storyHist.nat = Object.fromEntries(nats.map((n, i) => [n.name, i]));
+    const laws = nats.filter((n) => n.marriage).slice(0, 4);
+    if (laws.length) items.push(["💍 国ごとの婚姻の制度", `${laws[0].name}：${laws[0].marriage.kind}${laws[0].marriage.same_sex ? "・同性婚あり" : ""}`,
+      laws.slice(1).map((n) => `${esc(n.name)}：${esc(n.marriage.kind)}${n.marriage.same_sex ? "・同性婚あり" : ""}`).join("<br>") || "ほかの国はまだ決まっていない"]);
+    if (nats.length >= 2) items.push(["⚖ 国の人口の差", `${nats[0].name} と ${nats[1].name}`, `${nats[0].pop - nats[1].pop} 人差`]);
+  }
+  const firsts = seenFirsts.filter((e) => /^世界で初めて/.test(e.text || "")).slice(-3);
+  if (firsts.length) items.push(["🌟 世界初の偉業", firsts.at(-1).text.slice(0, 28), firsts.slice(0, -1).map((e) => e.text.slice(0, 26)).join("<br>")]);
+  const recent = evRecent.filter((e) => now - e.t <= 600 && (e.level || 1) >= 2);
+  const byType = {}; for (const e of recent) byType[e.type] = (byType[e.type] || 0) + 1;
+  items.push(["🕒 直近 10 分のできごと", recent.length ? `重要な出来事 ${recent.length} 件` : "平穏な 10 分",
+    recent.length ? Object.entries(byType).map(([k, v]) => `${k} ${v}`).join("・") + "<br>" + esc(recent.at(-1).text.slice(0, 26)) : "大きな事件はなく、人々は暮らしを続けている"]);
+  return items;
+}
+const seenFirsts = [];
+// ---- 視聴者投票（043-E）: vote.json の受付中・結果をカードに（実際の票数だけ）。受付中と結果の 20 秒は他の話題より優先
+let voteNow = null;
+async function pollVote() {
+  const d = await getJSON("/data/vote.json"); if (!d) return;
+  voteNow = d; if (voteCard()) renderStory(voteCard());
+}
+function voteCard() {
+  const d = voteNow; if (!d) return null;
+  const now = Date.now() / 1000;
+  if (d.open && d.ends > now) {
+    const lines = d.choices.map((c, i) => `${i + 1}. ${c}　${d.counts[c] || 0} 票`).join("<br>");
+    return ["🗳 みんなで投票（観戦先）", `コメントで「!投票 番号」・残り ${Math.max(0, Math.round(d.ends - now))} 秒`, lines + "<br>1人1票・ゲームの結果は変わりません"];
+  }
+  const r = d.result;
+  if (r && !d.open && now - (r.at || 0) < 20) {
+    if (!r.winner) return ["🗳 投票の結果", "投票はありませんでした", "いつものカメラの巡回を続けます"];
+    return ["🗳 投票の結果", `${r.winner}（${r.counts[r.winner]} 票）`, `${esc(r.label || "")} を映します`];
+  }
+  return null;
+}
+function renderStory(card) {
+  const [k, h, d] = card, el = $("story");
+  el.innerHTML = `<div class="k">${esc(k)}</div><div class="h">${esc(h)}</div><div class="d">${d}</div>`;
+  el.hidden = !$("dgscene").hidden;
+}
+function storyTick() {
+  if (voteCard()) return;
+  if (VT) { $("story").hidden = true; return; }                   // 縦型は投票のカードだけ（情報を絞る）
+  const items = storyItems(); if (!items.length || !$("dgscene").hidden) { $("story").hidden = true; return; }
+  const life = shot && shot.kind === "life" && performance.now() < shot.until && lifeCard;
+  const [k, h, d] = life ? lifeCard : items[storyK++ % items.length], el = $("story");
+  el.innerHTML = `<div class="k">${esc(k)}</div><div class="h">${esc(h)}</div><div class="d">${d}</div>`;
+  el.hidden = false; el.classList.add("new"); setTimeout(() => el.classList.remove("new"), 800);
+}
+// ---- 演出（GPT_TASK:035）: 実際の事件・人口の変化の場所に短い演出。上限つき（FX_MAX）。景色（雲の影・海のきらめき）は見た目だけ
+const FX_MAX = 120, fx = [], evRecent = [];
+function fxAdd(x, y, kind, text, dur = 4000) {
+  if (x === undefined || y === undefined) return;
+  if (fx.length >= FX_MAX) fx.shift();
+  fx.push({ x, y, kind, text, t0: performance.now(), dur });
+}
+const FX_OF = (e) => {
+  if (e.type === "出生" && e.name_source === "コメント") return ["pillar", null, 5000];
+  if (e.type === "結婚") return ["heart", "💕", 6000];
+  if (e.type === "出産") return ["spark", "👶", 5000];
+  if (["昇進", "就職", "転職"].includes(e.type)) return ["star", "⭐", 4000];
+  if (e.type === "参戦" || e.type === "戦闘") return ["clash", "⚔", 4000];
+  if (e.type === "訃報") return ["candle", "🕯", 6000];
+  if (e.type === "技術") return ["bulb", "💡", 5000];
+  if (e.type === "パーティー" || e.type === "ダンジョン") return ["ring", "🗝", 5000];
+  if (e.type === "国家" || /建国|村になった|国に加わった|加わった/.test(e.text || "")) return ["flag", "🚩", 5000];
+  if (e.type === "集落") return ["ring", null, 3000];
+  if (e.type === "宗教") return ["ring", "✦", 4000];
+  return null;
+};
+function fxEvent(e) { const f = FX_OF(e); if (f) fxAdd(e.x, e.y, f[0], f[1], f[2]); evRecent.push(e); if (evRecent.length > 80) evRecent.shift(); }
+function noteEvent(e) { if (/^世界で初めて/.test(e.text || "")) { seenFirsts.push(e); if (seenFirsts.length > 10) seenFirsts.shift(); } }
+function fxPop(prevSt, st) {                                     // 集落の人口の実際の増減（大きい順に 3 つまで）
+  if (!prevSt || !st) return;
+  const old = new Map((prevSt.settlements || []).map((q) => [q.id, q.pop]));
+  const ch = (st.settlements || []).map((q) => [q, q.pop - (old.get(q.id) ?? q.pop)]).filter(([, d]) => d !== 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
+  for (const [q, d] of ch) fxAdd(q.x, q.y, "num", (d > 0 ? "+" : "") + d + "人", 2500);
+}
+function drawFx(now) {
+  for (let k = fx.length - 1; k >= 0; k--) {
+    const f = fx[k], a = (now - f.t0) / f.dur;
+    if (a >= 1) { fx.splice(k, 1); continue; }
+    const [x, y] = toS(f.x, f.y); if (x < -80 || y < -120 || x > cv.width + 80 || y > cv.height + 80) continue;
+    const fade = a < 0.15 ? a / 0.15 : 1 - Math.max(0, (a - 0.6) / 0.4);
+    ctx.globalAlpha = Math.max(0, fade);
+    if (f.kind === "pillar") { const g = ctx.createLinearGradient(x, y - 160, x, y); g.addColorStop(0, "rgba(255,240,180,0)"); g.addColorStop(1, "rgba(255,220,120,0.85)"); ctx.fillStyle = g; ctx.fillRect(x - 10, y - 160, 20, 160); }
+    else if (f.kind === "ring") { ctx.strokeStyle = "#ffe9b0"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 8 + a * 40, 0, 7); ctx.stroke(); }
+    else if (f.kind === "num") { ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016"; const yy = y - 16 - a * 30;
+      ctx.strokeText(f.text, x, yy); ctx.fillStyle = f.text.startsWith("+") ? "#9dff9d" : "#ff9a8a"; ctx.fillText(f.text, x, yy); ctx.textAlign = "start"; }
+    if (f.kind === "clash" || f.kind === "flag" || f.kind === "bulb" || f.kind === "star") { ctx.strokeStyle = f.kind === "clash" ? "#ff6b5b" : "#ffe27a"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 10 + a * 50, 0, 7); ctx.stroke(); }
+    if (f.text && f.kind !== "num") {
+      const n = f.kind === "heart" || f.kind === "spark" ? 5 : 1;
+      ctx.font = "26px sans-serif"; ctx.textAlign = "center";
+      for (let i = 0; i < n; i++) { const ang = i * 1.256 + a * 2, rr = n > 1 ? 18 + a * 30 : 0; ctx.fillText(f.text, x + Math.cos(ang) * rr, y - 26 - a * 40 + Math.sin(ang) * rr * 0.5); }
+      ctx.textAlign = "start";
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+let sea = null;                                                   // 海のきらめき（地形の画像から海のマスを拾う・1 回だけ）
+function seaPoints() {
+  if (sea || !terrain) return;
+  try { const c = document.createElement("canvas"); c.width = W; c.height = W; const g = c.getContext("2d"); g.drawImage(terrain, 0, 0, W, W);
+    const d = g.getImageData(0, 0, W, W).data, pts = [];
+    for (let k = 0; k < 4000 && pts.length < 600; k++) { const x = Math.floor(Math.random() * W), y = Math.floor(Math.random() * W), i = (y * W + x) * 4;
+      if (d[i + 2] > 110 && d[i] < 60 && d[i + 1] < 110) pts.push([x, y, Math.random() * 6.28]); }
+    sea = pts; } catch { sea = []; }
+}
+function drawScenery(now) {
+  seaPoints();
+  if (sea && view.s > baseS * 1.5) { ctx.fillStyle = "#cfeaff"; for (const [x, y, ph] of sea) { const tw = Math.sin(now / 700 + ph); if (tw < 0.85) continue;
+    const [sx, sy] = toS(x, y); if (sx < 0 || sy < 0 || sx > cv.width || sy > cv.height) continue; ctx.globalAlpha = (tw - 0.85) * 6; ctx.fillRect(sx, sy, 2, 2); } ctx.globalAlpha = 1; }
+  ctx.fillStyle = "rgba(0,0,0,0.07)";                              // 雲の影（ゆっくり流れる）
+  for (let k = 0; k < 5; k++) { const wx = ((now / 400 + k * 113) % (W + 160)) - 80, wy = (k * 97 + 40) % W; const [sx, sy] = toS(wx, wy), rr = 40 * view.s;
+    ctx.beginPath(); ctx.ellipse(sx, sy, rr, rr * 0.55, 0, 0, 7); ctx.fill(); }
+}
+// ---- ダンジョン（038-A）: 地下型は洞窟の入口、塔型は石の塔。名前と 攻略した階/全階
+function drawDungeons() {
+  for (const d of (cur && cur.dungeons) || []) {
+    const [x, y] = toS(d.x, d.y); if (x < -60 || y < -80 || x > cv.width + 60 || y > cv.height + 60) continue;
+    const u = Math.max(2, Math.min(6, view.s / 1.4)), done = d.cleared >= d.floors;
+    if (d.kind === "塔") {
+      ctx.fillStyle = "#0008"; ctx.fillRect(x - 3 * u, y + u, 6 * u, u);
+      ctx.fillStyle = done ? "#8f8a80" : "#b9b2a4"; ctx.fillRect(x - 2 * u, y - 8 * u, 4 * u, 9 * u);
+      ctx.fillStyle = "#6f6a60"; for (let k = 0; k < 3; k++) ctx.fillRect(x - 2 * u + k * 1.5 * u, y - 9 * u, u, u);   // 胸壁
+      ctx.fillStyle = done ? "#555" : "#ffd96b"; ctx.fillRect(x - 0.5 * u, y - 6 * u, u, 1.2 * u); ctx.fillRect(x - 0.5 * u, y - 3 * u, u, 1.2 * u);   // 窓
+    } else {
+      ctx.fillStyle = "#4a3d33"; ctx.beginPath(); ctx.ellipse(x, y, 4 * u, 3 * u, 0, Math.PI, 0); ctx.fill();   // 岩
+      ctx.fillStyle = "#0b0b10"; ctx.beginPath(); ctx.ellipse(x, y, 2.2 * u, 2 * u, 0, Math.PI, 0); ctx.fill();   // 入口
+      ctx.fillStyle = done ? "#777" : "#c35cff"; ctx.globalAlpha = done ? 0.5 : 0.6 + 0.4 * Math.sin(performance.now() / 400); ctx.fillRect(x - 0.4 * u, y - 1.2 * u, 0.8 * u, 0.8 * u); ctx.globalAlpha = 1;
+    }
+    if (view.s >= baseS * 1.4 || BC) {
+      const label = `${d.kind === "塔" ? "🗼" : "🕳"} ${d.name} ${d.rank}級 ${d.cleared}/${d.floors}階${done ? "・攻略済み" : ""}`;
+      ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016"; ctx.strokeText(label, x + 5 * u, y - 2 * u);
+      ctx.fillStyle = done ? "#cfcfcf" : "#e7c8ff"; ctx.fillText(label, x + 5 * u, y - 2 * u);
+    }
+  }
+}
+function drawNight(now) {                                         // 昼夜の時計と同じ位相で地図を暗く、夜は集落に灯り（演出。データは変えない）
+  if (!cur || cur.day_phase === undefined) return;
+  const age = (performance.now() - curAt) / 1000, ph = (cur.day_phase + Math.min(age, 3) / (cur.day_period_s || 120)) % 1;
+  const dark = Math.max(0, 0.5 - 0.5 * Math.cos(2 * Math.PI * ph)) * 0.42;
+  if (dark < 0.01) return;
+  ctx.fillStyle = `rgba(8,14,40,${dark})`; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.globalCompositeOperation = "lighter";
+  for (const st of cur.settlements) {
+    const [x, y] = toS(st.x, st.y); if (x < -60 || y < -60 || x > cv.width + 60 || y > cv.height + 60) continue;
+    const rad = Math.max(6, Math.sqrt(st.pop) * view.s * 0.9), g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(255,190,90,${dark * 1.4})`); g.addColorStop(1, "rgba(255,190,90,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+function drawViewerPins(now) {                                   // コメントした人: 地図の上に名前つきの目印（いつも出す）。画面の外なら端に矢印
+  const r0 = window.devicePixelRatio || 1;
+  const aw = BC ? cv.width - BC_COL * r0 : cv.width, pad = 14 * r0, top = 46 * r0, bottom = cv.height - 70 * r0;
+  const pulse = (Math.sin(now / 300) + 1) / 2;
+  ctx.font = `bold ${13 * r0}px sans-serif`; ctx.textBaseline = "middle";
+  const placed = [];
+  for (const p of cur.people) {
+    if (p.role !== "コメント") continue;
+    const [wx, wy] = lerpPos(p.id, p, "people");
+    let [x, y] = toS(wx, wy);
+    const off = x < pad || x > aw - pad || y < top || y > bottom;
+    if (off) { x = Math.max(pad, Math.min(aw - pad, x)); y = Math.max(top, Math.min(bottom, y)); }
+    ctx.beginPath(); ctx.arc(x, y, (off ? 5 : 6 + pulse * 3) * r0, 0, 7);
+    ctx.fillStyle = "#ff7ab6"; ctx.fill(); ctx.lineWidth = 2 * r0; ctx.strokeStyle = "#fff"; ctx.stroke();
+    const label = (off ? "→ " : "") + p.name;
+    const w = ctx.measureText(label).width + 10 * r0, lx = Math.min(x + 9 * r0, aw - w - 2);
+    let ly = y - 14 * r0;
+    while (placed.some((q) => lx < q[0] + q[2] && q[0] < lx + w && Math.abs(ly - q[1]) < 19 * r0)) ly -= 20 * r0;   // 名札が重ならないよう上へ
+    placed.push([lx, ly, w]);
+    if (ly < y - 15 * r0) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(lx, ly + 9 * r0); ctx.strokeStyle = "#ffd1e6"; ctx.lineWidth = 1 * r0; ctx.stroke(); }
+    ctx.fillStyle = p.id === follow ? "#ff7ab6" : "#0b1016d9"; ctx.fillRect(lx, ly - 9 * r0, w, 18 * r0);
+    ctx.fillStyle = p.id === follow ? "#0b1016" : "#ffd1e6"; ctx.fillText(label, lx + 5 * r0, ly);
+  }
+  ctx.textBaseline = "alphabetic";
+}
+const RANKS = [["age", "長寿", "歳"], ["kills", "倒した数", ""], ["kids", "子の数", "人"]];
+let rankK = 0;
+function updateRank() {                                          // コメントした人のランキング（10 秒ごとに 長寿/倒した数/子の数 × 現役/歴代 を切り替え）
+  const R = (cur && cur.viewer_rank) || {}, keys = [];
+  for (const [k, label, unit] of RANKS) for (const sc of ["now", "all"]) if ((R[`${k}_${sc}`] || []).length) keys.push([k, label, unit, sc]);
+  $("rankBox").hidden = !keys.length;
+  if (!keys.length) return;
+  const [k, label, unit, sc] = keys[rankK % keys.length];
+  $("rankTitle").textContent = `コメントした人のランキング・${label}（${sc === "now" ? "現役" : "歴代"}）`;
+  $("rank").innerHTML = R[`${k}_${sc}`].map((r) => `<div class="v${r.alive ? "" : " dead"}"><b>${r.rank}位</b> ${esc(r.name)}` +
+    `<span class="d">${r.gen >= 2 ? "（" + r.gen + "代目）" : ""}${r.alive ? "" : "・故人"}</span> ${r[k]}${unit}</div>`).join("");
+}
+// ---- 日常の行動（031-A）: 本体の記録の増減から作った行動だけ。古いものは「以前の行動」、無ければ「行動未取得」
+const ACT_FRESH = 120;                                            // 世界の時刻で 120（現実 約 2 分）より前は「以前の行動」
+function actLine(v) {
+  const a = (v.acts || []).at(-1);
+  if (!a) return "行動未取得";
+  const ago = (v.now_t ?? a.t) - a.t;
+  return `${ago > ACT_FRESH ? "以前の行動: " : "いま: "}${a.text}${a.n > 1 ? `（×${a.n}）` : ""}・${a.where || "場所不明"}`;
+}
+const actSeen = new Set(); let actPrimed = false; const actLast = {}, actWhere = {};
+const ACT_GAP_MS = 10000, MOVE_GAP_MS = 20000;                  // 移動中は場所が同じでも 20 秒に 1 回、今いる所を流す
+const actMove = {};                                         // 日常の行動は 1 人 10 秒に 1 回まで（本体が行動を記録する間隔と同じ）
+function flowActs(vs) {                                           // 新しい行動を流れる速報へ（移動だけは流さない・人ごとに 30 秒に 1 回）
+  const now = performance.now();
+  for (const v of vs) {
+    for (const a of v.acts || []) {
+      const key = `${v.id}|${a.t}|${a.text}`;
+      if (actSeen.has(key)) continue;
+      actSeen.add(key);
+      const moveOnly = (a.kinds || []).every((k) => k === "移動");
+      const newPlace = a.where !== actWhere[v.id];
+      if (!actPrimed || (moveOnly && !newPlace && now - (actMove[v.id] || 0) < MOVE_GAP_MS) || (actLast[v.id] !== undefined && now - actLast[v.id] < ACT_GAP_MS)) continue;
+      actLast[v.id] = now; actWhere[v.id] = a.where;
+      if (moveOnly) actMove[v.id] = now;
+      flowQ.push({ text: moveOnly ? (newPlace ? `${v.name}：${a.where || "どこか"}へ移動` : `${v.name}：${a.where || "どこか"}を移動中`) : `${v.name}：${a.text}（${a.where || "場所不明"}）`,
+                   color: "w", viewer: true, t: now, daily: true });
+    }
+  }
+  flowQ.sort((a, b) => (b.viewer - a.viewer) || ((a.daily ? 1 : 0) - (b.daily ? 1 : 0)));
+  while (flowQ.length > FLOW_MAX) { const k = flowQ.findLastIndex((q) => q.daily); flowQ.splice(k >= 0 ? k : flowQ.length - 1, 1); }   // あふれたら日常から捨てる
+  if (actSeen.size > 3000) actSeen.clear();
+  actPrimed = true;                                               // 読み込み直後の分は流さない（再読み込みで再通知しない）
+}
+function updateViewers() {
+  const vs = (cur && cur.viewers) || [];
+  $("viewersBox").hidden = !vs.length;
+  $("viewers").innerHTML = vs.slice(0, 8).map((v) => `<div class="v${v.alive ? "" : " dead"}"><b>${esc(v.name)}</b> <span class="d">${(v.gen || 1) >= 2 ? v.gen + "代目・" : ""}${esc(v.sp)}・${v.age} 歳</span><br>${esc(vLine(v))}` +
+    (v.alive ? `<br><span class="d">${esc(actLine(v))}</span>` : "") + `</div>`).join("");
+  if (BC) flowActs(vs.filter((v) => v.alive));
+  const c = $("vcard"), v = viewerFollow && follow ? vs.find((x) => x.id === follow) : null;
+  c.hidden = !(BC && v);
+  if (v) c.innerHTML = `<div class="t">${esc(v.name)} さん</div><div class="d">${esc(v.sp)}・${v.age} 歳・${(v.gen || 1) >= 2 ? v.gen + "代目（生まれ変わり）" : "コメントから誕生"}</div>` +
+    `<div>${esc(vLine(v))}</div><div class="d">目標: ${esc(v.goal || "—")}${v.goal_met ? "（かなえた）" : ""}${v.kills ? `・倒した数 ${v.kills}` : ""}</div>` +
+    (v.last ? `<div class="d">最近の出来事: ${esc(v.last)}</div>` : "") +
+    `<div class="d">${(v.acts || []).slice(-3).reverse().map((a) => esc(a.text + (a.n > 1 ? `（×${a.n}）` : "") + "・" + (a.where || ""))).join("<br>") || "行動未取得"}</div>`;
+}
+async function pollSong() {                                     // BGM のクレジット（CC BY 4.0）
+  const g = await getJSON("/data/song.json");
+  $("song").textContent = g && g.title ? `♪ ${g.title} / Kevin MacLeod (CC BY 4.0)` : "";
 }
 async function pollLayers() { const l = await getJSON("/data/layers.json"); if (l) { layers = l; drawLayer(); } }
 async function pollEvents() {
@@ -152,15 +1128,65 @@ async function pollEvents() {
   for (const e of r.events) {
     if (seen.has(e.eseq)) continue;                         // 再接続・期の切替でも重複しない（通し番号）
     seen.add(e.eseq);
-    if (e.level >= 2) { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }
+    if (e.level >= 2 || gradeOf(e) === "A") { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }   // 珍しいもの（A 以上）も（013 B）
     const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
+    if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
+    noteEvent(e);                                                                                   // 世界初は読み込み直後の過去の分も拾う（043-C）
+    noteCause(e);                                                                                   // 因果のつながりの手がかり（013 B）
+    if (evLoaded && recent) newsPush(e);                                                            // NEWS のテロップ（017）
+    if (evLoaded && recent) { flowPush(e); if (BC) fxEvent(e); }                                                             // 流れる速報（読み込み直後の古い事件は出さない）
+    if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "パーティー", "ダンジョン戦闘"].includes(e.type)) {
+      cardPush(e);                                                                                    // 大きなカード
+      if (e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + EVENT_CAM_MS; }
+      if (e.type === "参戦" && e.alive !== false && cur) { follow = String(e.person); viewerFollow = true; }
+      if (e.type === "訃報" && follow === String(e.person)) { follow = null; viewerFollow = false; }
+    }
+    if (evLoaded && recent && cur && e.person !== undefined && ((e.type === "出生" && e.name_source === "コメント") || e.type === "コメント")) {
+      follow = String(e.person).startsWith("S") ? String(e.person) : `S${cur.season}-P${e.person}`; viewerFollow = true; target = null;                    // コメントした人を追う（次のコメントまで）
+      banner(e.type === "出生" ? ((e.gen || 1) >= 2 ? `「${e.name}」さんが生まれ変わった！（${e.gen}代目）` : `「${e.name}」さんが富士山に生まれた！`) : `「${e.name}」さんを追いかけます`);
+    }
     if (e.level >= 3 && evLoaded && recent) {
       banner(e.text);                                       // 速報（転生速報・世界初など）
-      if ($("tAuto").checked && e.x !== undefined) { target = { x: e.x, y: e.y }; targetUntil = performance.now() + 12000; }   // 自動切替
+      if ($("tAuto").checked && e.x !== undefined) { target = { x: e.x, y: e.y, label: e.text.slice(0, 30) }; targetUntil = performance.now() + EVENT_CAM_MS; }   // 自動切替
+    }
+    if (evLoaded && recent && BIG_EVENT.test(e.text || "") && $("tAuto").checked && e.x !== undefined && !camNow) {   // 大きな事件（MUSE_TASK:009）: 場所へ寄って数秒で戻る
+      target = { x: e.x, y: e.y, label: e.text.slice(0, 30), z: ZOOM.big }; targetUntil = performance.now() + EVENT_CAM_MS;
     }
   }
   evLoaded = true;
-  $("ticker").innerHTML = ticker.map((e) => `<div class="e l${e.level}"><span class="tag">${esc(e.type)}</span>${esc(e.text)}</div>`).join("");
+  $("ticker").innerHTML = ticker.map((e) => { const g = gradeOf(e), hm = himariWord(e), ln = linkOf(e);
+    return `<div class="e l${e.level} g${g}"><span class="tag">${esc(e.type)}</span>${esc(e.text)}${ln ? `<span class="ln">${esc(ln)}</span>` : ""}${hm ? `<span class="hm">${esc(hm)}</span>` : ""}</div>`; }).join("");
+}
+// ---- 行動履歴（013 B）: 珍しさの格付け（演出家と同じ）・因果のつながり・ひまりの言葉（事実の文とは色と書体を分ける）
+const RX_S = /宣戦|戦争が始まった|が建国された|完全に攻略された|英雄.*亡くな|滅亡|噴火|大災害|津波|疫病|飢饉|終焉/, RX_A = /英雄と認められた|世界で初めて/;
+function gradeOf(e) {
+  if (RX_S.test(e.text || "") || (e.level || 1) >= 3) return "S";
+  if (RX_A.test(e.text || "") || ["結婚", "出産", "訃報", "昇進", "参戦"].includes(e.type) || (e.type === "出生" && e.name_source === "コメント")) return "A";
+  if (["国家", "技術", "ダンジョン", "パーティー", "ダンジョン戦闘", "伝説", "宗教", "海", "地下", "就職", "転職"].includes(e.type)) return "B";
+  return "C";
+}
+const HM_WORDS = [[/子ども.*生まれ/, ["🌱 命が植えられたよ", "👶 新しい命！", "🌱 命がひとつ増えたね"]], [/結婚/, ["💍 ふたりの世界のはじまり", "💍 二人で守る世界ができたね"]],
+  [/宣戦|攻め/, ["⚔ けんかがはじまっちゃった…", "🚩 戦いの旗があがった…"]], [/講和|不可侵|停戦/, ["🤝 もうけんかしないの指切り"]], [/建国/, ["🚩 「わたしたちはここにいるよ」の旗"]],
+  [/亡くな|戦死/, ["🕯 お別れ…"]], [/村になった|町になった/, ["🏘 集落がすこし大きくなったよ"]], [/世界で初めて/, ["💡 世界ではじめて！"]], [/英雄と認められた/, ["⭐ みんなの希望の星"]],
+  [/完全に攻略/, ["🏆 いちばん奥までたどり着いた！"]], [/指導者/, ["👑 新しいリーダー"]]];
+const hmK = {};
+function himariWord(e) {                                             // 同じ種類でも言い回しを順に変える（ひまりの解釈。事実の文の前に別の色で）
+  for (const [rx, words] of HM_WORDS) if (rx.test(e.text || "")) { if (e._hm === undefined) { hmK[rx] = ((hmK[rx] ?? -1) + 1) % words.length; e._hm = words[hmK[rx]]; } return e._hm; }
+  return null;
+}
+const causeMap = { war: {}, marry: {}, dg: {} };
+function noteCause(e) {                                              // 因果の手がかり（実際の事件の世界の時刻だけ）
+  const tx = e.text || "", nats = tx.match(/[ァ-ヴー]{1,8}国/g) || [];
+  if (/宣戦/.test(tx) && nats.length >= 2) causeMap.war[[nats[0], nats[1]].sort().join("|")] = e.t;
+  const m = tx.match(/「(.+?)」さんが.+?と結婚した|^(.+?)と(.+?)が結婚した/); if (e.type === "結婚" && m) for (const n of [m[1], m[2], m[3]].filter(Boolean)) causeMap.marry[n] = e.t;
+  const d = tx.match(/^(.+?)が.+?にできた/); if (e.type === "ダンジョン" && d) causeMap.dg[d[1]] = e.t;
+}
+function linkOf(e) {
+  const tx = e.text || "", nats = tx.match(/[ァ-ヴー]{1,8}国/g) || [], yr = (t) => Math.max(1, Math.round((e.t - t) / 360));
+  if (/講和|属国/.test(tx) && nats.length >= 2) { const t = causeMap.war[[nats[0], nats[1]].sort().join("|")]; if (t !== undefined && t < e.t) return `（${yr(t)}年続いた戦争の終わり）`; }
+  const c = tx.match(/「(.+?)」さんに子ども/); if (c && causeMap.marry[c[1]] !== undefined && causeMap.marry[c[1]] < e.t) return `（結婚から${yr(causeMap.marry[c[1]])}年）`;
+  const g = tx.match(/^(.+?)が.+?に完全に攻略された/); if (g && causeMap.dg[g[1]] !== undefined) return `（できてから${yr(causeMap.dg[g[1]])}年）`;
+  return null;
 }
 let bannerT = 0;
 function banner(t) { const b = $("banner"); b.textContent = t; b.style.display = "block"; clearTimeout(bannerT); bannerT = setTimeout(() => (b.style.display = "none"), 6000); }
@@ -173,7 +1199,7 @@ function updateBar() {
   ph.className = "phase" + (cur.phase === "平時" ? "" : " end");
 }
 function updatePeople() {
-  const ppl = cur.people.slice(0, 14);
+  const ppl = cur.people.filter((p) => p.role || p.hero || (p.titles && p.titles.length)).slice(0, 14);   // 注目の人物だけ（一般の住民は除く）
   $("people").innerHTML = ppl.length ? ppl.map((p) => `<div class="who" data-id="${p.id}">${p.hero ? "★ " : ""}${esc(p.name || p.id)}<span class="role">${esc(p.role || "")}${p.titles && p.titles.length ? "・" + esc(p.titles.join("・")) : ""}</span></div>`).join("") : '<div class="k">まだいない</div>';
   for (const d of document.querySelectorAll(".who")) d.onclick = () => { follow = d.dataset.id; showCard(); };
   showCard();
@@ -238,19 +1264,188 @@ function lerpPos(id, b, key) {
   const k = Math.min(1, (performance.now() - curAt) / 10000);
   return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k];
 }
-let frames = 0, fpsAt = performance.now(), autoPick = 0;
+let frames = 0, fpsAt = performance.now(), autoPick = 0, lastCam = "";
+// ---- 自動カメラ（GPT_TASK:033-1）: 全体 → 集落 → 参加者 → 人物 → 全体 を 15〜30 秒ごと。事件・参加者の追跡が割り込む。実際の位置だけを映す
+const SHOT_S = 20000, ZOOM = { all: 1, settle: 3.5, viewer: 5, person: 4.5, event: 4, big: 3 };
+const EVENT_CAM_MS = 8000;                                         // 事件の場所に寄っている時間（数秒で巡回に戻る。12/21 MUSE_TASK:009 で 12 → 8 秒）
+const BIG_EVENT = /宣戦|戦争が始まった|が建国された|完全に攻略された|英雄と認められた|英雄.*亡くな/;   // 寄る大きな事件（実際の事件の文だけ）
+let shot = null, shotK = 0, camLabel = "";
+// ---- 人生密着（043-A）: 参加者・英雄から 1 人を 3 分ごとに 45 秒追い、前回からの実際の変化を出す（participants.json・state の実データだけ）
+const LIFE_EVERY = 180000, LIFE_S = 45000, lifeSnap = {}, lifeDead = []; let lifeAt = performance.now() - 120000, lifeK = 0, lifeParts = null, lifeCard = null;
+async function pollLife() {
+  const d = await getJSON("/data/participants.json"); if (!d || !d.people) return;
+  if (lifeParts) for (const r of d.people) {                      // 追っていた人が亡くなった → 生涯を振り返る（1 回だけ）
+    const was = lifeParts.find((q) => q.id === r.id);
+    if (was && was.alive && !r.alive && lifeSnap[r.id]) lifeDead.push(r);
+  }
+  lifeParts = d.people;
+}
+function lifeFacts(id) {                                         // 今の実際の状態（参加者は詳しく、英雄は state の範囲で）
+  const p = cur.people.find((q) => q.id === id), r = (lifeParts || []).find((q) => q.id === id && q.alive);
+  if (!p) return null;
+  const kids = r && Array.isArray(r.children) ? r.children.length : null;
+  return { name: p.name, age: Math.floor(p.age || 0), sp: p.sp, job: r ? r.job : null, where: r ? r.settlement : null,
+    spouse: r && r.spouse ? r.spouse.name : null, kids, kills: p.kills || 0, titles: (p.titles || []).length, gen: r ? r.gen : null,
+    goal: r && r.goal && !r.goal_met ? r.goal : null, act: p.act, desc: r && r.lineage ? r.lineage.descendants : null };
+}
+function lifeDiff(a, b) {                                        // 前回 → 今回の変化（変わった項目だけ）
+  const out = [];
+  if (b.age > a.age) out.push(`${b.age - a.age}歳 年を取った`);
+  if (a.job !== b.job && b.job) out.push(`仕事 ${a.job || "なし"} → ${b.job}`);
+  if (a.where !== b.where && b.where) out.push(`${b.where}へ移った`);
+  if (!a.spouse && b.spouse) out.push(`${b.spouse}と結婚した`);
+  if (b.kids !== null && a.kids !== null && b.kids > a.kids) out.push(`子ども +${b.kids - a.kids}`);
+  if (b.kills > a.kills) out.push(`魔物を ${b.kills - a.kills} 体倒した`);
+  if (b.titles > a.titles) out.push(`称号 +${b.titles - a.titles}`);
+  return out;
+}
+let spot = null;
+async function pollSpot() {                                        // 注目人物（016）: 切り替わったらすぐ密着に入る
+  const d = await getJSON("/data/spotlight.json"); if (!d || !d.id) return;
+  const changed = !spot || spot.id !== d.id || spot.since !== d.since && d.why;
+  spot = d;
+  const el = $("spot");
+  el.innerHTML = `<span class="k">🎯 注目</span>${esc(d.name)}${d.gen ? `（${d.gen}代目）` : ""}${d.goal ? `・目標: ${esc(d.goal)}${d.goal_met ? "（達成）" : ""}` : ""}`;
+  el.hidden = !d.alive;
+  if (changed && d.alive) { lifeAt = -1e9; if (shot && shot.kind !== "life") shot = null; }
+}
+function lifeShot(now) {
+  if (!BC || !cur || now - lifeAt < LIFE_EVERY) return null;
+  if (lifeDead.length) {                                         // 亡くなった人の振り返り（映す場所は世界の全体）
+    const r = lifeDead.shift(); lifeAt = now;
+    lifeCard = ["🕯 人生密着・生涯の振り返り", `${r.name} さん（${r.gen}代目）`, `享年 ${Math.floor(r.age)}・${r.cause || "死去"}<br>仕事 ${r.job || "なし"}・子ども ${(r.children || []).length} 人${r.kills ? "・魔物 " + r.kills + " 体" : ""}`];
+    setTimeout(storyTick, 50);
+    return { kind: "life", x: null, y: null, z: ZOOM.all, until: now + 20000, label: `${r.name} さんの生涯` };
+  }
+  let ids = [...new Set([...(lifeParts || []).filter((r) => r.alive).map((r) => r.id), ...cur.people.filter((p) => p.hero || (p.titles || []).length).map((p) => p.id)])]
+    .filter((id) => cur.people.some((p) => p.id === id));
+  if (spot && spot.alive && cur.people.some((p) => p.id === spot.id)) { ids = [spot.id]; lifeK = 0; }   // 注目人物（016）がいればその人を追う
+  if (!ids.length) return null;
+  const id = ids[lifeK++ % ids.length], f = lifeFacts(id); if (!f) return null;
+  const prev = lifeSnap[id], ch = prev ? lifeDiff(prev, f) : null;
+  lifeSnap[id] = f; lifeAt = now;
+  const now_ = [f.job, f.where, f.spouse ? `${f.spouse}と夫婦` : null, f.kids ? `子ども ${f.kids} 人` : null, f.desc && f.desc > (f.kids || 0) ? `子孫 ${f.desc} 人` : null, f.act].filter(Boolean).join("・");
+  lifeCard = ["🎥 人生密着", `${f.name} さん${f.gen ? `（${f.gen}代目）` : ""}・${f.sp}・${f.age}歳`,
+    esc(now_ || "暮らしている") + "<br>" + (ch === null ? "はじめての密着" : ch.length ? "前回から: " + esc(ch.join("・")) : "前回から大きな変化なし") + (f.goal ? `<br>目標: ${esc(f.goal)}` : "")];
+  setTimeout(storyTick, 50);
+  return { kind: "life", id, z: ZOOM.viewer, until: now + LIFE_S, label: `${f.name} さんに人生密着中` };
+}
+function nextShot(now) {
+  const order = ["all", "settle", "viewer", "dungeon", "person", "settle", "viewer"];
+  for (let k = 0; k < order.length; k++) {
+    const kind = order[(shotK + k) % order.length];
+    if (kind === "all") { shotK += k + 1; return { kind, x: null, y: null, z: ZOOM.all, until: now + 15000, label: "世界の全体" }; }
+    if (kind === "settle" && cur.settlements.length) {
+      const sts = cur.settlements.slice().sort((a, b) => b.pop - a.pop).slice(0, 8), st = sts[Math.floor(Math.random() * sts.length)];
+      const recentHere = evRecent.slice().reverse().find((e) => e.x !== undefined && Math.hypot(e.x - st.x, e.y - st.y) < 12 && e.type !== "出生");
+      shotK += k + 1; return { kind, x: st.x, y: st.y, z: ZOOM.settle, until: now + SHOT_S, label: `${st.name}（${st.pop}人）` + (recentHere ? `・最近: ${recentHere.text.slice(0, 24)}` : "・平穏な暮らし") };
+    }
+    if (kind === "viewer") {
+      const vs = cur.people.filter((p) => p.role === "コメント");
+      if (vs.length) { const p = vs[Math.floor(Math.random() * vs.length)]; shotK += k + 1; return { kind, id: p.id, z: ZOOM.viewer, until: now + 25000, label: `${p.name} さん（コメント参加者）` }; }
+    }
+    if (kind === "dungeon" && (cur.dungeons || []).some((d) => d.alive)) {
+      const ds = cur.dungeons.filter((d) => d.alive), d = ds[Math.floor(Math.random() * ds.length)];
+      shotK += k + 1; return { kind, x: d.x, y: d.y, z: ZOOM.settle, until: now + SHOT_S, label: `${d.name}（${d.kind}・${d.rank}級・${d.cleared}/${d.floors}階）` };
+    }
+    if (kind === "person" && cur.people.length) {
+      const p = cur.people[Math.floor(Math.random() * cur.people.length)];
+      shotK += k + 1; return { kind, id: p.id, z: ZOOM.person, until: now + SHOT_S, label: `${p.name}${p.role ? "（" + p.role + "）" : ""}` };
+    }
+  }
+  shotK++; return { kind: "all", z: 1, until: now + 15000, label: "世界の全体" };
+}
+// ---- 視聴者の観戦の依頼（042）: camera.json の新しい依頼を待ち行列へ（最大 5・同じ対象はまとめる・60 秒で捨てる）。1 件 18 秒
+const camQ = [], camSeen = new Set(); let camNow = null, camPrimed = false;
+async function pollCamera() {
+  const d = await getJSON("/data/camera.json");
+  for (const r of (d && d.reqs) || []) {
+    if (camSeen.has(r.id)) continue;
+    camSeen.add(r.id);
+    if (!r.ok || Date.now() / 1000 - r.wall > 60) continue;           // 60 秒より古い依頼・見つからない依頼は映さない（読み込み直しても 60 秒以内なら映す）
+    const same = camQ.find((q) => q.label === r.label);
+    if (same) { same.names.push(r.name); continue; }
+    if (camQ.length < 5) camQ.push({ ...r, names: [r.name], at: performance.now() });
+  }
+  camPrimed = true;
+}
+function camShot(now, busy) {                                    // busy: 事件を映している最中（6 秒までは待つ・それより長くは待たせない）
+  if (camNow && now < camNow.until) return camNow;                 // 映している間は 18 秒固定（上書きしない）
+  camNow = null;
+  while (camQ.length && now - camQ[0].at > 60000) camQ.shift();
+  if (!camQ.length || (busy && now - camQ[0].at < 6000)) return null;
+  const r = camQ.shift();
+  camNow = { ...r, until: now + 18000, started: now };
+  camLog.push({ id: r.id, label: r.label, waited_s: Math.round((now - r.at) / 1000), wall: Date.now() / 1000 }); if (camLog.length > 20) camLog.shift();
+  return camNow;
+}
+const camLog = [];                                                 // 映し始めた記録（確認用）
+function director(now) {                                           // 注目の位置と寄り方を返す（優先: 参加者の追跡 > 事件 > 視聴者の依頼 > 通常の巡回）
+  {
+    const c = camShot(now, !!(target && now < targetUntil));
+    if (c) {
+      camLabel = c.vote ? `🗳 投票の結果：${c.label}` : `📺 視聴者リクエスト：${c.label}（${c.names.slice(0, 2).join("・")}さん）`;
+      if (c.kind === "all") return [null, ZOOM.all];
+      if (c.kind === "person") { const p = cur.people.find((q) => q.id === c.person); if (p) return [lerpPos(p.id, p, "people"), ZOOM.viewer]; }
+      return [[c.x, c.y], ZOOM.settle];
+    }
+  }
+  if (follow && viewerFollow) { const p = cur.people.find((q) => q.id === follow); if (p) { camLabel = `${p.name} さんを追跡中`; return [lerpPos(p.id, p, "people"), ZOOM.viewer]; } }
+  if (target && now < targetUntil) { camLabel = target.label || "事件の現場"; return [[target.x, target.y], target.z || ZOOM.event]; }
+  if (!shot || now > shot.until) shot = lifeShot(now) || nextShot(now);
+  camLabel = shot.label;
+  if (shot.id) { const p = cur.people.find((q) => q.id === shot.id); if (!p) { shot = null; return [null, 1]; } return [lerpPos(p.id, p, "people"), shot.z]; }
+  return [shot.x === null ? null : [shot.x, shot.y], shot.z];
+}
+const natHue = (id) => (((Number(String(id).split("-N")[1]) + 7) * 137.508) % 360);   // 勢力の色（集落の印・sim/png.py と同じ式）
+function drawNationNames() {                                       // 国の集落の人口の重心に、その国の色で国名
+  const acc = {};
+  for (const st of cur.settlements) {
+    if (!st.nation) continue;
+    const a = acc[st.nation] || (acc[st.nation] = { x: 0, y: 0, w: 0 });
+    const w = Math.max(1, st.pop); a.x += st.x * w; a.y += st.y * w; a.w += w;
+  }
+  const names = Object.fromEntries(stats.nations.map((n) => [n.id, n.name]));
+  const fs = Math.round(Math.max(15, Math.min(26, 12 + view.s * 1.2)));
+  ctx.font = `900 ${fs}px sans-serif`; ctx.textAlign = "center"; ctx.lineJoin = "round";
+  for (const [id, a] of Object.entries(acc)) {
+    if (!names[id] || !a.w) continue;
+    const [x, y] = toS(a.x / a.w, a.y / a.w - 2.5);
+    if (x < -60 || y < -30 || x > cv.width + 60 || y > cv.height + 30) continue;
+    ctx.lineWidth = 5; ctx.strokeStyle = "#0b1016e6"; ctx.strokeText(names[id], x, y);
+    ctx.fillStyle = `hsl(${natHue(id)},85%,72%)`; ctx.fillText(names[id], x, y);
+  }
+  ctx.textAlign = "start";
+}
+let lastDraw = 0;
+const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
-  frames++; drawn++;
   const now = performance.now();
+  if (BC && now - lastDraw < (VT ? 40 : 32)) { requestAnimationFrame(frame); return; }   // 横 30fps・縦 24fps（送出と同じ）    // 配信用は 30fps（録画・送出と同じ。負荷を半分に）
+  lastDraw = now;
+  frames++; drawn++;
   if (now - fpsAt > 1000) { $("fps").textContent = `${frames} fps`; frames = 0; fpsAt = now; }
   ctx.fillStyle = "#0b1016"; ctx.fillRect(0, 0, cv.width, cv.height);
-  let focus = null;
-  if (follow && cur) { const p = cur.people.find((q) => q.id === follow); if (p) focus = lerpPos(p.id, p, "people"); }
+  let focus = null, wantZ = 1;
+  if (BC && cur && $("tAuto").checked) { [focus, wantZ] = director(now); }
+  else if (follow && cur) { const p = cur.people.find((q) => q.id === follow); if (p) focus = lerpPos(p.id, p, "people"); }
   else if (target && now < targetUntil) focus = [target.x, target.y];
   else if ($("tAuto").checked && cur && cur.people.length && now - autoPick > 30000) {   // 何もない時は注目の人物を順に映す
     autoPick = now; const p = cur.people[Math.floor(Math.random() * cur.people.length)]; target = { x: p.x, y: p.y }; targetUntil = now + 15000;
   }
-  if (focus) { const tx = focus[0] - cv.width / view.s / 2, ty = focus[1] - cv.height / view.s / 2; view.x += (tx - view.x) * 0.05; view.y += (ty - view.y) * 0.05; }
+  if (BC) {                                                        // 配信用: 追っている間は寄り、終わったら元の大きさへ
+    const want = baseS * wantZ;
+    if (Math.abs(view.s - want) > 1e-3) {
+      const r0 = window.devicePixelRatio || 1, aw0 = cv.width - BC_COL * r0;
+      const cx = view.x + aw0 / view.s / 2, cy = view.y + cv.height / view.s / 2;
+      view.s += (want - view.s) * (camNow ? 0.06 : 0.02);               // ゆっくり寄る・引く（依頼の時は速く）
+      view.x = cx - aw0 / view.s / 2; view.y = cy - cv.height / view.s / 2;
+    }
+    if (viewerFollow && follow && !(cur.people || []).some((q) => q.id === follow)) { follow = null; viewerFollow = false; }   // 亡くなった・載っていない
+  }
+  if (!focus && BC && cur && $("tAuto").checked) focus = [W / 2, W / 2];                     // 全体: 地図の真ん中
+  if (focus) { const r = window.devicePixelRatio || 1, aw = BC ? cv.width : cv.width;      // 配信用は画面の真ん中に（縦型＝中央の切り抜きでも映る）
+    const tx = focus[0] - aw / view.s / 2, ty = focus[1] - cv.height / view.s / 2; const k = camNow ? 0.09 : 0.03; view.x += (tx - view.x) * k; view.y += (ty - view.y) * k; }   // 視聴者の依頼は速く寄る
   ctx.imageSmoothingEnabled = false;
   const [ox, oy] = toS(0, 0), sz = W * view.s;
   if (terrain) ctx.drawImage(terrain, ox, oy, sz, sz);
@@ -258,6 +1453,7 @@ function frame() {
   if (cur && $("tDens").checked) { ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.85; ctx.drawImage(dens, ox, oy, sz, sz); ctx.globalAlpha = 1; }
   if (layers && ($("tMana").checked || $("tRes").checked)) { ctx.imageSmoothingEnabled = true; ctx.drawImage(lay, ox, oy, sz, sz); }
   if (!cur) { requestAnimationFrame(frame); return; }
+  if (BC) { drawScenery(now); drawNight(now); }                    // 景色と夜（人・集落の印はその上に描く）
   const inView = (x, y) => { const [sx, sy] = toS(x, y); return sx > -40 && sy > -40 && sx < cv.width + 40 && sy < cv.height + 40; };
   const r = Math.max(1.5, view.s * 0.9);
   if (stats && $("tRoad").checked) {
@@ -269,22 +1465,34 @@ function frame() {
   if (layers && $("tRes").checked) for (const o of (layers.ores || [])) { if (!inView(o.x, o.y)) continue; const [x, y] = toS(o.x, o.y); ctx.fillStyle = o.deep ? "#8a6d3b" : "#e0b050"; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
   for (const st of cur.settlements) {
     if (!inView(st.x, st.y)) continue;
-    const [x, y] = toS(st.x, st.y), rad = Math.max(2, Math.sqrt(st.pop) * view.s * 0.35);
-    ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = st.nation ? "#fff3" : "#fff2"; ctx.fill();
+    const [x, y] = toS(st.x, st.y), rad = Math.min(BC ? 12 : 1e9, Math.max(2, Math.sqrt(st.pop) * view.s * 0.35));   // 寄っても人を隠さない大きさまで
+    const hk = st.nation ? Number(String(st.nation).split("-N")[1]) + 7 : Number(String(st.id).split("-ST")[1]);   // 勢力の色（sim/png.py と同じ式）
+    ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fillStyle = `hsla(${(hk * 137.508) % 360},75%,58%,0.85)`; ctx.fill();
     ctx.lineWidth = 1.5; ctx.strokeStyle = st.ug ? "#b48cff" : st.port ? "#4fb3e8" : "#f2f2f2"; ctx.stroke();
     if (st.pop >= 40 / Math.max(0.5, view.s / 2)) {                // 拡大するほど小さい集落の名前も出す（LOD）
       ctx.font = `${Math.max(11, Math.min(16, 9 + view.s * 1.5))}px sans-serif`; ctx.fillStyle = "#fff"; ctx.shadowColor = "#000"; ctx.shadowBlur = 3;
       ctx.fillText(st.name, x + rad + 3, y + 4); ctx.shadowBlur = 0;
     }
   }
+  if (BC && stats && stats.nations) drawNationNames();                    // 国名（013: どこがどこの国か分かるように）
   if (layers && $("tRel").checked) for (const g of (layers.religion || [])) { if (!inView(g.x, g.y)) continue; const [x, y] = toS(g.x, g.y); ctx.fillStyle = "#ffe08a"; ctx.font = "11px sans-serif"; ctx.fillText(`✦${g.god}`, x - 10, y - 8); }
   if ($("tShip").checked) { ctx.fillStyle = "#4fb3e8"; for (const sh of cur.ships) { const [wx, wy] = lerpPos(sh.id, sh, "ships"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy); ctx.beginPath(); ctx.moveTo(x, y - r * 2); ctx.lineTo(x + r * 1.5, y + r); ctx.lineTo(x - r * 1.5, y + r); ctx.fill(); } }
   if ($("tMon").checked) for (const m of cur.monsters) { if (!inView(m.x, m.y)) continue; const [x, y] = toS(m.x, m.y); ctx.fillStyle = m.kind === "ドラゴン" ? "#ff3b3b" : m.kind === "大海蛇" ? "#2ec4b6" : "#ff9f6b"; ctx.fillRect(x - r / 2, y - r / 2, r, r); }
+  const close = BC && view.s >= baseS * SPRITE_Z, mid = BC && !close && view.s >= baseS * ICON_Z;
+  let spriteBudget = SPRITE_MAX, iconBudget = ICON_MAX;
+  bubbleBudget = 30;                       // 寄った時は人をドット絵で（引きは点のまま）
   for (const p of cur.people) {
     const [wx, wy] = lerpPos(p.id, p, "people"); if (!inView(wx, wy)) continue; const [x, y] = toS(wx, wy);
+    if (close) { if (spriteBudget-- > 0 || p.role || p.hero) drawSprite(p, x, y, wx, wy, now); continue; }
+    if (BC && mid && !p.role && !p.hero && iconBudget-- > 0) { ctx.fillStyle = "#9fd3ff"; ctx.fillRect(x - 1.5, y - 1.5, 3, 3); drawIcon(p, x, y, now); continue; }   // 中くらいの寄り: 点と行動のアイコン
+    if (BC && !p.role && !p.hero) continue;                        // 引きの画面では一般の住民は描かない（点が多すぎる）
     ctx.beginPath(); ctx.arc(x, y, r * 1.2, 0, 7); ctx.fillStyle = p.id === follow ? "#fff" : p.hero ? "#f2c14e" : "#9fd3ff"; ctx.fill();
     if ((view.s >= 3 || p.id === follow) && p.name) { ctx.font = "11px sans-serif"; ctx.fillStyle = "#fff"; ctx.fillText(p.name, x + 5, y - 4); }
   }
+  if (BC) { const t = camLabel ? (camLabel.startsWith("📺") ? camLabel : "🎥 " + camLabel) : ""; if (t !== lastCam) { $("cam").textContent = t; lastCam = t; } }
+  drawDungeons();
+  if (BC) drawFx(now);
+  drawViewerPins(now);
   if ($("tBattle").checked) {
     const blink = (Math.sin(now / 200) + 1) / 2;
     for (const b of cur.battles) { if (!inView(b.x, b.y)) continue; const [x, y] = toS(b.x, b.y); ctx.beginPath(); ctx.arc(x, y, 6 + blink * 8, 0, 7); ctx.strokeStyle = `rgba(255,107,91,${0.4 + blink * 0.6})`; ctx.lineWidth = 2; ctx.stroke(); }
@@ -304,7 +1512,8 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
 (async () => {
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
-  setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(pollTalk, 2000);
+  setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); pollSpot(); setInterval(pollSpot, 5000); setInterval(newsTick, 300); if (!VT) { vtTick(); setInterval(vtTick, 5000); } if (VT) { $("invite").innerHTML = "💬 コメントすると<br>あなたの名前の人が誕生！<small>① コメント → ② 富士山で誕生 → ③ 死んだら再コメントで転生</small>"; vtTick(); setInterval(vtTick, 5000); } setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
   requestAnimationFrame(frame);
 })();
 </script>
