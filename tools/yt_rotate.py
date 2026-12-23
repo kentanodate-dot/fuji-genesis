@@ -148,6 +148,22 @@ def prepare(n: int, every_h: float, first_iso: str):
         log(f"事前に Part{part:02d} の枠を作った {b['id']}（予定 {when}・サムネイル {'あり' if thumb else 'なし'}）")
 
 
+NEXT_AFTER_H = 11.5                      # 次の切替まで（YouTube の 12 時間の上限の前・12/23 プロデューサー「切り替え忘れないで」）
+
+
+def schedule_next(hours: float | None = None):
+    """切替が終わったら、次の切替を自動で予約する（systemd のユーザーのタイマー。前の自動予約は置き換える）。"""
+    when = dt.datetime.now() + dt.timedelta(hours=NEXT_AFTER_H if hours is None else hours)
+    unit = f"fuji-yt-rotate-auto-{when.strftime('%m%d%H%M')}"
+    timers = subprocess.run(["systemctl", "--user", "list-timers", "--all", "--plain", "--no-legend"], capture_output=True, text=True).stdout
+    for name in {w for w in timers.split() if w.startswith("fuji-yt-rotate-auto-") and w.endswith(".timer")}:
+        subprocess.run(["systemctl", "--user", "stop", name], capture_output=True)   # 前の自動予約（まだ来ていない分）は置き換える
+    r = subprocess.run(["systemd-run", "--user", f"--unit={unit}", f"--on-calendar={when.strftime('%Y-%m-%d %H:%M:%S')}",
+                        "--timer-property=AccuracySec=1s", f"--working-directory={ROOT}", "-E", f"PYTHONPATH={ROOT}",
+                        str(ROOT / ".venv/bin/python"), "-m", "tools.yt_rotate"], capture_output=True, text=True)
+    log(f"次の切替を自動で予約した: {when.strftime('%m/%d %H:%M')}" if r.returncode == 0 else f"次の切替の自動予約に失敗: {r.stderr.strip()[:200]}")
+
+
 def main():
     parts = json.loads(PARTS.read_text(encoding="utf-8")) if PARTS.exists() else {"parts": []}
     if not parts["parts"]:                                       # 最初の枠（12/18 19:36 開始・創世 0 年から）
@@ -210,6 +226,7 @@ def main():
     from tools import broadcast_archive
     broadcast_archive.write()                                    # 博物館の放送の記録を作り直す（GPT_TASK:030）
     log(f"博物館の放送の記録を更新した（Part{cur['part']:02d}）")
+    schedule_next()
 
 
 if __name__ == "__main__":
@@ -217,4 +234,9 @@ if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "--prepare":       # 例: --prepare 4 11.75 2026-12-21T22:10:00+09:00
         prepare(int(sys.argv[2]), float(sys.argv[3]), sys.argv[4])
     else:
-        main()
+        try:
+            main()
+        except BaseException as ex:                              # 切替に失敗: 15 分後にやり直す予約を入れて、予約が途切れないようにする
+            log(f"切替に失敗（{type(ex).__name__}: {str(ex)[:150]}）→ 15 分後にやり直す")
+            schedule_next(0.25)
+            raise
