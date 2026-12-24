@@ -119,8 +119,10 @@
   #now .lane span.gS { color:#ffd96b; }
   body.bc:not(.vt) #ticker { right:auto; width:400px; padding-right:8px; }                         /* 帯にかからない（x 0〜430） */
   body.bc:not(.vt) #dayclock { left:auto; right:25px; }                                             /* 帯の外（右下の空いた所） */
-  body.bc:not(.vt) #flow { top:266px; }
-  body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; top:54%; }   /* NEWS と注目の行（y 190〜256）に重ねない */
+  body.bc:not(.vt) #flow { top:266px; width:430px; }   /* 流れる速報は中央の帯（x=437〜843）の左だけ（12/25 帯の表示と重なっていた） */
+  body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; top:60%; }   /* NEWS と注目の行（y 190〜256）・速報の帯に重ねない */
+  body.bc:not(.vt) #banner { top:296px; left:640px; max-width:560px; font-size:19px; padding:8px 16px; z-index:5; }   /* 速報の帯は NEWS の下（12/25 重なっていた） */
+  body.bc.vt #banner { top:340px; max-width:680px; }
   body.bc:not(.vt) #invite { width:372px; }                                                         /* 枠を含めて帯（405px）に収める */
   /* 縦型（MUSE_TASK:003・?vertical=1・720x1280）: 情報を絞り、文字を大きく */
   body.bc.vt .bar { font-size:20px; padding:12px 18px; } body.bc.vt .bar h1 { font-size:28px; }
