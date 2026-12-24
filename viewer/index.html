@@ -120,7 +120,7 @@
   body.bc:not(.vt) #ticker { right:auto; width:400px; padding-right:8px; }                         /* 帯にかからない（x 0〜430） */
   body.bc:not(.vt) #dayclock { left:auto; right:25px; }                                             /* 帯の外（右下の空いた所） */
   body.bc:not(.vt) #flow { top:266px; }
-  body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; }
+  body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; top:54%; }   /* NEWS と注目の行（y 190〜256）に重ねない */
   body.bc:not(.vt) #invite { width:372px; }                                                         /* 枠を含めて帯（405px）に収める */
   /* 縦型（MUSE_TASK:003・?vertical=1・720x1280）: 情報を絞り、文字を大きく */
   body.bc.vt .bar { font-size:20px; padding:12px 18px; } body.bc.vt .bar h1 { font-size:28px; }
@@ -487,17 +487,22 @@ function vidTick() {
 if (BC) setInterval(puppetTick, 33);
 // ---- NEWS のテロップ（017）: 全文を右から左へ読める速さで流す。流し終わったら次へ。S は繰り返す
 const NEWS_PX_S = VT ? 120 : 90, newsQ = [], newsSeen = new Set(); let newsRun = null, newsLastS = null;
+let newsSeason = null;
 function newsPush(e) {
   if (!e || !e.text || e.type === "出生" || e.type === "コメント" || e.type === "カメラ") return;
+  if (cur && e.season !== undefined && e.season !== cur.season) return;                 // 前の期の事件は流さない（12/25）
+  if (cur && newsSeason !== cur.season) { newsSeason = cur.season; newsQ.length = 0; newsLastS = null; }
+  if (cur && cur.t - e.t > 600) return;                                                   // 古い事件は流さない
   const g = gradeOf(e); if (g === "C" || (g === "B" && (e.level || 1) < 2)) return;
   if (newsSeen.has(e.id)) return; newsSeen.add(e.id);
   newsQ.push({ text: String(e.text).replace(/\s+/g, " "), g }); if (newsQ.length > 8) newsQ.shift();
-  if (g === "S") newsLastS = { text: String(e.text), g };
+  if (g === "S") newsLastS = { text: String(e.text), g, t: e.t, season: e.season };
 }
 function newsTick() {
   if (newsRun && performance.now() < newsRun.until) return;
+  if (newsLastS && cur && (newsLastS.season !== undefined && newsLastS.season !== cur.season || cur.t - newsLastS.t > 1800)) newsLastS = null;   // 繰り返すのは今の期の 30 分（世界の時刻）以内の S だけ
   if (!newsQ.length && !newsLastS) {                                  // 読み込んだ直後: 直近の重要な事件から
-    const r = evRecent.slice().reverse().find((x) => x.type !== "出生" && x.type !== "コメント" && gradeOf(x) !== "C");
+    const r = evRecent.slice().reverse().find((x) => x.type !== "出生" && x.type !== "コメント" && gradeOf(x) !== "C" && (!cur || ((x.season === undefined || x.season === cur.season) && cur.t - x.t <= 600)));
     if (r) newsQ.push({ text: String(r.text), g: gradeOf(r) });
   }
   const it = newsQ.shift() || newsLastS || { text: "人々はおだやかに暮らしている", g: "C" };
