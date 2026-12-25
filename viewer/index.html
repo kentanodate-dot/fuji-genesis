@@ -120,7 +120,7 @@
   body.bc:not(.vt) #ticker { right:auto; width:400px; padding-right:8px; }                         /* 帯にかからない（x 0〜430） */
   body.bc:not(.vt) #dayclock { left:auto; right:25px; }                                             /* 帯の外（右下の空いた所） */
   body.bc:not(.vt) #flow { top:266px; width:430px; }   /* 流れる速報は中央の帯（x=437〜843）の左だけ（12/25 帯の表示と重なっていた） */
-  body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; top:60%; }   /* NEWS と注目の行（y 190〜256）・速報の帯に重ねない */
+  body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; top:60%; width:auto; min-width:0; max-width:392px; box-sizing:border-box; padding:12px 16px; }   /* NEWS と注目の行（y 190〜256）・速報の帯に重ねない */
   body.bc:not(.vt) #banner { top:296px; left:640px; max-width:560px; font-size:19px; padding:8px 16px; z-index:5; }   /* 速報の帯は NEWS の下（12/25 重なっていた） */
   body.bc.vt #banner { top:340px; max-width:680px; }
   body.bc:not(.vt) #invite { width:372px; }                                                         /* 枠を含めて帯（405px）に収める */
