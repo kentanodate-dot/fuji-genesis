@@ -1,11 +1,11 @@
-# 引き継ぎ（最新・2026-12-21 07:15 JST）— まずここを読む
-1. **実装済み（12/21）**: MUSE_TASK:002 ひまりの表情差分とパペット（508bdda・本番の画面に反映済み）／MUSE_TASK:003 縦型（?vertical=1・golive の縦の系統。STREAM_KEY_VERTICAL を env に足せば次の起動から送出・HUMAN_TASKS 5）／043-B/C/F まとめカード（viewer #story・15 秒ごと）とひまりの「この10分のまとめ」（tools/himari_loop.py recent_summary）／043-A 人生密着（viewer lifeShot: 参加者・英雄を 3 分ごとに 45 秒追う・前回からの変化・亡くなった時の振り返り。participants.json を viewer/serve.py で公開）／043-E 視聴者投票（チャット「!投票 ダンジョン」「!投票 2」→ vote_requests.jsonl → sim/live.py viewer_votes が 10 分ごとに 75 秒の投票・1 人 1 票・同数は巡回順・0 票は何もしない → 結果を camera.json へ。画面は vote.json のカード）／043-D 家系（participants.json の grandchildren・lineage＝子孫の数・世代・家系の功績、博物館の参加者ページ）／039 出生の診断（集落ごとの full_rate・breed_why・breed_log、stats.json の breed_log・breed_settlements）・自分の土地に森が無い集落は近く 20 マスの無主の森から木を運ぶ（_fetch_wood・半分の効率・食料が 9 割以上の集落だけ）・出生に fed**fed_exp（3.0）／040-B 恋愛（sim/life.py: 恋愛の対象 orient・重視するもの rpref・魅力 charm を生活 AI の乱数で後から割り当て、求婚→恋人→結婚、片思い・断り、家族とは恋愛しない、参加者の人物は「異性」のまま）／040-C 婚姻の台帳と制度（sim/marriage.py: rel が正本・spouse は互換用の最初の配偶者、国ごとに一夫一妻/一夫多妻/一妻多夫/複婚と同性婚の可否・上限 3〜4、ときどき変わる＝事件「婚姻制度」、2 人目からは今の配偶者全員の同意と暮らしの力、同性の配偶者だけの人からは自然に生まれない）
-2. **本番（12/25 19:45）**: 第2期を配信中。切替は自動予約の連鎖（次は fuji-yt-rotate-auto-*）。**点検**: 毎時 17 分 tools/ops_check.py（予約・送出・ディスク・予約が抜けていれば入れ直し・ログ data/broadcast/ops_check.log）、毎週月曜 04:13 tools/weekly_check.py（テスト一式＋tools/verify_viewer.py → Issue #16）。方針 docs/PRODUCT.md・DESIGN.md・SECURITY.md、確かめ方 .claude/skills/verify・viewer/.claude/skills/verify。**VPS の再起動でタイマー（切替・点検）は消える → 入れ直す**
-3. **ブランチ**: phase34-commentary（HEAD 776863c）
-4. **テスト**: 12/21 全 371 件合格（2 組に分けて実行）。`systemd-run --user --wait --pipe -p MemoryMax=3G --working-directory=$PWD -E PYTHONPATH=$PWD .venv/bin/python -m unittest discover -s tests -t .`（約 40 分）。新規 tests/test_romance.py
-5. **既知の課題**: 出生率 0.18 にしてから、長い試験（550 年）で人口が 2 万前後まで増える（変更前の版も seed 7 で 27,500・餓死 17,900）。fed_exp=3 で餓死は 2〜8 割減ったが、人口の上限の仕組みは別途検討。複数の配偶者は 333 年で 6 組とまれ
-6. **次の作業**: 投票・恋愛・婚姻制度の実配信での様子を見る／人口の上限の仕組みの判断（GPT・プロデューサー）／縦型のキーが届いたら fuji-live の次の起動で確認
-7. **長い試験**: なし（比較は scratchpad の cmp2*.py・一時的）
+# 引き継ぎ（最新・2026-12-27 07:10 JST）— まずここを読む
+1. **実装済み（12/27）**: GPT_TASK:044 終焉の赤い広がり（6168f59・本番反映済み）。viewer/index.html の drawEnd・endFrac・endLandR（陸の赤の割合＝時間の割合、L+3h で 100%）・endBuild・endNotice・「🔥 終焉の進行」カード（終焉の間は人生密着より優先）。sim/live.py は state に `end`（omen_t/strike_t/end_t/cut_t/extinct_t）。試験の撮影は data/verify/end044/end_shots.py（state の seq を進めないと画面が受け付けない）。MUSE_TASK:021 バックアップ（~/ops/bin/backup-ablenet.sh: 直近 3 つ・どの結果でも rotate・空きが前回+5GB 未満なら見送り・tar の終了コード 1 は成功扱い・clips/chrome_v/verify を除外。元は .bak-20261226）。それ以前の実装は git の履歴と下の記録
+2. **本番（12/27 07:10）**: 第2期を配信中・28fps。**予兆 12/27 15:10ごろ・災害 12/28 03:10ごろ・L 12/28 15:10ごろ・区切り 12/28 18:10ごろ**（終焉の赤は本番ではまだ未確認 → 見て直す）。切替は自動予約の連鎖（fuji-yt-rotate-auto-*）。点検: 毎時 17 分 tools/ops_check.py、毎週月曜 04:13 tools/weekly_check.py。バックアップは ablenet-backup.timer（毎日 4:19 ごろ）。**VPS の再起動で切替・点検のタイマーは消える → 入れ直す**。viewer の serve.py（8840）は golive の外で動いている → fuji-live の再起動の前に止める
+3. **ブランチ**: phase34-commentary（HEAD 6168f59）
+4. **テスト**: 12/27 tools/verify_viewer.py PASS 19/19、test_live・test_season・test_survivors 42 件 OK。全件は `systemd-run --user --wait --pipe -p MemoryMax=3G --working-directory=$PWD -E PYTHONPATH=$PWD .venv/bin/python -m unittest discover -s tests -t .`（2 組に分けて）
+5. **既知の課題**: 12/25 のバックアップは壊れている（12/30 に自動で消える）。data/broadcast/clips が 1 日 1.2GB ほど増え続ける（7.5GB・整理は判断待ち）。ディスクは 79%・空き 30GB。終焉のカードの数字は 15 秒ごとの切替の時に更新
+6. **次の作業**: 本番の予兆・災害・終焉の赤の見た目を確かめる（12/27 15:10〜12/28 18:10）／シーズン3 への切替を見る／clips の整理の判断を待つ
+7. **長い試験**: なし
 # 本番配信（2026-12-18 11:32 JST 送出開始・19:36 JST 公開ライブ開始）— まずここを読む
 - **12/20 06:40**: 公開中は Part04 https://www.youtube.com/watch?v=jG1T1jncmwc（06:31〜）。Part03 は complete・博物館に出生 827・死亡 632 つきで掲載。次の切替は未予約（約 18:30・プロデューサーの承認が要る）
 - **12/19 08:40 の最新**: 公開中は Part02 https://www.youtube.com/watch?v=LdhlaGQCmEQ（07:11〜）。Part01 Blp_oCO-fYs は complete。次の切替は systemd タイマー fuji-yt-rotate2（12/19 18:50 JST・tools/yt_rotate.py）
