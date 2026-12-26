@@ -884,6 +884,10 @@ const storyHist = { nat: null }; let storyK = 0;
 function storyItems() {
   const items = [], st = cur, now = st && st.t;
   if (!st) return items;
+  if ((st.phase === "崩壊" || st.phase === "終焉期間") && st.end) {      // 終焉の間は進行だけを出す（044）
+    const left = Math.max(0, st.end.cut_t - st.t), h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60);
+    return [["🔥 終焉の進行", `赤く染まった地図 ${endPct}%`, `世界の人口 ${st.pop.toLocaleString()} 人・期の区切りまで ${h}時間${m}分<br><span class="d">${esc(st.cause || "")}・赤は終焉の広がりで、死者の数ではありません</span>`]];
+  }
   for (const d of (st.dungeons || []).filter((d) => d.alive))
     items.push(["⚔ ダンジョン攻略中", `${d.name}`, `${d.rank}級・${d.cleared} / ${d.floors} 階・残り ${d.floors - d.cleared} 階`]);
   const nextP = (Math.floor(st.pop / 100) + 1) * 100;
@@ -938,7 +942,7 @@ function storyTick() {
   if (voteCard()) return;
   if (VT) { $("story").hidden = true; return; }                   // 縦型は投票のカードだけ（情報を絞る）
   const items = storyItems(); if (!items.length || !$("dgscene").hidden) { $("story").hidden = true; return; }
-  const life = shot && shot.kind === "life" && performance.now() < shot.until && lifeCard;
+  const life = shot && shot.kind === "life" && performance.now() < shot.until && lifeCard && !(cur && cur.end && (cur.phase === "崩壊" || cur.phase === "終焉期間"));
   const [k, h, d] = life ? lifeCard : items[storyK++ % items.length], el = $("story");
   el.innerHTML = `<div class="k">${esc(k)}</div><div class="h">${esc(h)}</div><div class="d">${d}</div>`;
   el.hidden = false; el.classList.add("new"); setTimeout(() => el.classList.remove("new"), 800);
@@ -1437,6 +1441,103 @@ function drawNationNames() {                                       // 国の集�
   }
   ctx.textAlign = "start";
 }
+// ---- 終焉の演出（GPT_TASK:044）: 富士山から赤い前線が世界へ広がる。前線の位置は世界の時刻と終焉の時刻（state.end）から決める
+//      （予兆 96h → 災害 108h で富士山の周りが赤く → 120h で大半 → 123h の区切りで全域）。1/4 解像度の画像を前線が進んだ時だけ作り直す
+const END_RES = 4, endMask = document.createElement("canvas"); endMask.width = endMask.height = W / END_RES;
+const endG = endMask.getContext("2d");
+let endNoise = null, endSea = null, endR = -1, endSeason = null, endAnim = null, endTold = new Set(), endPhase = null;
+function endFrac(st) {                                             // 0〜1: 世界の最も遠い所までの割合（逆戻りしない）
+  const e = st && st.end; if (!e) return 0;
+  const t = st.t;
+  if (st.phase === "全滅" || (e.extinct_t && t >= e.extinct_t)) return 1;
+  if (t < e.strike_t || st.phase === "平時" || st.phase === "予兆") return 0;
+  if (t < e.end_t) { const a = (t - e.strike_t) / (e.end_t - e.strike_t); return 0.04 + 0.81 * Math.pow(Math.min(1, a), 0.8); }   // 災害直後に富士の周り → 120h で 85%
+  return Math.min(1, 0.85 + 0.15 * (t - e.end_t) / Math.max(1, e.cut_t - e.end_t));                                            // 区切りで 100%
+}
+function endPrep() {                                               // 縁を不揃いにするための揺らぎと、海の印（地形の画像から 1 回だけ）
+  const n = W / END_RES; endNoise = new Float32Array(n * n);
+  const rnd = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7 + endSeason * 74.7) * 43758.5453; return v - Math.floor(v); };
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let v = 0, a = 1, f = 1 / 16;
+    for (let o = 0; o < 3; o++) { const X = x * f, Y = y * f, xi = Math.floor(X), yi = Math.floor(Y), tx = X - xi, ty = Y - yi;
+      const l = (rnd(xi, yi) * (1 - tx) + rnd(xi + 1, yi) * tx) * (1 - ty) + (rnd(xi, yi + 1) * (1 - tx) + rnd(xi + 1, yi + 1) * tx) * ty;
+      v += (l - 0.5) * a; a *= 0.5; f *= 2; }
+    endNoise[y * n + x] = v;
+  }
+  endSea = new Uint8Array(n * n);
+  if (terrain) { try { const c = document.createElement("canvas"); c.width = c.height = n; const g = c.getContext("2d"); g.drawImage(terrain, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data; for (let i = 0; i < n * n; i++) endSea[i] = d[i * 4 + 2] > d[i * 4] + 25 && d[i * 4 + 2] > d[i * 4 + 1] ? 1 : 0; } catch (e) {} }
+}
+function endBuild(R) {                                             // 赤い領域の画像: 前線の帯は明るい橙赤、後ろは暗い赤〜焼けた黒赤、海は薄く
+  const n = W / END_RES, [fx, fy] = cur.fuji, img = endG.createImageData(n, n), d = img.data, band = 14;
+  let landAll = 0, landRed = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = y * n + x, dist = Math.hypot(x * END_RES - fx, y * END_RES - fy) + endNoise[i] * 40, behind = R - dist;
+    if (!endSea[i]) landAll++;
+    if (behind < 0) continue;
+    if (!endSea[i]) landRed++;
+    const k = Math.min(1, behind / 120), sea = endSea[i] ? 0.45 : 1;
+    let r, g, b, a;
+    if (behind < band) { const q = behind / band; r = 255; g = 150 - 90 * q; b = 40; a = 0.62; }            // 前線の光る帯
+    else { r = 200 - 110 * k; g = 30 - 22 * k; b = 20 - 12 * k; a = 0.42 + 0.18 * k; }                  // 赤 → 焼けた黒赤
+    d[i * 4] = r; d[i * 4 + 1] = Math.max(0, g); d[i * 4 + 2] = Math.max(0, b); d[i * 4 + 3] = 255 * a * sea;
+  }
+  endG.putImageData(img, 0, 0);
+  endPct = landAll ? Math.round(100 * landRed / landAll) : 0;          // 陸のうち赤く染まった割合（描画上の割合。実際の死者数とは別）
+}
+let endPct = 0, endLandD = null;
+function endLandR(f, fx, fy, Rmax) {                               // 陸のうち f の割合が入る半径（富士からの距離の順に並べた陸の点）
+  if (!endLandD) { const n = W / END_RES, ds = [];
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x; if (!endSea[i]) ds.push(Math.hypot(x * END_RES - fx, y * END_RES - fy) + endNoise[i] * 40); }
+    endLandD = Float32Array.from(ds).sort(); }
+  if (!endLandD.length) return f * Rmax;
+  return endLandD[Math.min(endLandD.length - 1, Math.floor(f * endLandD.length))];
+}
+function drawEnd(now, ox, oy, sz) {
+  if (!cur || !cur.fuji) return;
+  if (endSeason !== cur.season) { endSeason = cur.season; endR = -1; endTold = new Set(); endPrep(); endLandD = null; endG.clearRect(0, 0, endMask.width, endMask.height); }
+  const [fx, fy] = cur.fuji, [sx, sy] = toS(fx, fy);
+  const ph = cur.phase;
+  if (endPhase && endPhase !== ph && ph === "崩壊" && evLoaded) {      // 災害の瞬間: 富士山へ寄って火柱・衝撃波（10 秒）
+    endAnim = { t0: now, quake: !/噴火/.test(cur.cause || "") };
+    if ($("tAuto").checked) { target = { x: fx, y: fy, label: `${cur.cause || "災害"}が起きた`, z: 3 }; targetUntil = now + 10000; }
+  }
+  endPhase = ph;
+  if (ph === "予兆") {                                              // 予兆: 山頂の控えめな赤い光と煙
+    const pr = 0.5 + 0.5 * Math.sin(now / 700), rr = (10 + 6 * pr) * view.s / 2;
+    const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr * 3); gr.addColorStop(0, `rgba(255,90,40,${0.35 + 0.2 * pr})`); gr.addColorStop(1, "rgba(255,60,20,0)");
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, rr * 3, 0, 7); ctx.fill();
+    for (let k = 0; k < 3; k++) { const q = ((now / 3000) + k / 3) % 1; ctx.fillStyle = `rgba(120,110,110,${0.35 * (1 - q)})`; ctx.beginPath(); ctx.arc(sx + q * 18 * view.s / 3, sy - q * 40 * view.s / 3, (4 + 10 * q) * view.s / 3, 0, 7); ctx.fill(); }
+  }
+  const f = endFrac(cur);
+  if (f > 0) {
+    const Rmax = Math.max(Math.hypot(fx, fy), Math.hypot(W - fx, fy), Math.hypot(fx, W - fy), Math.hypot(W - fx, W - fy)) + 45;
+    let R = f >= 1 ? Rmax : endLandR(f, fx, fy, Rmax);                                                  // 陸の赤の割合が時間の割合に合うように
+    if (endAnim && now - endAnim.t0 < 30000) R = Math.min(R, Math.max(6, R * (now - endAnim.t0) / 30000));   // 災害直後の 30 秒で富士の周りへ広がる
+    if (Math.abs(R - endR) > 0.8) { const first = endR < 0; endBuild(R); endR = R; endNotice(R, first); }
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(endMask, ox, oy, sz, sz); ctx.restore();
+  }
+  if (endAnim && now - endAnim.t0 < 10000) {                           // 火柱・噴煙・衝撃波（噴火）／ 揺れと地割れ（地震）
+    const a = (now - endAnim.t0) / 10000, u = view.s;
+    for (let k = 0; k < 3; k++) { const q = (a * 2 + k / 3) % 1; ctx.strokeStyle = `rgba(255,120,40,${0.8 * (1 - q)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, q * 90 * u, 0, 7); ctx.stroke(); }
+    if (!endAnim.quake) {
+      const h = (1 - a) * 60 * u; const g = ctx.createLinearGradient(sx, sy, sx, sy - h); g.addColorStop(0, "rgba(255,200,80,.95)"); g.addColorStop(1, "rgba(255,60,20,0)");
+      ctx.fillStyle = g; ctx.fillRect(sx - 4 * u, sy - h, 8 * u, h);
+      for (let k = 0; k < 14; k++) { const q = ((now / 900) + k / 14) % 1, ang = k * 2.4; ctx.fillStyle = `rgba(255,${120 + 80 * q | 0},40,${1 - q})`; ctx.fillRect(sx + Math.cos(ang) * q * 30 * u, sy - q * 50 * u + q * q * 30 * u, 2 * u / 2, 2 * u / 2); }
+    } else {
+      ctx.strokeStyle = `rgba(60,20,10,${0.8 * (1 - a)})`; ctx.lineWidth = 2;
+      for (let k = 0; k < 6; k++) { ctx.beginPath(); let x = sx, y = sy; ctx.moveTo(x, y); const ang = k * 1.05; for (let j = 0; j < 6; j++) { x += Math.cos(ang + Math.sin(j * 3 + k) * 0.5) * 10 * u; y += Math.sin(ang + Math.sin(j * 3 + k) * 0.5) * 10 * u; ctx.lineTo(x, y); } ctx.stroke(); }
+    }
+  }
+}
+function endNotice(R, first) {                                            // 前線が集落の近くに来たら NEWS に短く（描画上の到達。実際の死者とは別）
+  const [fx, fy] = cur.fuji;
+  const reach = cur.settlements.filter((st) => !endTold.has(st.id) && Math.hypot(st.x - fx, st.y - fy) <= R).sort((a, b) => b.pop - a.pop);
+  for (const st of reach) endTold.add(st.id);
+  if (!evLoaded || !reach.length || first) return;                  // 読み込んだ直後は、もう届いている所を知らせない
+  const big = reach.slice(0, 2).map((x) => x.name).join("・");
+  newsPush({ id: `end-${cur.season}-${reach[0].id}`, text: `終焉の赤い波が${big}${reach.length > 2 ? `など ${reach.length} の集落` : ""}の付近へ`, type: "終焉", level: 2, t: cur.t, season: cur.season });
+}
 let lastDraw = 0;
 const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
@@ -1474,6 +1575,7 @@ function frame() {
   if (layers && ($("tMana").checked || $("tRes").checked)) { ctx.imageSmoothingEnabled = true; ctx.drawImage(lay, ox, oy, sz, sz); }
   if (!cur) { requestAnimationFrame(frame); return; }
   if (BC) { drawScenery(now); drawNight(now); }                    // 景色と夜（人・集落の印はその上に描く）
+  drawEnd(now, ox, oy, sz);                                        // 終焉: 富士山から世界が赤く染まる（044）
   const inView = (x, y) => { const [sx, sy] = toS(x, y); return sx > -40 && sy > -40 && sx < cv.width + 40 && sy < cv.height + 40; };
   const r = Math.max(1.5, view.s * 0.9);
   if (stats && $("tRoad").checked) {

@@ -277,7 +277,7 @@ class Live:
         battles = [{"id": f"S{N}-B{b['id']}", "t": int(b["t"]), "x": int(b["where"][0]), "y": int(b["where"][1]), "cause": b["cause"]}
                    for b in s.combat.log[-10:] if s.t - b["t"] <= 600]
         return {"schema_version": SCHEMA, "world": self.world_id(), "season": N, "seq": self.seq, "t": int(s.t),
-                "year": round(s.t / 360.0, 1), "wall": round(now_w, 3), "phase": s.endtimes.phase, "cause": s.endtimes.cause,
+                "year": round(s.t / 360.0, 1), "wall": round(now_w, 3), "phase": s.endtimes.phase, "cause": s.endtimes.cause, "end": self._end_times(),
                 "pop": int(a.size), "density_grid": DENSITY, "density": dens.ravel().tolist(), "people": people, "settlements": sts,
                 "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
                 "viewers": self.viewer_status(), "viewer_rank": self.viewer_rank(), "fuji": [int(v) for v in s.world.fuji],
@@ -325,6 +325,14 @@ class Live:
         ser["points"] = ser["points"][-720:]
         ser["schema_version"] = SCHEMA
         self.bytes["stats"] += _json(p, ser)
+
+    def _end_times(self) -> dict:
+        """終焉の時刻（GPT_TASK:044 の赤い前線の描画用・世界の時刻）: 予兆・災害・時間切れ・区切り。進み方は変えない。"""
+        from .season import CUT_AFTER_END_H, OMEN, STRIKE
+        E = self.sim.endtimes
+        L = E.season_s()
+        return {"omen_t": int(OMEN * L), "strike_t": int(STRIKE * L), "end_t": int(L), "cut_t": int(L + CUT_AFTER_END_H * 3600),
+                "extinct_t": E.extinct_t}
 
     def stats(self) -> dict:
         s, N = self.sim, self.sim.season
