@@ -24,3 +24,8 @@ AI が自分で作業を進める時の基準。ここに書いた範囲は確�
 - 確認なしで進めてよい（後で報告する）: fuji-live の再起動・枠の手動の切替や作成・テスト用の枠の削除・MUSE/GPT の指示の実装と本番反映・シーズンの運用の調整
 - 引き続き承認が要る: 追加課金・新しい有料サービス、秘密の扱い、他のサービス（防衛王3・ai-video・共有の AivisSpeech など）の停止や設定変更、sudo、保存データやリポジトリの取り返しのつかない削除
 - プロデューサーが「プレビューで確認してから」と指定した見た目の変更は、その指定に従う
+
+## Issue の指示の自動取り込み（MUSE_TASK:028・12/28 プロデューサー指示「自動取り込みして」）
+- tools/issue_watch.py（fuji-issue-watch.timer・5 分ごと）が Issue #16 を gh で読むだけ（Claude の枠は使わない）。持ち主のコメントで先頭が MUSE_TASK/GPT_TASK の時だけ Claude Code（sonnet・権限 auto・Nice 15・CPU 1 コア分・最長 3 時間）を起動
+- 自動の作業でも、上の「引き続き承認が要る」ことは実行せず Issue で確認待ちにする
+- 止め方: ~/.config/fuji-genesis/issue_watch.off を作る／systemctl --user stop 'fuji-claude-task-*'／systemctl --user disable --now fuji-issue-watch.timer
