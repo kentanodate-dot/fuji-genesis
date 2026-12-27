@@ -1539,7 +1539,7 @@ function endNotice(R, first) {                                            // 前
   newsPush({ id: `end-${cur.season}-${reach[0].id}`, text: `終焉の赤い波が${big}${reach.length > 2 ? `など ${reach.length} の集落` : ""}の付近へ`, type: "終焉", level: 2, t: cur.t, season: cur.season });
 }
 // ---- 富士山（MUSE_TASK:024）: 地図の上に富士山の姿（雪冠・なだらかな円錐・火口）と「富士山」の名前。見た目だけ（地形・シムは変えない）
-const FUJI_ON = QS.get("fuji") === "1";                          // プロデューサーの確認までは ?fuji=1 の時だけ（確認後に既定にする）
+const FUJI_ON = QS.get("fuji") !== "0";                          // 12/27 プロデューサー確認済み・既定で表示（?fuji=0 で消す）
 const FUJI_W = 400, FUJI_H = 220, fujiImg = {};
 function fujiPath(g) {                                             // 裾が広く上が急な稜線（凹んだ曲線）と山頂の火口の凹み
   g.beginPath(); g.moveTo(0, 214); g.quadraticCurveTo(136, 196, 166, 34);
