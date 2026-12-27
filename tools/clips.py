@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data/broadcast"
 LIVE = OUT / "live/seed4"
 CLIPS = OUT / "clips"
+BGM = ROOT / "broadcast/assets/shorts_bgm_oudou.mp3"                 # 王道進行の BGM（tools/make_shorts_bgm.py・MUSE_TASK:027）
 SHORTS = OUT / "shorts"
 FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 PRE_S, POST_S = 8.0, 32.0
@@ -267,7 +268,14 @@ def render(c: dict, out: Path, live_url: str) -> tuple[bool, float]:
           f"drawtext={F}:text='{esc_dt('富士創世記 24時間ライブ配信中')}':fontsize=38:fontcolor=#ffe27a:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)+40:enable='gte(t,{dur - 4:.1f})',"
           f"drawtext={F}:text='{esc_dt('チャンネルのライブへ ▶')}':fontsize=34:fontcolor=white:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)+100:enable='gte(t,{dur - 4:.1f})'")
     t0 = time.time()
-    r = subprocess.run(["nice", "-n", "19", "ffmpeg", "-v", "error", "-y", "-i", str(src), "-filter_complex", vf, "-t", f"{dur:.1f}",
+    ins, maps = ["-i", str(src)], []
+    if BGM.exists():                                               # 王道進行の BGM（MUSE_TASK:027）: 録画の音（ひまりの声）が鳴っている間は BGM を下げる
+        ins += ["-stream_loop", "-1", "-i", str(BGM)]
+        vf += ("[vout];[1:a]volume=0.55,aformat=channel_layouts=stereo[bg];[0:a]aformat=channel_layouts=stereo,asplit[rec][sc];"
+               "[bg][sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=450[bgd];"
+               f"[rec][bgd]amix=inputs=2:normalize=0,afade=t=out:st={dur - 1.2:.1f}:d=1.2,loudnorm=I=-14:TP=-1.5[aout]")
+        maps = ["-map", "[vout]", "-map", "[aout]"]
+    r = subprocess.run(["nice", "-n", "19", "ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", vf, *maps, "-t", f"{dur:.1f}",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-threads", "1", "-pix_fmt", "yuv420p",
                         "-c:a", "aac", "-b:a", "160k", "-r", "30", "-movflags", "+faststart", str(out)])
     return r.returncode == 0, round(time.time() - t0, 1)
