@@ -1201,10 +1201,10 @@ function updateViewers() {
   if (BC) {                                                         // 配信用: 1 人 2 行に縮め、入りきらなければ 8 秒ごとにページを送る（12/25 埋もれていた）
     const live = vs.filter((v) => v.alive).concat(vs.filter((v) => !v.alive)), per = V_PER, pages = Math.max(1, Math.ceil(live.length / per));
     const pg = Math.floor(Date.now() / 8000) % pages, show = live.slice(pg * per, pg * per + per);
-    $("viewers").innerHTML = show.map((v) => `<div class="v one${v.alive ? "" : " dead"}"><div class="l1"><b>${esc(v.name)}</b> <span class="d">${(v.gen || 1) >= 2 ? v.gen + "代目・" : ""}${esc(v.sp)}・${v.age} 歳</span></div>` +
+    $("viewers").innerHTML = show.map((v) => `<div class="v one${v.alive ? "" : " dead"}"><div class="l1"><b>${esc(v.name)}</b> <span class="d">${(v.gen || 1) >= 2 ? v.gen + "代目・" : ""}${v.age} 歳・${esc(v.sp)}</span></div>` +
       `<div class="l2">${esc(vLine(v))}</div></div>`).join("") + (pages > 1 ? `<div class="pg">${pg + 1} / ${pages}（${live.length} 人）</div>` : "");
   } else
-  $("viewers").innerHTML = vs.slice(0, 8).map((v) => `<div class="v${v.alive ? "" : " dead"}"><b>${esc(v.name)}</b> <span class="d">${(v.gen || 1) >= 2 ? v.gen + "代目・" : ""}${esc(v.sp)}・${v.age} 歳</span><br>${esc(vLine(v))}` +
+  $("viewers").innerHTML = vs.slice(0, 8).map((v) => `<div class="v${v.alive ? "" : " dead"}"><b>${esc(v.name)}</b> <span class="d">${(v.gen || 1) >= 2 ? v.gen + "代目・" : ""}${v.age} 歳・${esc(v.sp)}</span><br>${esc(vLine(v))}` +
     (v.alive ? `<br><span class="d">${esc(actLine(v))}</span>` : "") + `</div>`).join("");
   if (BC) flowActs(vs.filter((v) => v.alive));
   const c = $("vcard"), v = viewerFollow && follow ? vs.find((x) => x.id === follow) : null;
@@ -1713,8 +1713,8 @@ const STATE_OF = { "移動": ["🚶", "移動中"], "食事": ["🍖", "食事�
 function lifeState(v) {                                            // 実際の行動の記録（state の viewers[].acts）から。新しくなければ「最後の行動」として出す
   if (!v.alive) return ["🕯", "亡くなった", `死因: ${v.cause || "不明"}`];
   const a = (v.acts || [])[v.acts.length - 1];
-  if (!a) return ["🏠", "暮らしている", ""];
-  const k = (a.kinds || []).find((x) => STATE_OF[x]); const [ic, lb] = STATE_OF[k] || ["🏠", "暮らしている"];
+  if (!a) return ["🏠", "暮らし中", ""];
+  const k = (a.kinds || []).find((x) => STATE_OF[x]); const [ic, lb] = STATE_OF[k] || ["🏠", "暮らし中"];
   const fresh = cur && cur.t - a.t <= ACT_FRESH * 5;
   return fresh ? [ic, lb, `${a.text}${a.where ? "（" + a.where + "）" : ""}`] : [ic, "", `最後の行動: ${a.text}`];
 }
@@ -1732,8 +1732,8 @@ function lifeWinTick() {
   for (let i = 0; i < nP; i++) {
     const v = vs[(lifeWinK + i) % vs.length], [ic, lb, d] = lifeState(v);
     html.push(`<div class="w"><div class="pic">${ic}${lb ? `<span>${esc(lb)}</span>` : ""}</div><div class="tx"><div class="k">🎥 ${esc(v.name)} さんの生涯</div>`
-      + `<div class="h">${v.gen ? v.gen + "代目・" : ""}${esc(v.sp || "")}・${Math.floor(v.age)}歳</div>`
-      + `<div class="d">${esc(v.job || "仕事なし")}・${esc(v.settlement || "")}${v.kids ? `・子 ${v.kids} 人` : ""}<br><span class="st">${esc(d)}</span></div></div></div>`);
+      + `<div class="h">${v.gen ? v.gen + "代目・" : ""}${Math.floor(v.age)}歳</div>`
+      + `<div class="d">${esc(v.sp || "")}・${esc(v.job || "仕事なし")}・${esc(v.settlement || "")}${v.kids ? `・子 ${v.kids} 人` : ""}<br><span class="st">${esc(d)}</span></div></div></div>`);
   }
   for (let i = 0; i < nH; i++) {
     const h = hs[(hs.length - 1 - ((heroK + i) % hs.length) + hs.length) % hs.length];
