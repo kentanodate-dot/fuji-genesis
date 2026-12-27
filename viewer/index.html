@@ -1029,7 +1029,7 @@ function drawDungeons() {
       ctx.fillStyle = "#0b0b10"; ctx.beginPath(); ctx.ellipse(x, y, 2.2 * u, 2 * u, 0, Math.PI, 0); ctx.fill();   // 入口
       ctx.fillStyle = done ? "#777" : "#c35cff"; ctx.globalAlpha = done ? 0.5 : 0.6 + 0.4 * Math.sin(performance.now() / 400); ctx.fillRect(x - 0.4 * u, y - 1.2 * u, 0.8 * u, 0.8 * u); ctx.globalAlpha = 1;
     }
-    if ((view.s >= baseS * 1.4 || BC) && !(FUJI_ON && done && view.s < baseS * 2.2)) {   // 攻略済みの名前は寄った時だけ（引きでは富士山の上を埋めない・025）
+    if (view.s >= baseS * 1.4 || BC) {
       const label = `${d.kind === "塔" ? "🗼" : "🕳"} ${d.name} ${d.rank}級 ${d.cleared}/${d.floors}階${done ? "・攻略済み" : ""}`;
       ctx.font = "bold 13px sans-serif"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016"; ctx.strokeText(label, x + 5 * u, y - 2 * u);
       ctx.fillStyle = done ? "#cfcfcf" : "#e7c8ff"; ctx.fillText(label, x + 5 * u, y - 2 * u);
@@ -1538,60 +1538,6 @@ function endNotice(R, first) {                                            // 前
   const big = reach.slice(0, 2).map((x) => x.name).join("・");
   newsPush({ id: `end-${cur.season}-${reach[0].id}`, text: `終焉の赤い波が${big}${reach.length > 2 ? `など ${reach.length} の集落` : ""}の付近へ`, type: "終焉", level: 2, t: cur.t, season: cur.season });
 }
-// ---- 富士山（MUSE_TASK:024）: 地図の上に富士山の姿（雪冠・なだらかな円錐・火口）と「富士山」の名前。見た目だけ（地形・シムは変えない）
-const FUJI_ON = QS.get("fuji") === "1";                          // プロデューサーの確認までは ?fuji=1 の時だけ（確認後に既定にする）
-const FUJI_W = 400, FUJI_H = 220, fujiImg = {};
-function fujiPath(g) {                                             // 裾が広く上が急な稜線（凹んだ曲線）と山頂の火口の凹み
-  g.beginPath(); g.moveTo(0, 214); g.quadraticCurveTo(136, 196, 166, 34);
-  g.lineTo(178, 30); g.lineTo(188, 37); g.lineTo(200, 33); g.lineTo(212, 38); g.lineTo(222, 30); g.lineTo(234, 34);
-  g.quadraticCurveTo(264, 196, 400, 214); g.closePath();
-}
-function fujiSprite(red) {                                         // 1 回だけ描いて使い回す（毎フレームは drawImage 1 回）
-  const k = red ? "red" : "base"; if (fujiImg[k]) return fujiImg[k];
-  const c = document.createElement("canvas"); c.width = FUJI_W; c.height = FUJI_H; const g = c.getContext("2d");
-  g.fillStyle = "rgba(0,0,0,0.28)"; g.beginPath(); g.ellipse(200, 214, 196, 9, 0, 0, 7); g.fill();          // 裾の影
-  fujiPath(g); const sl = g.createLinearGradient(0, 0, FUJI_W, 0);
-  if (red) { sl.addColorStop(0, "#6b2a1e"); sl.addColorStop(0.5, "#4a1a14"); sl.addColorStop(1, "#24100c"); }
-  else { sl.addColorStop(0, "#6f93bf"); sl.addColorStop(0.48, "#4d6f9c"); sl.addColorStop(0.52, "#3a5682"); sl.addColorStop(1, "#253c5e"); }
-  g.fillStyle = sl; g.fill();
-  g.save(); fujiPath(g); g.clip();
-  g.strokeStyle = red ? "rgba(255,120,60,0.18)" : "rgba(255,255,255,0.10)"; g.lineWidth = 2;               // 谷の筋
-  for (const [x0, x1] of [[184, 96], [192, 150], [200, 200], [208, 252], [216, 306]]) { g.beginPath(); g.moveTo(x0, 40); g.quadraticCurveTo((x0 + x1) / 2, 140, x1, 214); g.stroke(); }
-  const cap = [[150, 0], [250, 0], [262, 100], [250, 88], [240, 108], [228, 92], [216, 116], [204, 96], [192, 112], [180, 90], [168, 106], [156, 86], [146, 100]];
-  g.beginPath(); cap.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();         // 雪冠（下の縁はぎざぎざ）
-  const cg = g.createLinearGradient(140, 0, 262, 0);
-  if (red) { cg.addColorStop(0, "#a89a96"); cg.addColorStop(1, "#6e625f"); } else { cg.addColorStop(0, "#ffffff"); cg.addColorStop(0.5, "#f4f8fc"); cg.addColorStop(0.55, "#d3deea"); cg.addColorStop(1, "#b9c8da"); }
-  g.fillStyle = cg; g.fill();
-  if (red) {                                                       // 終焉: 火口から流れる溶岩の筋
-    g.strokeStyle = "rgba(255,140,40,0.9)"; g.lineWidth = 3;
-    for (const [x1, bend] of [[150, -20], [186, 10], [228, -10], [262, 20]]) { g.beginPath(); g.moveTo(200, 36); g.quadraticCurveTo(200 + bend, 110, x1, 190); g.stroke(); }
-  }
-  g.restore();
-  g.fillStyle = red ? "#ff7a2a" : "#7d8ea3"; g.beginPath(); g.ellipse(200, 35, 20, 4, 0, 0, 7); g.fill();  // 火口
-  fujiPath(g); g.strokeStyle = red ? "#1a0806" : "#16243a"; g.lineWidth = 2.5; g.stroke();
-  return (fujiImg[k] = c);
-}
-function drawFuji(now) {
-  if (!cur || !cur.fuji || !FUJI_ON) return;
-  const [fx, fy] = cur.fuji, [sx, sy] = toS(fx, fy);
-  const w = Math.max(180, Math.min(320, 78 * view.s)), h = w * FUJI_H / FUJI_W, x = sx - w / 2, y = sy - h * 0.78;   // 裾の真ん中を富士の位置に
-  if (x > cv.width || y > cv.height || x + w < 0 || y + h < 0) return;
-  const f = endFrac(cur), redA = cur.end ? Math.min(1, f * 4) : 0;
-  const near = view.s > baseS * 2.2;                               // 寄った時は薄くして、山の上の人や集落を隠さない
-  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = near ? 0.55 : 0.96;
-  ctx.drawImage(fujiSprite(false), x, y, w, h);
-  if (redA > 0) { ctx.globalAlpha = (near ? 0.55 : 0.96) * redA; ctx.drawImage(fujiSprite(true), x, y, w, h); }
-  if (cur.phase === "予兆" || redA > 0) {                          // 予兆・終焉: 山頂の火口が赤く光る
-    const pulse = 0.55 + 0.45 * Math.sin(now / 600), cx = x + w / 2, cy = y + h * 0.16;
-    const gl = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * 0.16); gl.addColorStop(0, `rgba(255,120,40,${0.75 * pulse})`); gl.addColorStop(1, "rgba(255,60,20,0)");
-    ctx.globalAlpha = 1; ctx.fillStyle = gl; ctx.fillRect(cx - w * 0.16, cy - w * 0.16, w * 0.32, w * 0.32);
-  }
-  ctx.globalAlpha = 1;
-  const fs = Math.round(Math.max(16, Math.min(28, w * 0.12)));     // 「富士山」の名前（国名と同じく縁取りの文字）
-  ctx.font = `bold ${fs}px sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,0.8)"; ctx.fillStyle = redA > 0 ? "#ffd2b0" : "#ffffff";
-  ctx.strokeText("富士山", sx, y - 6); ctx.fillText("富士山", sx, y - 6); ctx.textAlign = "start";
-  ctx.restore();
-}
 let lastDraw = 0;
 const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
@@ -1630,7 +1576,6 @@ function frame() {
   if (!cur) { requestAnimationFrame(frame); return; }
   if (BC) { drawScenery(now); drawNight(now); }                    // 景色と夜（人・集落の印はその上に描く）
   drawEnd(now, ox, oy, sz);                                        // 終焉: 富士山から世界が赤く染まる（044）
-  if (BC) drawFuji(now);                                          // 富士山の姿と名前（024）
   const inView = (x, y) => { const [sx, sy] = toS(x, y); return sx > -40 && sy > -40 && sx < cv.width + 40 && sy < cv.height + 40; };
   const r = Math.max(1.5, view.s * 0.9);
   if (stats && $("tRoad").checked) {
