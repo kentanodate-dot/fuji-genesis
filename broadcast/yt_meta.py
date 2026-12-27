@@ -40,9 +40,8 @@ def commands() -> str:
             "・投票: 「！投票　ダンジョン」「！投票　英雄」「！投票　国」「！投票　２」など（画面に投票が出ている間だけ効きます）")
 
 
-CREDIT = ("BGM: Kevin MacLeod (incompetech.com)\n"
-          "Licensed under Creative Commons: By Attribution 4.0 License\n"
-          "http://creativecommons.org/licenses/by/4.0/")
+CREDIT = "BGM: 富士創世記オリジナル（Muse 生成・全 20 曲）\n"  \
+          "※ 12/28 06:38 の配信の再起動から、BGM は全曲オリジナルです（以前の Kevin MacLeod の曲は使っていません）"
 TAGS = "#富士創世記 #視聴者参加型 #AIシミュレーション"
 
 
