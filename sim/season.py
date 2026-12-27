@@ -569,7 +569,7 @@ class Inheritance:
                 if r["found_by"] is None:
                     r["found_by"] = f"S{s.season}-{st['name']}"
                     self.stats["ruins_found"] += 1
-                    s.event(f"{st['name']}の人々が古い{r['kind']}の遺跡（{r['name']}・第{r['season']}期）を見つけた", settlement=st["id"])
+                    s.event(f"{st['name']}の人々が古い{r['kind']}の遺跡（{('旧' + r['nation_name'] + 'の') if r.get('nation_name') else ''}{r['name']}・第{r['season']}期）を見つけた", settlement=st["id"])
                     self._relics(r, st)
                 res = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] == 5)
                                  & ((s.know[: s.n] & BIT[9]) != 0))[0]          # 文字を読める研究者

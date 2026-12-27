@@ -363,7 +363,24 @@ class Live:
                 "reborn": [{"person": f"S{N}-P{i}", "name": nm} for i, nm in s.display_names.items() if s.alive[i]],   # 確定転生した人
                 "roads": [[int(sl[a]["x"]), int(sl[a]["y"]), int(sl[b]["x"]), int(sl[b]["y"])] for a, b in s.economy.log.roads
                           if sl[a]["alive"] and sl[b]["alive"]],
-                "ruins": [{"id": r["id"], "kind": r["kind"], "x": int(r["x"]), "y": int(r["y"])} for r in getattr(s, "ruins", [])][:300]}
+                "ruins": [{"id": r["id"], "kind": r["kind"], "x": int(r["x"]), "y": int(r["y"]), "name": r.get("name"), "season": r.get("season"),
+                           "nation": r.get("nation_name") or self._old_nation(r.get("id"))} for r in getattr(s, "ruins", [])][:300]}   # 034: 旧〇〇国の遺跡
+
+    def _old_nation(self, ruin_id) -> str | None:
+        """遺跡（S<期>-R<集落の番号>）がどの国の集落だったか。その期の終わりの地図（map_S<期>_end.json）から。無ければ None（034）。"""
+        if not hasattr(self, "_old_nat"):
+            self._old_nat = {}
+            for f in sorted(self.out.glob("map_S*_end.json")):
+                try:
+                    m = json.loads(f.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                names = {n.get("id"): n.get("name") for n in m.get("nations") or []}
+                for st in m.get("settlements") or []:
+                    sid = str(st.get("id", ""))
+                    if "-ST" in sid and names.get(st.get("nation")):
+                        self._old_nat[sid.replace("-ST", "-R", 1)] = names[st["nation"]]
+        return self._old_nat.get(str(ruin_id))
 
     def events(self) -> int:
         """新しい事件に通し番号を付けて追記する（公開済みの番号以下は書かない＝再開しても重複しない）。"""
@@ -488,6 +505,11 @@ class Live:
         _crash("after_history")
         trim_histories(s)
         lg = make_legacy(s)
+        if hasattr(self, "_old_nat"):
+            del self._old_nat                              # 終わった期の地図が増えたので読み直す
+        for r in lg.get("ruins", []):                      # 034: 遺跡に「旧〇〇国」の国名（終わりの地図の実記録から）
+            if not r.get("nation_name"):
+                r["nation_name"] = self._old_nation(r.get("id"))
         save_legacy(self.out, s.season, lg)
         _crash("after_legacy")
         self.sim = Sim(s.seed, legacy=lg)
