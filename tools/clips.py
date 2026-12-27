@@ -269,15 +269,37 @@ def render(c: dict, out: Path, live_url: str) -> tuple[bool, float]:
           f"drawtext={F}:text='{esc_dt('チャンネルのライブへ ▶')}':fontsize=34:fontcolor=white:borderw=4:bordercolor=#0b1016:x=(w-tw)/2:y=(h/2)+100:enable='gte(t,{dur - 4:.1f})'")
     t0 = time.time()
     ins, maps = ["-i", str(src)], []
-    if BGM.exists():                                               # 王道進行の BGM（MUSE_TASK:027）: 録画の音（ひまりの声）が鳴っている間は BGM を下げる
+    script = None
+    if BGM.exists():                                               # 台本の声（実況＋新しく作った文）＋王道進行の BGM（MUSE_TASK:027・12/28 決定）
+        from tools.short_voice import build
+        wav = out.with_suffix(".voice.wav")
+        try:
+            script = build(c, head, place, before, after, PRE_S, dur, wav)
+        except Exception as ex:                                    # 声が作れなくてもショートは作る（録画の音＋BGM）
+            print("台本の声を作れなかった", type(ex).__name__)
         ins += ["-stream_loop", "-1", "-i", str(BGM)]
-        vf += ("[vout];[1:a]volume=0.55,aformat=channel_layouts=stereo[bg];[0:a]aformat=channel_layouts=stereo,asplit[rec][sc];"
-               "[bg][sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=450[bgd];"
-               f"[rec][bgd]amix=inputs=2:normalize=0,afade=t=out:st={dur - 1.2:.1f}:d=1.2,loudnorm=I=-14:TP=-1.5[aout]")
+        if script:
+            ins += ["-i", str(wav)]
+            cap = out.with_suffix(".cap")
+            cap.mkdir(exist_ok=True)
+            for i, x in enumerate(s for s in script if s["kind"] == "台本"):    # 新しい文には字幕（実況は録画の字幕のまま）
+                f_ = cap / f"{i}.txt"
+                f_.write_text(wrap(x["text"], 16), encoding="utf-8")
+                vf += (f",drawtext={F}:textfile={f_}:fontsize=36:line_spacing=8:fontcolor=#ffe9f3:borderw=4:bordercolor=#0b1016:box=1:boxcolor=#3a1630@0.75:"
+                       f"boxborderw=12:x=(w-tw)/2:y=h*0.60:enable='between(t,{x['at']:.2f},{x['at'] + x['dur'] + 0.2:.2f})'")
+            vf += ("[vout];[1:a]volume=0.5,aformat=channel_layouts=stereo[bg];[2:a]aformat=channel_layouts=stereo,asplit[vo][sc];"
+                   "[bg][sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=450[bgd];"
+                   f"[vo][bgd]amix=inputs=2:normalize=0,afade=t=out:st={dur - 1.2:.1f}:d=1.2,loudnorm=I=-14:TP=-1.5[aout]")
+        else:
+            vf += ("[vout];[1:a]volume=0.55,aformat=channel_layouts=stereo[bg];[0:a]aformat=channel_layouts=stereo,asplit[rec][sc];"
+                   "[bg][sc]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=450[bgd];"
+                   f"[rec][bgd]amix=inputs=2:normalize=0,afade=t=out:st={dur - 1.2:.1f}:d=1.2,loudnorm=I=-14:TP=-1.5[aout]")
         maps = ["-map", "[vout]", "-map", "[aout]"]
     r = subprocess.run(["nice", "-n", "19", "ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", vf, *maps, "-t", f"{dur:.1f}",
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-threads", "1", "-pix_fmt", "yuv420p",
                         "-c:a", "aac", "-b:a", "160k", "-r", "30", "-movflags", "+faststart", str(out)])
+    if script:
+        out.with_suffix(".script.json").write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")   # 台本（確認用）
     return r.returncode == 0, round(time.time() - t0, 1)
 
 
