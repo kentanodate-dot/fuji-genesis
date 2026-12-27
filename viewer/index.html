@@ -1216,7 +1216,7 @@ function updateViewers() {
 }
 async function pollSong() {                                     // BGM のクレジット（CC BY 4.0）
   const g = await getJSON("/data/song.json");
-  $("song").textContent = g && g.title ? `♪ ${g.title} / Kevin MacLeod (CC BY 4.0)` : "";
+  $("song").textContent = g && g.title ? (g.by ? `♪ ${g.title} / ${g.by}` : `♪ ${g.title} / Kevin MacLeod (CC BY 4.0)`) : "";
 }
 async function pollLayers() { const l = await getJSON("/data/layers.json"); if (l) { layers = l; drawLayer(); } }
 async function pollEvents() {

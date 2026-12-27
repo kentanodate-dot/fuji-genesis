@@ -90,6 +90,7 @@ class Voice:
         self.sfx = np.zeros((0, 2), np.float32)             # 効果音（MUSE_TASK:009）
         self.ngain = 1.0                                     # 通常の BGM のフェード（結婚式の曲の前後）
         self.gain = MUSIC_GAIN
+        self.music_gain, self.duck, self.release = MUSIC_GAIN, 0.3, 0.15   # 従来の BGM の音量・発話中の倍率・戻す速さ（20 曲ループは bgm20 が設定）
         self.song = None
         self.lock = threading.Lock()
 
@@ -152,12 +153,33 @@ class Voice:
                     self.se_count = getattr(self, "se_count", 0) + 1
                     self.note(f"効果音: {k}")
 
+    def scene_now(self) -> str:
+        """BGM の場面（世界の局面は state.json の phase・夜は実時刻）。state が読めない時は平時とみなす。"""
+        from tools import bgm20
+        try:
+            phase = json.loads((self.song_dir / "state.json").read_text(encoding="utf-8")).get("phase")
+        except (OSError, ValueError):
+            phase = None
+        return bgm20.pick_scene(phase, time.localtime().tm_hour)
+
     def music_player(self):
         """data/bgm の曲をシャッフルで流す（全曲が一巡するまで同じ曲を流さない）。曲名は song.json（クレジット用）。"""
         import random
         import subprocess
+        from tools import bgm20
         order = []
         while not self.stop.is_set():
+            if not bgm20.legacy_requested() and bgm20.available() and time.time() >= getattr(self, "legacy_until", 0):     # MUSE_TASK:035 20 曲ループ（戻す: FG_BGM_LEGACY=1 か bgm_legacy.flag）
+                self.music_gain, self.duck, self.release = bgm20.GAIN, bgm20.DUCK, bgm20.DUCK_RELEASE
+                self.note("BGM: 20 曲ループ")
+                try:
+                    bgm20.run_player(self, self.scene_now)
+                except Exception as ex:                                 # 失敗しても配信は止めず、従来の BGM へ
+                    self.note(f"BGM 20 曲が失敗（{type(ex).__name__}: {ex}）→ 従来の BGM")
+                    self.legacy_until = time.time() + 600
+                self.music_gain, self.duck, self.release = MUSIC_GAIN, 0.3, 0.15
+                self.note("BGM: 従来の曲に戻す")
+                continue
             songs = sorted(BGM_DIR.glob("*.mp3")) if BGM_DIR.exists() else []
             if not songs:
                 time.sleep(30)
@@ -239,9 +261,10 @@ class Voice:
                         if wed:
                             if len(sp_) < n:
                                 sp_ = np.concatenate([sp_, np.zeros((n - len(sp_), 2), np.float32)])
-                            m = m + sp_ * 1.6                                # 結婚式の曲は通常の BGM より少し大きく（声の間は下の 3 割に下がる）
-                        target = MUSIC_GAIN * (0.3 if np.abs(out).max() > 0.01 else 1.0)   # 声の間は BGM を 3 割に
-                        self.gain += (target - self.gain) * 0.15
+                            m = m + sp_ * 1.6 * (MUSIC_GAIN / self.music_gain)                                # 結婚式の曲は通常の BGM より少し大きく（声の間は下の 3 割に下がる）
+                        talking = np.abs(out).max() > 0.01
+                        target = self.music_gain * (self.duck if talking else 1.0)   # 声の間は BGM を下げる（従来 3 割・20 曲は -5dB）
+                        self.gain += (target - self.gain) * (0.15 if talking else self.release)
                         out = out + m * self.gain
                         with self.lock:
                             se, self.sfx = self.sfx[:n], self.sfx[n:]
