@@ -4,7 +4,7 @@ After=aivisspeech-persist.service
 
 [Service]
 WorkingDirectory=/home/ubuntu/services/fuji-genesis
-ExecStart=/home/ubuntu/services/fuji-genesis/.venv/bin/python -m tools.golive --out /home/ubuntu/services/fuji-genesis/data/broadcast --hours 11.9
+ExecStart=/home/ubuntu/services/fuji-genesis/.venv/bin/python -m tools.golive --out /home/ubuntu/services/fuji-genesis/data/broadcast --hours 13
 MemoryMax=5G
 KillMode=mixed
 TimeoutStopSec=60

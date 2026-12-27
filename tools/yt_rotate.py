@@ -2,6 +2,7 @@
 
   .venv/bin/python -m tools.yt_rotate            # 今の枠（data/broadcast/youtube_broadcast_id）から次の Part へ
 手順（12/18 の実測に合わせた）:
+ 0. fuji-live を再起動して送出が戻るのを待つ（MUSE_TASK:036-2。--no-restart で省く）。失敗したら前の枠は live のまま中止
  1. 次の Part の公開枠を作る（自動開始・自動終了は切る）→ 同じストリーム（Default stream key）に結び付ける
  2. FFmpeg を 1 回つなぎ直す（結び付けた後につなぎ直さないと testStarting から進まなかった）。監督が数秒で起こし直す
  3. testing → live。公開の視聴ページで確認
@@ -92,6 +93,35 @@ def reconnect_ffmpeg():
     return False
 
 
+RESTART_WAIT_S = 240                     # 再起動後、送出（FFmpeg + 1935 番）が戻るまで待つ上限
+
+
+def live_ready() -> bool:
+    """fuji-live が動いていて、YouTube への送出（1935 番）がつながっているか。"""
+    if subprocess.run(["systemctl", "--user", "is-active", "-q", "fuji-live"]).returncode != 0:
+        return False
+    out = subprocess.run(["ss", "-tn", "state", "established", "( dport = :1935 )"], capture_output=True, text=True).stdout
+    return len(out.strip().splitlines()) > 1
+
+
+def restart_live(wait_s: int = RESTART_WAIT_S) -> bool:
+    """Part 切替と同時に fuji-live を綺麗に再起動する（MUSE_TASK:036-2。11.9 時間ごとの再起動の代わり）。
+    新しい枠を作る前に行う: 失敗しても前の枠は live のまま（呼び出し側が中止して 15 分後にやり直す）。"""
+    t0 = time.time()
+    r = subprocess.run(["systemctl", "--user", "restart", "fuji-live"], capture_output=True, text=True)
+    if r.returncode != 0:
+        log(f"fuji-live の再起動に失敗: {r.stderr.strip()[:150]}")
+        return False
+    time.sleep(20)
+    while time.time() - t0 < wait_s:
+        if live_ready():
+            log(f"fuji-live を再起動した（送出が戻るまで {int(time.time() - t0)} 秒）")
+            return True
+        time.sleep(5)
+    log(f"fuji-live の再起動後、{wait_s} 秒たっても送出が戻らない")
+    return False
+
+
 def create(tok, title: str, desc: str, when_iso: str) -> dict:
     return send(tok, "POST", "liveBroadcasts?part=snippet,status,contentDetails", {
         "snippet": {"title": title, "description": desc, "scheduledStartTime": when_iso},
@@ -164,13 +194,15 @@ def schedule_next(hours: float | None = None):
     log(f"次の切替を自動で予約した: {when.strftime('%m/%d %H:%M')}" if r.returncode == 0 else f"次の切替の自動予約に失敗: {r.stderr.strip()[:200]}")
 
 
-def main():
+def main(restart: bool = True):
     parts = json.loads(PARTS.read_text(encoding="utf-8")) if PARTS.exists() else {"parts": []}
     if not parts["parts"]:                                       # 最初の枠（12/18 19:36 開始・創世 0 年から）
         parts["parts"].append({"part": 1, "id": CUR.read_text().strip(), "season": 1, "y0": 0})
     cur = parts["parts"][-1]
     tok = token()
     old = broadcast(tok, cur["id"])
+    if restart and not restart_live():
+        raise SystemExit(f"fuji-live の再起動が済まない。前の枠 {cur['id']} は live のまま（次の切替で再度試す）")
     sid = old["contentDetails"]["boundStreamId"]
     season, year = world()
     snap = snapshot()
@@ -235,7 +267,7 @@ if __name__ == "__main__":
         prepare(int(sys.argv[2]), float(sys.argv[3]), sys.argv[4])
     else:
         try:
-            main()
+            main(restart="--no-restart" not in sys.argv)
         except BaseException as ex:                              # 切替に失敗: 15 分後にやり直す予約を入れて、予約が途切れないようにする
             log(f"切替に失敗（{type(ex).__name__}: {str(ex)[:150]}）→ 15 分後にやり直す")
             schedule_next(0.25)
