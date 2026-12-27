@@ -11,7 +11,7 @@ AI が自分で作業を進める時の基準。ここに書いた範囲は確�
 1. 秘密（配信キー・OAuth・OpenAI の鍵）を出力・コミット・Issue に書かない。キーの値は照合だけ（~/.config/openttd-stream/youtube.env・~/.config/td-stream/secret.env・~/.config/fuji-genesis/）
 2. sudo は使わない（必要なら HUMAN_TASKS.md に Termius 用のコマンド）
 3. ~/codex-worker/repo には触らない。防衛王3（~/services/boei3）など他のサービスを止めない・設定を変えない
-4. 視聴者の個人情報を保存しない（コメント本文は返事用に直近 30 件・80 字まで）
+4. 視聴者の個人情報を保存しない。コメントは表示名・HMAC の鍵・本文（200 字まで）だけをシーズン別に記録（MUSE_TASK:022・data/broadcast/comments）。チャンネル ID は残さない。注入・荒らしは本文を残さない。Issue には件数だけ書く
 5. 追加課金なし。ひまりの実況の LLM は月 3,000 円（2,850 円で停止）・用途別に日割り
 
 ## 確認なしで進めてよいこと（本番の安全な操作）

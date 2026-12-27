@@ -108,6 +108,8 @@ class Chat:
         self.chat_id, self.bid, self.turn = None, None, 0
         cp = self.out / "chat_class.json"
         self.cls_count = json.loads(cp.read_text()) if cp.exists() else {}
+        from tools.comment_log import CommentLog
+        self.log = CommentLog(self.out)                          # 全コメントのシーズン別記録（MUSE_TASK:022）
 
     def _get(self, path, **params):
         self.turn += 1
@@ -149,18 +151,23 @@ class Chat:
                 key, name = self.author_key(a.get("channelId", "")), clean_name(a.get("displayName", ""))
                 cls = G.classify(sn.get("displayMessage") or "")
                 self.cls_count[cls] = self.cls_count.get(cls, 0) + 1
-                if cls in ("注入", "荒らし"):                    # 指示の注入らしき文・荒らしは使わない（011。件数だけ記録・本文は残さない）
+                text = sn.get("displayMessage") or ""
+                if cls in ("注入", "荒らし"):
+                    self._log(name, key, text, cls)                    # 指示の注入らしき文・荒らしは使わない（011。件数だけ記録・本文は残さない）
                     continue
                 cam = camera_target(sn.get("displayMessage") or "")
                 if cam:                                          # 観戦の依頼（042）: 誕生・転生・参戦は起こさない
                     with open(self.live_dir / "camera_requests.jsonl", "a", encoding="utf-8") as cf:
                         cf.write(json.dumps({"id": m["id"][-24:], "author": key, "name": name, "target": cam}, ensure_ascii=False) + "\n")
+                    self._log(name, key, text, cls, "観戦")
                     continue
                 vote = vote_choice(sn.get("displayMessage") or "")
                 if vote:                                         # 視聴者投票（043-E）: 観戦先を選ぶだけ。誕生・転生・参戦は起こさない
                     with open(self.live_dir / "vote_requests.jsonl", "a", encoding="utf-8") as vf:
                         vf.write(json.dumps({"id": m["id"][-24:], "author": key, "target": vote}, ensure_ascii=False) + "\n")
+                    self._log(name, key, text, cls, "投票")
                     continue
+                self._log(name, key, text, cls)
                 if cls in ("質問", "応援", "雑談"):              # ひまりの返事用（010 耳と目）: 本文は 80 字まで・直近 30 件だけ
                     self._inbox({"name": name, "author": key, "text": (sn.get("displayMessage") or "")[:80], "cls": cls, "wall": round(time.time(), 1)})
                 role = dungeon_role(sn.get("displayMessage") or "")
@@ -170,6 +177,12 @@ class Chat:
         (self.out / "chat_seen.json").write_text(json.dumps(self.seen))
         (self.out / "chat_class.json").write_text(json.dumps(self.cls_count, ensure_ascii=False))
         return n
+
+    def _log(self, name, key, text, cls, kind=None):
+        try:
+            self.log.record(name, key, text, cls, kind)
+        except (OSError, ValueError) as ex:                     # 記録の失敗で参加の処理を止めない
+            self.note(f"コメントの記録に失敗（{type(ex).__name__}）。続ける")
 
     def _inbox(self, rec: dict):
         p = self.out / "himari" / "chat_inbox.jsonl"
