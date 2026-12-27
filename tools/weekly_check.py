@@ -2,7 +2,7 @@
 
   .venv/bin/python -m tools.weekly_check
 
-- テストは 2 組に分けて、優先度を下げ（nice 19）メモリ上限つきで実行（配信の fps を落とさない）
+- テストは 2 組に分けて、優先度を下げ（Nice=19・CPU は 1 コア分まで）メモリ上限つきで実行（配信の fps を落とさない。12/28 nice が効いていなかったのを直した）
 - 配信画面は tools/verify_viewer.py（試験用サーバー 8838）
 - 結果は data/broadcast/weekly/<日付>.md と Issue #16
 """
@@ -18,7 +18,7 @@ TESTS = sorted(p.stem for p in (ROOT / "tests").glob("test_*.py"))
 
 
 def run_tests(mods: list[str]) -> tuple[str, list[str]]:
-    r = subprocess.run(["nice", "-n", "19", "systemd-run", "--user", "--wait", "--pipe", "-q", "-p", "MemoryMax=2500M", f"--working-directory={ROOT}",
+    r = subprocess.run(["systemd-run", "--user", "--wait", "--pipe", "-q", "-p", "MemoryMax=2500M", "-p", "Nice=19", "-p", "CPUQuota=100%", f"--working-directory={ROOT}",
                         "-E", f"PYTHONPATH={ROOT}", str(ROOT / ".venv/bin/python"), "-m", "unittest", *[f"tests.{m}" for m in mods]],
                        capture_output=True, text=True, timeout=6 * 3600)
     out = r.stdout + r.stderr
@@ -32,7 +32,7 @@ def main():
     half = len(TESTS) // 2
     a = run_tests(TESTS[:half])
     b = run_tests(TESTS[half:])
-    v = subprocess.run([str(Path.home() / "services/td-stream/.venv/bin/python"), "-I", str(ROOT / "tools/verify_viewer.py")],
+    v = subprocess.run(["nice", "-n", "19", str(Path.home() / "services/td-stream/.venv/bin/python"), "-I", str(ROOT / "tools/verify_viewer.py")],
                        capture_output=True, text=True, cwd=ROOT, timeout=600)
     vfail = [ln for ln in v.stdout.splitlines() if ln.startswith("FAIL")]
     vres = next((ln for ln in v.stdout.splitlines() if ln.startswith("結果")), "結果: 実行できなかった")
