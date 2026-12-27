@@ -92,6 +92,11 @@
   #birth.death .k { color:#c9cfe8; } #birth.death .n { text-shadow:0 1px 3px #000; } #birth.death .d { color:#d7dbea; }
   #birth .r { margin-top:5px; font-size:14px; font-weight:900; color:#ffd2e6; }
   @keyframes birthIn { 0% { transform:scale(.6); opacity:0; } 60% { transform:scale(1.06); opacity:1; } 100% { transform:scale(1); } }
+  /* 033-5 ひまりの部屋の QR（帯の外・右下の時計の左。?qr=0 で消す） */
+  #qr { display:none; }
+  body.bc.qr:not(.vt) #qr { display:block; position:absolute; left:858px; bottom:8px; width:112px; padding:5px 5px 4px; box-sizing:border-box; border-radius:8px; background:#0b1016e6; text-align:center; }
+  #qr img { width:100%; display:block; border-radius:3px; image-rendering:pixelated; }
+  #qr div { font-size:12px; font-weight:800; color:#ffd2e6; margin-top:3px; white-space:nowrap; }
   #hud, #join, #lifewin { display:none; }
   body.bc.hud:not(.vt) #invite { display:none; }
   body.bc.hud:not(.vt) #hud { display:block; position:absolute; left:451px; top:46px; width:378px; box-sizing:border-box; padding:8px 12px 9px; border-radius:12px; text-align:center;
@@ -215,7 +220,7 @@
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
 <canvas id="dgscene" width="800" height="600" hidden></canvas>
-<div id="birth"></div><div id="hud"></div><div id="join">💬 コメントすると、あなたがこの世界に誕生します<small>死んだら再コメントで転生 ／ ダンジョンは「！ダンジョン　剣」</small></div><div id="lifewin"></div>
+<div id="birth"></div><div id="qr"><img src="/chr/himari_room_qr.png" alt=""><div>🏠 ひまりの部屋</div></div><div id="hud"></div><div id="join">💬 コメントすると、あなたがこの世界に誕生します<small>死んだら再コメントで転生 ／ ダンジョンは「！ダンジョン　剣」</small></div><div id="lifewin"></div>
 <div id="invite">💬 コメントすると<br>あなたの名前で富士山から<br>誕生！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生<br>生きている間は1人だけ</small></div>
 <div class="bar">
   <h1>富士創世記</h1>
@@ -1665,9 +1670,10 @@ function drawFuji(now) {
 }
 // ---- 上部中央の現在表示（025-3）・人生密着の小窓（023 / 025-5）。表示だけ（シムは変えない）。人物・功績は state と事件台帳の実データだけ
 const HUD_ON = BC && !VT && QS.get("hud") !== "0", LIFE_ON = BC && !VT && QS.get("life") !== "0";
-const COUNT_ON = QS.get("count") !== "0", DEATH_ON = BC && QS.get("death") !== "0";   // 033-1・033-3（?count=0 / ?death=0 で戻す）
+const COUNT_ON = QS.get("count") !== "0", DEATH_ON = BC && QS.get("death") !== "0", NEXT_ON = QS.get("next") !== "0";   // 033-1・033-3（?count=0 / ?death=0 で戻す）
 if (HUD_ON) document.body.classList.add("hud");
 if (LIFE_ON) document.body.classList.add("life");
+if (BC && !VT && QS.get("qr") !== "0") document.body.classList.add("qr");
 const hhmm = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600); return h >= 1 ? `約${h}時間${h < 10 ? Math.floor(s % 3600 / 60) + "分" : ""}` : `約${Math.max(1, Math.floor(s / 60))}分`; };
 function hudTick() {
   if (!HUD_ON || !cur) return;
@@ -1684,7 +1690,9 @@ function hudTick() {
   if (COUNT_ON && e && (ph === "崩壊" || ph === "終焉期間") && e.cut_t > t) {   // 033-1 生存者カウントダウン: 区切りの時刻まで何人残るか
     const left = e.cut_t - t, at = new Date(Date.now() + left * 1000), hm = `${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}`;
     el.innerHTML = `<div class="sb">🔥 ${esc(cause || ph)}・赤い地図 ${endPct}%</div><div class="ph" style="font-size:34px">生存者 ${(cur.pop || 0).toLocaleString()} 人</div>`
-      + `<div class="nx">⏳ ${hm} の区切りまで あと ${Math.floor(left / 3600)}時間${String(Math.floor(left % 3600 / 60)).padStart(2, "0")}分</div>`;
+      + (ph === "終焉期間" && NEXT_ON && Math.floor(Date.now() / 6000) % 2               // 033-4 次の世界の予告（区切りと同時に本体が次の期を始める・sim/live.py _next_season）
+        ? `<div class="nx">▶ 次の世界（第${cur.season + 1}期）は ${hm} に始まる</div>`
+        : `<div class="nx">⏳ ${hm} の区切りまで あと ${Math.floor(left / 3600)}時間${String(Math.floor(left % 3600 / 60)).padStart(2, "0")}分</div>`);
     return;
   }
   const fs = P[0].length > 13 ? 22 : P[0].length > 10 ? 25 : 30;                 // 長い出来事の名前も 1 行に収める
@@ -1765,6 +1773,38 @@ function drawPillar(x, y, a, now) {
   for (let k = 0; k < 16; k++) { const q = ((now / 1600) + k / 16) % 1, ox = Math.sin(k * 2.3 + now / 500) * 22 * u;
     ctx.fillStyle = `rgba(255,${220 + 35 * q | 0},150,${(1 - q) * Math.min(1, (1 - a) * 4)})`; ctx.fillRect(x + ox, y - q * H * 0.9, 3, 3); }
 }
+// ---- 常連の家（033-2・026-3）: 何代も生まれ変わっている参加者（participants.json の代の数が HOME_MIN_GEN 以上）の家を、
+// いちばん新しい代が住む（住んでいた）集落のそばに建てる。最大 HOME_MAX 軒。実際の参加の記録だけ。?home=0 で消す
+const HOME_ON = BC && QS.get("home") !== "0", HOME_MIN_GEN = 3, HOME_MAX = 8;
+let homes = [], homesAt = -1e9;
+function homeList() {
+  const by = {};
+  for (const p of lifeParts || []) {
+    const n = String(p.name || "").split("（")[0]; if (!n) continue;
+    const b = by[n] || (by[n] = { name: n, gen: 0, settlement: null });
+    if ((p.gen || 1) >= b.gen) { b.gen = p.gen || 1; b.settlement = p.settlement || b.settlement; }
+  }
+  return Object.values(by).filter((b) => b.gen >= HOME_MIN_GEN && b.settlement).sort((a, b) => b.gen - a.gen).slice(0, HOME_MAX);
+}
+function drawHomes(now) {
+  if (!HOME_ON || !cur) return;
+  if (lifeParts && now - homesAt > 30000) { homesAt = now; homes = homeList(); }   // 参加者の記録を読み込んでから
+  const u = Math.max(1, Math.min(2.4, view.s / baseS));
+  for (const h of homes) {
+    const st = cur.settlements.find((x) => x.name === h.settlement); if (!st) continue;
+    const ang = (hashId(h.name) % 628) / 100, [cx, cy] = toS(st.x, st.y), x = cx + Math.cos(ang) * 30 * u, y = cy + Math.sin(ang) * 30 * u;
+    if (x < -60 || y < -60 || x > cv.width + 60 || y > cv.height + 60) continue;
+    const w = 12 * u, hh = 9 * u;
+    ctx.fillStyle = "#0008"; ctx.fillRect(x - w / 2 + 2, y + 2, w, hh * 0.25);
+    ctx.fillStyle = "#f3e2c0"; ctx.fillRect(x - w / 2, y - hh, w, hh);                                        // 壁
+    ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.moveTo(x - w * 0.65, y - hh); ctx.lineTo(x, y - hh * 1.9); ctx.lineTo(x + w * 0.65, y - hh); ctx.fill();   // 屋根
+    ctx.fillStyle = "#6b4423"; ctx.fillRect(x - w * 0.12, y - hh * 0.55, w * 0.24, hh * 0.55);               // 戸
+    ctx.fillStyle = isNight() ? "#ffd96b" : "#8fc6ff"; ctx.fillRect(x + w * 0.2, y - hh * 0.75, w * 0.18, w * 0.18);   // 窓（夜は灯る）
+    const label = `🏠 ${h.name}さんの家`;
+    ctx.font = `bold ${Math.round(11 + u * 1.5)}px sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016";
+    ctx.strokeText(label, x, y + hh * 0.6 + 12); ctx.fillStyle = "#ffe27a"; ctx.fillText(label, x, y + hh * 0.6 + 12); ctx.textAlign = "start";
+  }
+}
 let lastDraw = 0;
 const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
@@ -1842,6 +1882,7 @@ function frame() {
   if (BC) { const t = camLabel ? (camLabel.startsWith("📺") ? camLabel : "🎥 " + camLabel) : ""; if (t !== lastCam) { $("cam").textContent = t; lastCam = t; } }
   drawDungeons();
   if (BC) drawFx(now);
+  drawHomes(now);                                                  // 常連の家（033-2・人の印の上に）
   drawViewerPins(now);
   if ($("tBattle").checked) {
     const blink = (Math.sin(now / 200) + 1) / 2;
