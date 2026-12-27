@@ -105,6 +105,30 @@ class Memory:
             c["prev_life"] = json.loads(p[0]) if p else None
         return c
 
+    def place_facts(self, text: str, limit: int = 3) -> str | None:
+        """コメントに出てきた国・集落の今の実データ（stats.json の国・state.json の集落）。質問への返事の材料（12/28）。"""
+        try:
+            stats = json.loads((self.live / "stats.json").read_text(encoding="utf-8"))
+            state = json.loads((self.live / "state.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        nat_name = {n.get("id"): n.get("name") for n in stats.get("nations") or []}
+        people = {p.get("id"): p.get("name") for p in state.get("people") or []}
+        out = []
+        for n in stats.get("nations") or []:
+            nm = n.get("name") or ""
+            if nm and nm in text:
+                m = n.get("marriage") or {}
+                ld = people.get(n.get("leader"))
+                out.append(f"{nm}: 人口 {n.get('pop', 0)} 人・集落 {n.get('settlements', 0)}・政治は{n.get('gov') or '不明'}"
+                           + (f"・指導者は{ld}" if ld else "") + (f"・結婚の制度は{m['kind']}（配偶者は {m.get('max')} 人まで）" if m.get("kind") else ""))
+        for st in sorted(state.get("settlements") or [], key=lambda x: -len(x.get("name", ""))):
+            nm = st.get("name") or ""
+            if nm and re.search(re.escape(nm) + r"(?!\d)", text):
+                out.append(f"{nm}: 人口 {st.get('pop', 0)} 人" + (f"・{nat_name.get(st.get('nation'))}の集落" if nat_name.get(st.get("nation")) else "・どの国にも入っていない")
+                           + ("・港がある" if st.get("port") else "") + ("・地下の集落" if st.get("ug") else ""))
+        return "今の世界の事実: " + " ／ ".join(out[:limit]) if out else None
+
     def recall(self, e: dict) -> str | None:
         """この事件に関係する記憶を 1 つだけ、事実の文で返す（無ければ None）。"""
         txt, eid, t = e.get("text", ""), e.get("id"), int(e.get("t", 0))

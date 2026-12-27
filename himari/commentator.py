@@ -412,6 +412,14 @@ class Himari:
                 card = self.memory.recall({"text": f"「{name}」さん", "t": e.get("t", 0), "season": e.get("season", 0)})
             except Exception:
                 card = None
+        facts = None
+        if self.memory:                                  # 質問に出てきた国・集落の今の実データ（12/28: 「エワ国はどんな国？」に事実で答える）
+            try:
+                facts = self.memory.place_facts(c["text"])
+            except Exception:
+                facts = None
+        if facts:
+            card = f"{card}\n{facts}" if card else facts
         tsukkomi = bool(re.search(r"違う|ちがう|じゃない|じゃなくて|本当は|ほんとは|って意味|のことだよ|なんだよ", c["text"])) and bool(self.recent_texts)
         if tsukkomi and self.memory:                     # ツッコミ: 直前の話題の教えとして覚える（確かめていない教え・011 の分類で注入・荒らしは来ない）
             try:

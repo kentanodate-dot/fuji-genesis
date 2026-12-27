@@ -154,3 +154,24 @@ class TestTeaching(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PlaceFactsTest(unittest.TestCase):
+    def test_nation_and_settlement_facts_from_live_data(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from himari.memory import Memory
+        d = Path(tempfile.mkdtemp())
+        (d / "stats.json").write_text(json.dumps({"nations": [{"id": "S2-N1", "name": "エワ国", "pop": 2174, "settlements": 11, "gov": "長老合議制",
+                                                               "leader": "P1", "marriage": {"kind": "一妻多夫", "max": 3}}]}), encoding="utf-8")
+        (d / "state.json").write_text(json.dumps({"people": [{"id": "P1", "name": "ウデ"}], "settlements": [
+            {"name": "集落1", "pop": 10, "nation": "S2-N1"}, {"name": "集落14", "pop": 251, "nation": None, "port": True}]}), encoding="utf-8")
+        m = Memory(d / "m.sqlite", d)
+        f = m.place_facts("エワ国はどんな国？")
+        self.assertIn("長老合議制", f)
+        self.assertIn("指導者はウデ", f)
+        f = m.place_facts("集落14ってどこ？")
+        self.assertIn("集落14: 人口 251 人", f)
+        self.assertNotIn("集落1:", f)                     # 「集落14」の中の「集落1」は拾わない
+        self.assertIsNone(m.place_facts("こんにちは"))
