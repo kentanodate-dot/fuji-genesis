@@ -48,7 +48,7 @@ def main(query: str = "?hb=1") -> int:
               const vis = (id) => { const e = document.getElementById(id); if (!e) return null; const cs = getComputedStyle(e);
                 if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return null; const r = e.getBoundingClientRect();
                 return r.width && r.height ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; };
-              const ids = ['invite', 'now', 'spot', 'banner', 'bigcard'];
+              const ids = ['invite', 'hud', 'now', 'spot', 'banner', 'bigcard'];
               return { band: Object.fromEntries(ids.map((i) => [i, vis(i)])),
                 himari: ['himari', 'himari-rig', 'hv-idle', 'hv-talk'].filter((i) => vis(i)),
                 side: [...document.getElementById('side').children].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id || e.className || e.tagName),

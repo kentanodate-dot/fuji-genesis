@@ -78,6 +78,31 @@
   #bigcard .bar { height:8px; background:#333; border-radius:4px; overflow:hidden; } #bigcard .bar i { display:block; height:100%; background:#5ee07a; transition:width .3s; }
   #bigcard .h { font-size:28px; font-weight:800; margin:4px 0 6px; } #bigcard .b { font-size:16px; line-height:1.6; } #bigcard .d { color:var(--dim); font-size:13px; }
   #invite { display:none; }
+  /* ---- 025・023（12/27 前倒し）: 上部中央の大きな現在表示・下部の参加案内・左の人生密着の小窓。?hud=0 / ?life=0 で元に戻す */
+  #hud, #join, #lifewin { display:none; }
+  body.bc.hud:not(.vt) #invite { display:none; }
+  body.bc.hud:not(.vt) #hud { display:block; position:absolute; left:451px; top:46px; width:378px; box-sizing:border-box; padding:8px 12px 9px; border-radius:12px; text-align:center;
+    background:linear-gradient(#141c26f2, #0b1016f2); border:2px solid #3d5168; box-shadow:0 4px 14px #0009; }
+  #hud .ph { white-space:nowrap; overflow:hidden; font-size:30px; font-weight:900; line-height:1.15; letter-spacing:.02em; color:#fff; text-shadow:0 2px 4px #000; }
+  #hud .sb { margin-top:4px; font-size:17px; font-weight:700; color:#dfe8f2; }
+  #hud .nx { margin-top:3px; font-size:16px; font-weight:800; color:#ffd96b; }
+  #hud.p-omen { border-color:#ff9a3c; } #hud.p-omen .ph { color:#ffc06b; }
+  #hud.p-end { border-color:#ff4a2a; background:linear-gradient(#3a0f0af2, #1a0806f2); } #hud.p-end .ph { color:#ff8a5c; }
+  body.bc.hud:not(.vt) #join { display:block; position:absolute; left:439px; width:402px; bottom:0; box-sizing:border-box; padding:5px 8px 6px; text-align:center; z-index:6;
+    background:linear-gradient(90deg, #ff6fa8f0, #ffb46af0); color:#1a0f14; font-size:16px; font-weight:900; white-space:nowrap; letter-spacing:-.01em; border-radius:10px 10px 0 0; line-height:1.25; }
+  #join small { display:block; font-size:12px; font-weight:700; opacity:.85; }
+  body.bc.life:not(.vt) #flow { display:none; }
+  body.bc.life:not(.vt) #lifewin { display:flex; flex-direction:column; gap:8px; position:absolute; left:14px; top:222px; width:300px; }
+  #lifewin .w { position:relative; display:flex; gap:10px; align-items:center; padding:7px 10px; border-radius:10px; background:#0b1016e8; border:2px solid #4fb3e8; min-height:92px; box-sizing:border-box; }
+  #lifewin .w.hero { border-color:#e8c25a; background:linear-gradient(#2a2108ee, #0b1016ee); }
+  #lifewin .pic { flex:none; width:64px; height:64px; border-radius:10px; background:#18222e; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:34px; line-height:1; }
+  #lifewin .pic span { font-size:11px; font-weight:800; color:#cfe0ff; margin-top:3px; }
+  #lifewin .w.hero .pic { background:#3a2e0c; }
+  #lifewin .tx { min-width:0; flex:1; }
+  #lifewin .k { font-size:11px; font-weight:800; color:#7fdcff; letter-spacing:.05em; } #lifewin .w.hero .k { color:#ffd96b; }
+  #lifewin .h { font-size:16px; font-weight:900; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #lifewin .d { font-size:12px; color:#c9d4e0; line-height:1.35; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  #lifewin .st { font-size:13px; font-weight:800; color:#ffe9a8; }
   #invite small { display:block; font-size:13px; font-weight:700; letter-spacing:.02em; margin-top:1px; opacity:.85; }
   body.bc #invite { display:block; position:absolute; left:50%; transform:translateX(-50%); top:46px; white-space:normal; width:400px; text-align:center; line-height:1.3;
     padding:6px 14px; border-radius:18px; background:linear-gradient(90deg,#ff7ab6,#ffb36b); color:#1a0d14; font-size:23px; font-weight:800;
@@ -177,6 +202,7 @@
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
 <canvas id="dgscene" width="800" height="600" hidden></canvas>
+<div id="hud"></div><div id="join">💬 コメントすると、あなたがこの世界に誕生します<small>AI が自分で暮らして成長 ／ 死んだら再コメントで転生</small></div><div id="lifewin"></div>
 <div id="invite">💬 コメントすると<br>あなたの名前で富士山から<br>誕生！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生<br>生きている間は1人だけ</small></div>
 <div class="bar">
   <h1>富士創世記</h1>
@@ -577,6 +603,7 @@ function flowPush(e) {
   flowQ.sort((a, b) => (b.viewer - a.viewer) || ((a.daily ? 1 : 0) - (b.daily ? 1 : 0)));   // コメントした人の大事な出来事 → 日常 → 普通の人
 }
 function flowTick() {
+  if (typeof LIFE_ON !== "undefined" && LIFE_ON) { flowQ.length = 0; return; }   // 左の人生密着の小窓を出す間は流れる速報を出さない（場所が重なるため・025）
   if (VT) return;                                                  // 縦型は流れる速報を出さない（「今起きてること」1 行）
   const now = performance.now(), box = $("flow");
   while (flowQ.length && now - flowQ[0].t > 60000) flowQ.shift();  // 1 分以上待った速報は捨てる（古い事件を連呼しない）
@@ -713,10 +740,10 @@ function dgScene(e) {
     if (done) { const r = e.result || ""; g.globalAlpha = Math.min(1, (now - done) / 300); g.font = "bold 72px sans-serif"; g.lineWidth = 10; g.strokeStyle = "#000";
       const txt = r.startsWith("勝") ? "勝利！" : "撤退…"; g.strokeText(txt, W2 / 2, H2 / 2 + 20); g.fillStyle = r.startsWith("勝") ? "#ffd23f" : "#9fb0c4"; g.fillText(txt, W2 / 2, H2 / 2 + 20); g.globalAlpha = 1; }
     g.textAlign = "start";
-    if (done && now - done > 2200) { cv2.hidden = true; $("flow").style.visibility = ""; $("invite").style.visibility = ""; dgAnim = null; return; }
+    if (done && now - done > 2200) { cv2.hidden = true; $("flow").style.visibility = ""; $("invite").style.visibility = ""; $("hud").style.visibility = ""; dgAnim = null; return; }
     dgAnim = requestAnimationFrame(frame2);
   }
-  cancelAnimationFrame(dgAnim); cv2.hidden = false; $("flow").style.visibility = "hidden"; $("invite").style.visibility = "hidden"; dgAnim = requestAnimationFrame(frame2);
+  cancelAnimationFrame(dgAnim); cv2.hidden = false; $("flow").style.visibility = "hidden"; $("invite").style.visibility = "hidden"; $("hud").style.visibility = "hidden"; dgAnim = requestAnimationFrame(frame2);
   return (1200 + hits.length * step + 900 + 2200) / 1000;
 }
 // ---- ダンジョンの戦闘のリプレイ（038-C）: 実際の戦いの 1 発ごとの記録を順に見せる（直近の結果。進行中の戦いではない）
@@ -1157,6 +1184,7 @@ async function pollEvents() {
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
     noteEvent(e);                                                                                   // 世界初は読み込み直後の過去の分も拾う（043-C）
     noteCause(e);                                                                                   // 因果のつながりの手がかり（013 B）
+    noteHero(e);                                                                                    // 英雄・賢者の紹介（023）
     if (evLoaded && recent) newsPush(e);                                                            // NEWS のテロップ（017）
     if (evLoaded && recent) { flowPush(e); if (BC) fxEvent(e); }                                                             // 流れる速報（読み込み直後の古い事件は出さない）
     if (evLoaded && recent && ["結婚", "出産", "就職", "転職", "昇進", "参戦", "訃報", "パーティー", "ダンジョン戦闘"].includes(e.type)) {
@@ -1592,6 +1620,73 @@ function drawFuji(now) {
   ctx.strokeText("富士山", sx, y - 6); ctx.fillText("富士山", sx, y - 6); ctx.textAlign = "start";
   ctx.restore();
 }
+// ---- 上部中央の現在表示（025-3）・人生密着の小窓（023 / 025-5）。表示だけ（シムは変えない）。人物・功績は state と事件台帳の実データだけ
+const HUD_ON = BC && !VT && QS.get("hud") !== "0", LIFE_ON = BC && !VT && QS.get("life") !== "0";
+if (HUD_ON) document.body.classList.add("hud");
+if (LIFE_ON) document.body.classList.add("life");
+const hhmm = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600); return h >= 1 ? `約${h}時間${h < 10 ? Math.floor(s % 3600 / 60) + "分" : ""}` : `約${Math.max(1, Math.floor(s / 60))}分`; };
+function hudTick() {
+  if (!HUD_ON || !cur) return;
+  const ph = cur.phase || "平時", cause = cur.cause || "", e = cur.end, t = cur.t;
+  const P = { "平時": ["🌱 平和な時代", ""], "予兆": [`⚠ 予兆・${cause}`, "omen"], "崩壊": [`🔥 崩壊・${cause}`, "end"], "終焉期間": ["🔥 終焉の時", "end"], "全滅": ["🕯 世界の終わり", "end"] }[ph] || [ph, ""];
+  let nx = "";
+  if (e) {
+    if (ph === "平時" && e.omen_t > t) nx = `${cause ? cause + "の" : "終焉の"}予兆まで ${hhmm(e.omen_t - t)}`;
+    else if (ph === "予兆" && e.strike_t > t) nx = `災害まで ${hhmm(e.strike_t - t)}`;
+    else if (ph === "崩壊" && e.end_t > t) nx = `誕生が止まるまで ${hhmm(e.end_t - t)}`;
+    else if (ph === "終焉期間" && e.cut_t > t) nx = `第${cur.season}期の区切りまで ${hhmm(e.cut_t - t)}`;
+  }
+  const el = $("hud"); el.className = P[1] ? "p-" + P[1] : "";
+  const fs = P[0].length > 13 ? 22 : P[0].length > 10 ? 25 : 30;                 // 長い出来事の名前も 1 行に収める
+  el.innerHTML = `<div class="ph" style="font-size:${fs}px">${esc(P[0])}</div><div class="sb">第${cur.season}期・人口 ${(cur.pop || 0).toLocaleString()} 人・国 ${(stats && stats.nations || []).length}</div>${nx ? `<div class="nx">⏳ ${esc(nx)}</div>` : ""}`;
+}
+const heroes = new Map();                                          // 英雄・勇者・賢者など、事件台帳に名前と功績が残っている人（人物の事件だけ・魔物は除く）
+const HERO_RX = /英雄|勇者|賢者|聖女|覇者|伝説/;
+function noteHero(e) {
+  if (!e.person || !(e.type === "伝説" || (e.type === "人物" && HERO_RX.test(e.text || "")) || /称号/.test(e.text || ""))) return;
+  if (/称号が空いた/.test(e.text || "")) return;
+  const season = e.season || Number((String(e.id || "").match(/^S(\d+)-/) || [])[1]) || null;
+  const h = heroes.get(e.person) || { id: e.person, season, lines: [] };
+  if (!h.lines.includes(e.text)) h.lines.push(e.text); if (h.lines.length > 3) h.lines.shift();
+  heroes.delete(e.person); heroes.set(e.person, h);                // 新しく記録された人ほど後ろ
+}
+const STATE_OF = { "移動": ["🚶", "移動中"], "食事": ["🍖", "食事中"], "採集": ["🧺", "仕事中（採集）"], "農業": ["🌾", "仕事中（農業）"], "狩り": ["🏹", "仕事中（狩り）"],
+  "漁": ["🎣", "仕事中（漁）"], "技術": ["📜", "学んでいる"], "地下": ["⛏", "地下にいる"], "船": ["⛵", "船の上"], "戦闘": ["⚔", "戦っている"], "結婚": ["💍", "結婚した"], "出産": ["👶", "子どもが生まれた"] };
+function lifeState(v) {                                            // 実際の行動の記録（state の viewers[].acts）から。新しくなければ「最後の行動」として出す
+  if (!v.alive) return ["🕯", "亡くなった", `死因: ${v.cause || "不明"}`];
+  const a = (v.acts || [])[v.acts.length - 1];
+  if (!a) return ["🏠", "暮らしている", ""];
+  const k = (a.kinds || []).find((x) => STATE_OF[x]); const [ic, lb] = STATE_OF[k] || ["🏠", "暮らしている"];
+  const fresh = cur && cur.t - a.t <= ACT_FRESH * 5;
+  return fresh ? [ic, lb, `${a.text}${a.where ? "（" + a.where + "）" : ""}`] : [ic, "", `最後の行動: ${a.text}`];
+}
+let lifeWinK = 0, heroK = 0, lifeWinAt = 0, heroAt = 0;
+const LIFE_ROT_MS = 10000, HERO_ROT_MS = 7000, LIFE_SLOTS = 3;
+function lifeWinTick() {
+  if (!LIFE_ON || !cur) return;
+  const now = performance.now();
+  const vs = (cur.viewers || []).filter((v) => v.alive);
+  const nP = vs.length >= LIFE_SLOTS ? LIFE_SLOTS : Math.min(vs.length, 2);        // 参加者が 3 人以上なら紹介を止めて参加者 3 枚
+  const hs = [...heroes.values()]; const nH = hs.length ? LIFE_SLOTS - nP : 0;
+  if (now - lifeWinAt > LIFE_ROT_MS) { lifeWinAt = now; if (vs.length > nP) lifeWinK = (lifeWinK + nP) % vs.length; }
+  if (now - heroAt > HERO_ROT_MS) { heroAt = now; heroK++; }
+  const html = [];
+  for (let i = 0; i < nP; i++) {
+    const v = vs[(lifeWinK + i) % vs.length], [ic, lb, d] = lifeState(v);
+    html.push(`<div class="w"><div class="pic">${ic}${lb ? `<span>${esc(lb)}</span>` : ""}</div><div class="tx"><div class="k">🎥 ${esc(v.name)} さんの生涯</div>`
+      + `<div class="h">${v.gen ? v.gen + "代目・" : ""}${esc(v.sp || "")}・${Math.floor(v.age)}歳</div>`
+      + `<div class="d">${esc(v.job || "仕事なし")}・${esc(v.settlement || "")}${v.kids ? `・子 ${v.kids} 人` : ""}<br><span class="st">${esc(d)}</span></div></div></div>`);
+  }
+  for (let i = 0; i < nH; i++) {
+    const h = hs[(hs.length - 1 - ((heroK + i) % hs.length) + hs.length) % hs.length];
+    const pp = cur.people.find((q) => q.id === h.id);
+    html.push(`<div class="w hero"><div class="pic">🏅<span>${h.season && h.season !== cur.season ? `第${h.season}期` : "今の期"}</span></div><div class="tx"><div class="k">英雄・賢者の紹介</div>`
+      + `<div class="h">${esc(pp ? pp.name : (h.lines[0].match(/^(?:勇者|英雄|賢者)?\s*(\S+?)\s*(?:が|は)/) || [])[1] || "記録の人物")}</div>`
+      + `<div class="d">${h.lines.map(esc).join("<br>")}</div></div></div>`);
+  }
+  const el = $("lifewin"), out = html.join("");
+  if (el.dataset.h !== out) { el.innerHTML = out; el.dataset.h = out; }
+}
 let lastDraw = 0;
 const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
@@ -1690,7 +1785,7 @@ cv.addEventListener("wheel", (e) => { e.preventDefault(); const d = window.devic
   terrain = await img("/data/terrain.png");
   await pollState(); await pollStats(); await pollLayers(); await pollEvents();
   setInterval(pollState, 2000); setInterval(pollStats, 15000); setInterval(pollLayers, 30000); setInterval(pollEvents, 3000); setInterval(updateTalk, 2000);
-  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); pollSpot(); setInterval(pollSpot, 5000); setInterval(newsTick, 300); if (!VT) { vtTick(); setInterval(vtTick, 5000); } if (VT) { $("invite").innerHTML = "💬 コメントすると<br>あなたの名前の人が誕生！<small>① コメント → ② 富士山で誕生 → ③ 死んだら再コメントで転生</small>"; vtTick(); setInterval(vtTick, 5000); } setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); }
+  if (BC) { pollSong(); setInterval(pollSong, 10000); setTimeout(storyTick, 3000); setInterval(storyTick, 15000); pollCamera(); setInterval(pollCamera, 3000); pollLife(); setInterval(pollLife, 15000); pollVote(); setInterval(pollVote, 2000); pollSpot(); setInterval(pollSpot, 5000); setInterval(newsTick, 300); if (!VT) { vtTick(); setInterval(vtTick, 5000); } if (VT) { $("invite").innerHTML = "💬 コメントすると<br>あなたの名前の人が誕生！<small>① コメント → ② 富士山で誕生 → ③ 死んだら再コメントで転生</small>"; vtTick(); setInterval(vtTick, 5000); } setInterval(drawDayClock, 200); setInterval(() => { rankK++; updateRank(); }, 10000); setInterval(flowTick, 250); setInterval(cardTick, 500); setInterval(hudTick, 1000); setInterval(lifeWinTick, 1000); }
   requestAnimationFrame(frame);
 })();
 </script>
