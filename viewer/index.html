@@ -1786,6 +1786,65 @@ function homeList() {
   }
   return Object.values(by).filter((b) => b.gen >= HOME_MIN_GEN && b.settlement).sort((a, b) => b.gen - a.gen).slice(0, HOME_MAX);
 }
+// ---- 常連の家の特別な形（033 補足・12/28 プロデューサー指示）: tenten0324 さん＝神社のような社（すべての期）、
+// 咲夜-n2q さん＝第3期だけダンジョンの家（第4期からは普通の家）。見た目だけ。1 回だけ描いて使い回す。確認までは ?home2=1 の時だけ
+const HOME2_ON = QS.get("home2") === "1", HOME_SEASON = Number(QS.get("home_season")) || 0;   // home_season は試験用（期を仮に決める）
+const SPECIAL_HOME = { "tenten0324": () => "shrine", "咲夜-n2q": (season) => (season === 3 ? "dungeon" : null) };
+const homeImg = {};
+function shrineSprite() {                                          // 山の斜面の石段・楼門・社殿（実在の建物の写しではなく、神社建築の形を借りた家）
+  if (homeImg.shrine) return homeImg.shrine;
+  const c = document.createElement("canvas"); c.width = 160; c.height = 120; const g = c.getContext("2d");
+  g.fillStyle = "#3f5a2e"; g.beginPath(); g.moveTo(0, 118); g.quadraticCurveTo(60, 40, 116, 26); g.lineTo(160, 30); g.lineTo(160, 118); g.fill();   // 山の斜面
+  g.fillStyle = "#567a3a"; g.beginPath(); g.moveTo(10, 118); g.quadraticCurveTo(64, 52, 120, 38); g.lineTo(160, 42); g.lineTo(160, 118); g.fill();
+  g.fillStyle = "#b9b4a8"; for (let k = 0; k < 9; k++) { const t = k / 8, x = 40 + t * 62, y = 106 - t * 56; g.fillRect(x - 7, y, 14, 4); }   // 石段
+  g.fillStyle = "#8c8678"; for (let k = 0; k < 9; k++) { const t = k / 8, x = 40 + t * 62, y = 106 - t * 56; g.fillRect(x - 7, y + 3, 14, 1.5); }
+  const gate = (x, y) => {                                         // 楼門（2 層の朱塗りの門）
+    g.fillStyle = "#c8382a"; g.fillRect(x - 16, y - 16, 4, 18); g.fillRect(x + 12, y - 16, 4, 18); g.fillRect(x - 3, y - 16, 6, 6);
+    g.fillStyle = "#e8d9b0"; g.fillRect(x - 12, y - 14, 24, 10);
+    g.fillStyle = "#2b2a2a"; g.beginPath(); g.moveTo(x - 22, y - 16); g.lineTo(x + 22, y - 16); g.lineTo(x + 16, y - 22); g.lineTo(x - 16, y - 22); g.fill();
+    g.fillStyle = "#c8382a"; g.fillRect(x - 13, y - 30, 26, 8);
+    g.fillStyle = "#2b2a2a"; g.beginPath(); g.moveTo(x - 20, y - 30); g.lineTo(x + 20, y - 30); g.lineTo(x + 12, y - 38); g.lineTo(x - 12, y - 38); g.fill();
+    g.fillStyle = "#e0b040"; g.fillRect(x - 1, y - 41, 2, 4);
+  };
+  gate(38, 110);
+  const hall = (x, y) => {                                         // 社殿（朱の壁・緑青の屋根・金の飾り）
+    g.fillStyle = "#c8382a"; g.fillRect(x - 22, y - 16, 44, 16);
+    g.fillStyle = "#f0e6c8"; for (let k = 0; k < 4; k++) g.fillRect(x - 18 + k * 10, y - 13, 6, 9);
+    g.fillStyle = "#3f7d6b"; g.beginPath(); g.moveTo(x - 30, y - 16); g.lineTo(x + 30, y - 16); g.lineTo(x + 20, y - 30); g.lineTo(x - 20, y - 30); g.fill();
+    g.fillStyle = "#e0b040"; g.fillRect(x - 20, y - 31, 40, 2); g.beginPath(); g.moveTo(x - 6, y - 30); g.lineTo(x, y - 37); g.lineTo(x + 6, y - 30); g.fill();
+  };
+  hall(116, 50);
+  return (homeImg.shrine = c);
+}
+function dungeonSprite() {                                         // 岩山の洞窟の入口・石の門・下へ続く暗い階段・宝箱・狩りの道具（松明の火は毎フレーム）
+  if (homeImg.dungeon) return homeImg.dungeon;
+  const c = document.createElement("canvas"); c.width = 150; c.height = 110; const g = c.getContext("2d");
+  g.fillStyle = "#4b4a50"; g.beginPath(); g.moveTo(0, 108); g.lineTo(18, 46); g.lineTo(44, 20); g.lineTo(70, 8); g.lineTo(98, 22); g.lineTo(124, 40); g.lineTo(150, 108); g.fill();   // 岩山
+  g.fillStyle = "#62616a"; g.beginPath(); g.moveTo(10, 108); g.lineTo(30, 52); g.lineTo(58, 26); g.lineTo(70, 18); g.lineTo(84, 32); g.lineTo(76, 60); g.lineTo(60, 108); g.fill();
+  g.fillStyle = "#38373d"; for (const [x, y, w] of [[30, 70, 10], [104, 64, 12], [88, 40, 8], [46, 44, 7]]) g.fillRect(x, y, w, 3);   // 岩のひび
+  g.fillStyle = "#0a0a0e"; g.beginPath(); g.moveTo(52, 108); g.lineTo(52, 70); g.quadraticCurveTo(75, 44, 98, 70); g.lineTo(98, 108); g.fill();   // 洞窟の入口
+  g.fillStyle = "#1c1b22"; for (let k = 0; k < 5; k++) g.fillRect(58 + k * 2, 94 - k * 6, 34 - k * 4, 3);   // 奥へ下る階段
+  g.fillStyle = "#9a948a"; g.fillRect(44, 66, 9, 42); g.fillRect(97, 66, 9, 42); g.fillRect(40, 60, 70, 8);   // 石の門
+  g.fillStyle = "#7a746a"; g.fillRect(44, 72, 9, 2); g.fillRect(44, 86, 9, 2); g.fillRect(97, 72, 9, 2); g.fillRect(97, 86, 9, 2);
+  g.fillStyle = "#6b4423"; g.fillRect(36, 72, 3, 16); g.fillRect(111, 72, 3, 16);                                 // 松明の柄
+  g.fillStyle = "#7a4a1e"; g.fillRect(112, 96, 18, 11); g.fillStyle = "#e0b040"; g.fillRect(112, 99, 18, 2); g.fillRect(119, 99, 4, 6);   // 宝箱
+  g.strokeStyle = "#c9a26a"; g.lineWidth = 2; g.beginPath(); g.arc(22, 92, 9, -1.2, 1.2); g.stroke();             // 弓
+  g.strokeStyle = "#ddd"; g.lineWidth = 1; g.beginPath(); g.moveTo(22 + 9 * Math.cos(-1.2), 92 + 9 * Math.sin(-1.2)); g.lineTo(22 + 9 * Math.cos(1.2), 92 + 9 * Math.sin(1.2)); g.stroke();
+  g.strokeStyle = "#8a6a44"; g.lineWidth = 2; g.beginPath(); g.moveTo(8, 106); g.lineTo(30, 78); g.stroke(); g.fillStyle = "#cfd3d8"; g.beginPath(); g.moveTo(30, 78); g.lineTo(27, 84); g.lineTo(34, 80); g.fill();   // 槍
+  return (homeImg.dungeon = c);
+}
+function drawSpecialHome(kind, h, x, y, u, now) {
+  const img = kind === "shrine" ? shrineSprite() : dungeonSprite(), w = (kind === "shrine" ? 64 : 58) * u, hh = w * img.height / img.width;
+  ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(img, x - w / 2, y - hh * 0.85, w, hh); ctx.restore();
+  if (kind === "dungeon") for (const fx of [37.5, 112.5]) {        // 松明の火（ゆらぐ）
+    const px = x - w / 2 + fx / 150 * w, py = y - hh * 0.85 + 70 / 110 * hh, fl = 1 + 0.25 * Math.sin(now / 90 + fx);
+    const gr = ctx.createRadialGradient(px, py, 0, px, py, 7 * u * fl); gr.addColorStop(0, "rgba(255,230,140,0.95)"); gr.addColorStop(0.5, "rgba(255,140,40,0.6)"); gr.addColorStop(1, "rgba(255,80,20,0)");
+    ctx.fillStyle = gr; ctx.fillRect(px - 8 * u, py - 8 * u, 16 * u, 16 * u);
+  }
+  const label = kind === "shrine" ? `⛩ ${h.name}さんの社` : `🕳 ${h.name}さんの迷宮の家`;
+  ctx.font = `bold ${Math.round(12 + u * 1.5)}px sans-serif`; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016";
+  ctx.strokeText(label, x, y + hh * 0.2 + 12); ctx.fillStyle = kind === "shrine" ? "#ffd2c0" : "#e6d2ff"; ctx.fillText(label, x, y + hh * 0.2 + 12); ctx.textAlign = "start";
+}
 function drawHomes(now) {
   if (!HOME_ON || !cur) return;
   if (lifeParts && now - homesAt > 30000) { homesAt = now; homes = homeList(); }   // 参加者の記録を読み込んでから
@@ -1794,6 +1853,8 @@ function drawHomes(now) {
     const st = cur.settlements.find((x) => x.name === h.settlement); if (!st) continue;
     const ang = (hashId(h.name) % 628) / 100, [cx, cy] = toS(st.x, st.y), x = cx + Math.cos(ang) * 30 * u, y = cy + Math.sin(ang) * 30 * u;
     if (x < -60 || y < -60 || x > cv.width + 60 || y > cv.height + 60) continue;
+    const sp = HOME2_ON && SPECIAL_HOME[h.name] && SPECIAL_HOME[h.name](HOME_SEASON || cur.season);
+    if (sp) { drawSpecialHome(sp, h, x, y, u, now); continue; }
     const w = 12 * u, hh = 9 * u;
     ctx.fillStyle = "#0008"; ctx.fillRect(x - w / 2 + 2, y + 2, w, hh * 0.25);
     ctx.fillStyle = "#f3e2c0"; ctx.fillRect(x - w / 2, y - hh, w, hh);                                        // 壁
