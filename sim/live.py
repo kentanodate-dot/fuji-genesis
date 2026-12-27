@@ -458,6 +458,11 @@ class Live:
             self._season_start()
         t0 = time.perf_counter()
         s.step()
+        try:
+            from . import shrine
+            shrine.step(s)                                 # 常連の家の特別な仕組み（033 補足・資源は動かさない）
+        except Exception as ex:                            # 失敗しても世界は止めない
+            print("shrine:", type(ex).__name__, ex, flush=True)
         self.tick_ms.append((time.perf_counter() - t0) * 1000)
         self.seq += 1
         self.events()                                      # 事件を先に（状態の seq が事件より先に進まないように）
