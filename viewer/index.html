@@ -1033,10 +1033,39 @@ function seaPoints() {
       if (d[i + 2] > 110 && d[i] < 60 && d[i + 1] < 110) pts.push([x, y, Math.random() * 6.28]); }
     sea = pts; } catch { sea = []; }
 }
+// ---- 生きている世界の動き（025-2）: 引きの画面でも 集落の煙・流れる雲・海のきらめき。見た目だけ。?live=0 で消す
+const LIVE_ON = BC && QS.get("live") !== "0";
+const SMOKE_N = 14, cloudImg = (() => { const c = document.createElement("canvas"); c.width = 160; c.height = 90; const g = c.getContext("2d");
+  for (const [x, y, r] of [[50, 55, 30], [80, 42, 36], [112, 54, 28], [68, 62, 26], [98, 64, 24]]) { const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, "rgba(255,255,255,0.9)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } return c; })();
+let smokeSet = [], smokeAt = 0;
+function drawLife(now) {
+  const night = isNight(), endish = cur && (cur.phase === "崩壊" || cur.phase === "終焉期間" || cur.phase === "全滅");
+  if (now - smokeAt > 10000) { smokeAt = now; smokeSet = (cur.settlements || []).slice().sort((a, b) => b.pop - a.pop).slice(0, SMOKE_N); }   // 大きい集落ほど煙が上がる
+  const u = Math.max(1.7, view.s / baseS * 1.2);
+  for (const st of smokeSet) {                                     // かまどの煙: 3 つの塊が上がって薄れる
+    const [x, y] = toS(st.x, st.y); if (x < -20 || y < -40 || x > cv.width + 20 || y > cv.height + 20) continue;
+    const ph = (hashId(String(st.id)) % 1000) / 1000;
+    for (let k = 0; k < 3; k++) { const q = ((now / 4200) + ph + k / 3) % 1;
+      ctx.fillStyle = endish ? `rgba(60,40,36,${0.45 * (1 - q)})` : night ? `rgba(150,150,165,${0.30 * (1 - q)})` : `rgba(240,240,245,${0.72 * (1 - q)})`;
+      ctx.beginPath(); ctx.arc(x + Math.sin(q * 5 + ph * 9) * 3 * u + q * 6 * u, y - 6 * u - q * 22 * u, (2 + q * 5) * u, 0, 7); ctx.fill(); }
+  }
+  if (sea && view.s <= baseS * 1.5) {                              // 引きの時も海が光る（点は 1/3 だけ）
+    ctx.fillStyle = "#e6f6ff";
+    for (let i = 0; i < sea.length; i += 3) { const [x, y, ph] = sea[i]; const tw = Math.sin(now / 900 + ph); if (tw < 0.9) continue;
+      const [sx, sy] = toS(x, y); ctx.globalAlpha = (tw - 0.9) * 7; ctx.fillRect(sx, sy, 2, 1); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.globalAlpha = night ? 0.2 : endish ? 0.22 : 0.42;            // 流れる雲（影の少し北を、影と同じ速さで）
+  for (let k = 0; k < 5; k++) { const wx = ((now / 400 + k * 113) % (W + 160)) - 80, wy = (k * 97 + 40) % W - 18; const [sx, sy] = toS(wx, wy), rr = 52 * view.s;
+    ctx.drawImage(cloudImg, sx - rr * 1.1, sy - rr * 0.62, rr * 2.2, rr * 1.24); }
+  ctx.globalAlpha = 1;
+}
 function drawScenery(now) {
   seaPoints();
   if (sea && view.s > baseS * 1.5) { ctx.fillStyle = "#cfeaff"; for (const [x, y, ph] of sea) { const tw = Math.sin(now / 700 + ph); if (tw < 0.85) continue;
     const [sx, sy] = toS(x, y); if (sx < 0 || sy < 0 || sx > cv.width || sy > cv.height) continue; ctx.globalAlpha = (tw - 0.85) * 6; ctx.fillRect(sx, sy, 2, 2); } ctx.globalAlpha = 1; }
+  if (LIVE_ON) drawLife(now);                                       // 生きている世界の動き（025-2）
   ctx.fillStyle = "rgba(0,0,0,0.07)";                              // 雲の影（ゆっくり流れる）
   for (let k = 0; k < 5; k++) { const wx = ((now / 400 + k * 113) % (W + 160)) - 80, wy = (k * 97 + 40) % W; const [sx, sy] = toS(wx, wy), rr = 40 * view.s;
     ctx.beginPath(); ctx.ellipse(sx, sy, rr, rr * 0.55, 0, 0, 7); ctx.fill(); }
