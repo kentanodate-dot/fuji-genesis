@@ -1,10 +1,10 @@
 # 引き継ぎ（最新・2026-12-27 07:10 JST）— まずここを読む
 1. **実装済み（12/27）**: GPT_TASK:044 終焉の赤い広がり（6168f59・本番反映済み）。viewer/index.html の drawEnd・endFrac・endLandR（陸の赤の割合＝時間の割合、L+3h で 100%）・endBuild・endNotice・「🔥 終焉の進行」カード（終焉の間は人生密着より優先）。sim/live.py は state に `end`（omen_t/strike_t/end_t/cut_t/extinct_t）。試験の撮影は data/verify/end044/end_shots.py（state の seq を進めないと画面が受け付けない）。MUSE_TASK:021 バックアップ（~/ops/bin/backup-ablenet.sh: 直近 3 つ・どの結果でも rotate・空きが前回+5GB 未満なら見送り・tar の終了コード 1 は成功扱い・clips/chrome_v/verify を除外。元は .bak-20261226）。それ以前の実装は git の履歴と下の記録
 2. **本番（12/27 07:10）**: 第2期を配信中・28fps。**予兆 12/27 15:10ごろ・災害 12/28 03:10ごろ・L 12/28 15:10ごろ・区切り 12/28 18:10ごろ**（終焉の赤は本番ではまだ未確認 → 見て直す）。切替は自動予約の連鎖（fuji-yt-rotate-auto-*）。点検: 毎時 17 分 tools/ops_check.py、毎週月曜 04:13 tools/weekly_check.py。バックアップは ablenet-backup.timer（毎日 4:19 ごろ）。**VPS の再起動で切替・点検のタイマーは消える → 入れ直す**。viewer の serve.py（8840）は golive の外で動いている → fuji-live の再起動の前に止める
-3. **ブランチ**: phase34-commentary（HEAD 6168f59）
+3. **ブランチ**: phase34-commentary（HEAD 28cc92f）
 4. **テスト**: 12/27 tools/verify_viewer.py PASS 19/19、test_live・test_season・test_survivors 42 件 OK。全件は `systemd-run --user --wait --pipe -p MemoryMax=3G --working-directory=$PWD -E PYTHONPATH=$PWD .venv/bin/python -m unittest discover -s tests -t .`（2 組に分けて）
 5. **既知の課題**: 12/25 のバックアップは壊れている（12/30 に自動で消える）。data/broadcast/clips が 1 日 1.2GB ほど増え続ける（7.5GB・整理は判断待ち）。ディスクは 79%・空き 30GB。終焉のカードの数字は 15 秒ごとの切替の時に更新
-6. **次の作業**: 本番の予兆・災害・終焉の赤の見た目を確かめる（12/27 15:10〜12/28 18:10）／シーズン3 への切替を見る／clips の整理の判断を待つ
+6. **次の作業**: コメントの記録（MUSE_TASK:022・12/27 18:44 開始・data/broadcast/comments）が増えているか見る／本番の予兆・災害・終焉の赤の見た目を確かめる（12/27 15:10〜12/28 18:10）／シーズン3 への切替を見る／clips の整理の判断を待つ
 7. **長い試験**: なし
 # 本番配信（2026-12-18 11:32 JST 送出開始・19:36 JST 公開ライブ開始）— まずここを読む
 - **12/20 06:40**: 公開中は Part04 https://www.youtube.com/watch?v=jG1T1jncmwc（06:31〜）。Part03 は complete・博物館に出生 827・死亡 632 つきで掲載。次の切替は未予約（約 18:30・プロデューサーの承認が要る）
