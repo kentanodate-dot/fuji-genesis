@@ -79,6 +79,16 @@
   #bigcard .h { font-size:28px; font-weight:800; margin:4px 0 6px; } #bigcard .b { font-size:16px; line-height:1.6; } #bigcard .d { color:var(--dim); font-size:13px; }
   #invite { display:none; }
   /* ---- 025・023（12/27 前倒し）: 上部中央の大きな現在表示・下部の参加案内・左の人生密着の小窓。?hud=0 / ?life=0 で元に戻す */
+  /* 026-1 誕生の瞬間: 帯の中段に名前を大きく（?birth=0 で前の速報の帯に戻す） */
+  #birth { display:none; }
+  body.bc:not(.vt) #birth.show { display:block; position:absolute; left:451px; width:378px; top:404px; box-sizing:border-box; padding:10px 12px 12px; text-align:center; z-index:7; border-radius:14px;
+    background:radial-gradient(ellipse at 50% 0%, #fff6d0f5, #ffd36ef0 45%, #e8913cf0); color:#2a1606; box-shadow:0 0 28px #ffe7a0, 0 0 4px #fff; animation:birthIn .6s ease-out; }
+  body.bc.vt #birth.show { display:block; position:absolute; left:20px; right:20px; top:420px; padding:14px; text-align:center; z-index:7; border-radius:16px;
+    background:radial-gradient(ellipse at 50% 0%, #fff6d0f5, #ffd36ef0 45%, #e8913cf0); color:#2a1606; box-shadow:0 0 28px #ffe7a0; }
+  #birth .k { font-size:16px; font-weight:900; letter-spacing:.12em; color:#8a4a08; }
+  #birth .n { font-weight:900; line-height:1.15; margin:4px 0 2px; white-space:nowrap; overflow:hidden; text-shadow:0 1px 0 #fff; }
+  #birth .d { font-size:14px; font-weight:800; color:#5a3208; }
+  @keyframes birthIn { 0% { transform:scale(.6); opacity:0; } 60% { transform:scale(1.06); opacity:1; } 100% { transform:scale(1); } }
   #hud, #join, #lifewin { display:none; }
   body.bc.hud:not(.vt) #invite { display:none; }
   body.bc.hud:not(.vt) #hud { display:block; position:absolute; left:451px; top:46px; width:378px; box-sizing:border-box; padding:8px 12px 9px; border-radius:12px; text-align:center;
@@ -202,7 +212,7 @@
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
 <canvas id="dgscene" width="800" height="600" hidden></canvas>
-<div id="hud"></div><div id="join">💬 コメントすると、あなたがこの世界に誕生します<small>AI が自分で暮らして成長 ／ 死んだら再コメントで転生</small></div><div id="lifewin"></div>
+<div id="birth"></div><div id="hud"></div><div id="join">💬 コメントすると、あなたがこの世界に誕生します<small>AI が自分で暮らして成長 ／ 死んだら再コメントで転生</small></div><div id="lifewin"></div>
 <div id="invite">💬 コメントすると<br>あなたの名前で富士山から<br>誕生！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生<br>生きている間は1人だけ</small></div>
 <div class="bar">
   <h1>富士創世記</h1>
@@ -982,7 +992,7 @@ function fxAdd(x, y, kind, text, dur = 4000) {
   fx.push({ x, y, kind, text, t0: performance.now(), dur });
 }
 const FX_OF = (e) => {
-  if (e.type === "出生" && e.name_source === "コメント") return ["pillar", null, 5000];
+  if (e.type === "出生" && e.name_source === "コメント") return ["pillar", null, BIRTH_MS];
   if (e.type === "結婚") return ["heart", "💕", 6000];
   if (e.type === "出産") return ["spark", "👶", 5000];
   if (["昇進", "就職", "転職"].includes(e.type)) return ["star", "⭐", 4000];
@@ -1010,7 +1020,7 @@ function drawFx(now) {
     const [x, y] = toS(f.x, f.y); if (x < -80 || y < -120 || x > cv.width + 80 || y > cv.height + 80) continue;
     const fade = a < 0.15 ? a / 0.15 : 1 - Math.max(0, (a - 0.6) / 0.4);
     ctx.globalAlpha = Math.max(0, fade);
-    if (f.kind === "pillar") { const g = ctx.createLinearGradient(x, y - 160, x, y); g.addColorStop(0, "rgba(255,240,180,0)"); g.addColorStop(1, "rgba(255,220,120,0.85)"); ctx.fillStyle = g; ctx.fillRect(x - 10, y - 160, 20, 160); }
+    if (f.kind === "pillar") drawPillar(x, y, a, now);                // 誕生の光の柱（026-1: 太く高く・光の輪・舞い上がる光の粒）
     else if (f.kind === "ring") { ctx.strokeStyle = "#ffe9b0"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 8 + a * 40, 0, 7); ctx.stroke(); }
     else if (f.kind === "num") { ctx.font = "bold 18px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016"; const yy = y - 16 - a * 30;
       ctx.strokeText(f.text, x, yy); ctx.fillStyle = f.text.startsWith("+") ? "#9dff9d" : "#ff9a8a"; ctx.fillText(f.text, x, yy); ctx.textAlign = "start"; }
@@ -1224,7 +1234,7 @@ async function pollEvents() {
     }
     if (evLoaded && recent && cur && e.person !== undefined && ((e.type === "出生" && e.name_source === "コメント") || e.type === "コメント")) {
       follow = String(e.person).startsWith("S") ? String(e.person) : `S${cur.season}-P${e.person}`; viewerFollow = true; target = null;                    // コメントした人を追う（次のコメントまで）
-      banner(e.type === "出生" ? ((e.gen || 1) >= 2 ? `「${e.name}」さんが生まれ変わった！（${e.gen}代目）` : `「${e.name}」さんが富士山に生まれた！`) : `「${e.name}」さんを追いかけます`);
+      if (e.type === "出生" && BIRTH_ON) birthShow(e); else banner(e.type === "出生" ? ((e.gen || 1) >= 2 ? `「${e.name}」さんが生まれ変わった！（${e.gen}代目）` : `「${e.name}」さんが富士山に生まれた！`) : `「${e.name}」さんを追いかけます`);
     }
     if (e.level >= 3 && evLoaded && recent) {
       banner(e.text);                                       // 速報（転生速報・世界初など）
@@ -1715,6 +1725,26 @@ function lifeWinTick() {
   }
   const el = $("lifewin"), out = html.join("");
   if (el.dataset.h !== out) { el.innerHTML = out; el.dataset.h = out; }
+}
+// ---- 誕生の瞬間（026-1）: 光の柱と名前を大きく。名前・種族・代は出生の事件の実データ
+const BIRTH_ON = BC && QS.get("birth") !== "0", BIRTH_MS = 8000;
+let birthT = 0;
+function birthShow(e) {
+  const el = $("birth"), n = e.name || "", fs = n.length > 12 ? 26 : n.length > 8 ? 32 : 40;
+  const reborn = (e.gen || 1) >= 2;
+  el.innerHTML = `<div class="k">✨ ${reborn ? "生まれ変わり" : "富士山に誕生"} ✨</div><div class="n" style="font-size:${fs}px">${esc(n)} さん</div>`
+    + `<div class="d">${esc(e.species || "")}${reborn ? `・${e.gen}代目（前は ${e.prev_age ? Math.floor(e.prev_age) + " 歳で" : ""}${esc(e.prev_cause || "")}）` : "・はじめての誕生"}</div>`;
+  el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+  clearTimeout(birthT); birthT = setTimeout(() => el.classList.remove("show"), BIRTH_MS);
+}
+function drawPillar(x, y, a, now) {
+  const u = Math.max(1, view.s / baseS), H = 300 * Math.min(1, a * 4) * (a > 0.8 ? (1 - a) * 5 : 1), w = (12 + 6 * Math.sin(now / 120)) * u;
+  const g = ctx.createLinearGradient(x, y - H, x, y); g.addColorStop(0, "rgba(255,250,220,0)"); g.addColorStop(0.6, "rgba(255,236,160,0.7)"); g.addColorStop(1, "rgba(255,255,240,0.95)");
+  ctx.fillStyle = g; ctx.fillRect(x - w, y - H, w * 2, H);
+  ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.fillRect(x - w * 0.3, y - H, w * 0.6, H);
+  for (let k = 0; k < 3; k++) { const q = (a * 3 + k / 3) % 1; ctx.strokeStyle = `rgba(255,230,150,${0.8 * (1 - q)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, (10 + q * 70) * u, (4 + q * 26) * u, 0, 0, 7); ctx.stroke(); }
+  for (let k = 0; k < 16; k++) { const q = ((now / 1600) + k / 16) % 1, ox = Math.sin(k * 2.3 + now / 500) * 22 * u;
+    ctx.fillStyle = `rgba(255,${220 + 35 * q | 0},150,${(1 - q) * Math.min(1, (1 - a) * 4)})`; ctx.fillRect(x + ox, y - q * H * 0.9, 3, 3); }
 }
 let lastDraw = 0;
 const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
