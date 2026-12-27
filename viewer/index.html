@@ -133,11 +133,11 @@
   body.bc #himari { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; filter:drop-shadow(0 2px 6px #0008); }
   /* ひまり簡易パペット（MUSE_TASK:002）: 呼吸・揺れ（0.5倍、発話中も同じ揺れのみで跳ねない）。部屋背景は使わない */
   body.bc #himari { transform-origin:50% 92%; will-change:transform; }
-  #hv-idle, #hv-talk { display:none; }
-  body.bc #himari[hidden], body.bc #himari-rig[hidden], body.bc #hv-idle[hidden], body.bc #hv-talk[hidden] { display:none !important; }   /* 動画・パーツ合成の時に元の立ち絵を確実に隠す */
-  body.bc #hv-idle:not([hidden]), body.bc #hv-talk:not([hidden]) { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; transition:opacity .18s linear; }
-  body.bc:not(.vt) #hv-idle:not([hidden]), body.bc:not(.vt) #hv-talk:not([hidden]) { right:437px; height:250px; }
-  body.bc.vt #hv-idle:not([hidden]), body.bc.vt #hv-talk:not([hidden]) { right:6px; height:360px; }
+  #hv-idle, #hv-talk, #hv-hum { display:none; }
+  body.bc #himari[hidden], body.bc #himari-rig[hidden], body.bc #hv-idle[hidden], body.bc #hv-talk[hidden], body.bc #hv-hum[hidden] { display:none !important; }   /* 動画・パーツ合成の時に元の立ち絵を確実に隠す */
+  body.bc #hv-idle:not([hidden]), body.bc #hv-talk:not([hidden]), body.bc #hv-hum:not([hidden]) { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none; transition:opacity .18s linear; }
+  body.bc:not(.vt) #hv-idle:not([hidden]), body.bc:not(.vt) #hv-talk:not([hidden]), body.bc:not(.vt) #hv-hum:not([hidden]) { right:437px; height:250px; }
+  body.bc.vt #hv-idle:not([hidden]), body.bc.vt #hv-talk:not([hidden]), body.bc.vt #hv-hum:not([hidden]) { right:6px; height:360px; }
   #himari-rig { display:none; }
   body.bc #himari-rig:not([hidden]) { display:block; position:absolute; right:40px; bottom:0; height:262px; pointer-events:none;
     transform-origin:50% 92%; will-change:transform; }
@@ -206,7 +206,7 @@
 <canvas id="map"></canvas>
 <img id="himari" src="/chr/normal.png" alt="">
 <canvas id="himari-rig" width="270" height="300" hidden></canvas>
-<video id="hv-idle" muted loop playsinline preload="auto" hidden></video><video id="hv-talk" muted loop playsinline preload="auto" hidden></video>
+<video id="hv-idle" muted loop playsinline preload="auto" hidden></video><video id="hv-talk" muted loop playsinline preload="auto" hidden></video><video id="hv-hum" muted loop playsinline preload="none" hidden></video>
 <div id="himari-stamp"></div>
 <div id="song"></div>
 <div id="vcard" hidden></div>
@@ -513,21 +513,43 @@ function rigDraw(now, rot, open, blinking) {
 }
 // ---- 喋りパターン動画（020・試作）: ?talk=1 の時だけ。白背景を抜いた透明つき WebM（tools/talk_alpha.py）。黙っている時は待機、
 //      話している時は感情に合った喋りの動画をループ。切り替えは 0.18 秒のフェード。見えていない動画は止めて CPU を使わない
-const VID = BC && QS.get("talk") !== "0" && QS.get("rig") !== "1", VID_DIR = QS.get("alpha") === "2" ? "/chr/talk020w2/" : "/chr/talk020w/";   // 12/22 プロデューサー決定: 020 を既定に（?talk=0 で 018）。030: ?alpha=2 で髪のふちを直した透過（確認待ち）
+const VID = BC && QS.get("talk") !== "0" && QS.get("rig") !== "1", VID_DIR = QS.get("alpha") === "2" ? "/chr/talk020w2/" : "/chr/talk020w/";   // 12/22 プロデューサー決定: 020 を既定に（?talk=0 で 018）。030: 髪のふちを直した透過（第3版・talk020w2）は ?alpha=2。既定への切替は配信用サーバー（8840）の入れ替え後（既定を "/chr/talk020w2/" にし、?alpha=1 で旧版へ）
 const VID_OF = { normal: "normal_talk", happy: "happy_talk", surprised: "surprised_talk", sad: "sad_talk", thinking: "thinking_talk", angry: "normal_talk" };
 const vid = { talking: null, cur: "" };
 if (VID) {
   const idle = $("hv-idle"); idle.src = VID_DIR + "idle.webm"; idle.hidden = false; idle.play().catch(() => {});
   $("himari").hidden = true;
 }
+// 鼻歌（030）: 黙っている時だけ、たまに 8 秒（1 ループ）鼻歌の動画。BGM に鼻歌・コーラスがある曲の間は 3〜6 分おき、無い曲・静かな時間は 10〜20 分おき。
+//   話し始めたら即やめて喋りへ。?hum=0 で出さない。動画は鼻歌の間だけ読み込んで再生（CPU を使わない）
+const HUM_ON = QS.get("hum") !== "0" && VID_DIR.endsWith("talk020w2/"),HUM_MS = 8000, hum = { until: 0, next: performance.now() + 120000 + Math.random() * 120000 };
+let songVoice = "";
+function humSchedule() {
+  const sung = /鼻歌|コーラス/.test(songVoice);
+  hum.next = performance.now() + (sung ? 180000 + Math.random() * 180000 : 600000 + Math.random() * 600000);
+}
+function humStop(idle, hv) {
+  if (!hum.until) return;
+  hum.until = 0; hv.style.opacity = 0; setTimeout(() => { if (!hum.until) { hv.pause(); hv.hidden = true; } }, 250);
+  if (!vid.talking) { idle.play().catch(() => {}); idle.style.opacity = 1; }
+}
 function vidTick() {
-  const idle = $("hv-idle"), talk = $("hv-talk");
+  const idle = $("hv-idle"), talk = $("hv-talk"), hv = $("hv-hum");
   if (himariTalking) {
+    if (hum.until) { humStop(idle, hv); humSchedule(); }
     const want = VID_OF[himariFace] || "normal_talk";
     if (vid.cur !== want) { vid.cur = want; talk.src = VID_DIR + want + ".webm"; talk.currentTime = 0; }
     if (vid.talking !== true) { vid.talking = true; talk.hidden = false; talk.style.opacity = 1; talk.play().catch(() => {}); idle.style.opacity = 0; setTimeout(() => { if (vid.talking) idle.pause(); }, 250); }
-  } else if (vid.talking !== false) {
+    return;
+  }
+  if (vid.talking !== false) {
     vid.talking = false; idle.play().catch(() => {}); idle.style.opacity = 1; talk.style.opacity = 0; setTimeout(() => { if (!vid.talking) talk.pause(); }, 250);
+  }
+  const now = performance.now();
+  if (hum.until && now > hum.until) { humStop(idle, hv); humSchedule(); }
+  else if (!hum.until && HUM_ON && now > hum.next) {
+    hum.until = now + HUM_MS; hv.src = VID_DIR + "humming.webm"; hv.currentTime = 0; hv.hidden = false;
+    hv.play().catch(() => {}); hv.style.opacity = 1; idle.style.opacity = 0; setTimeout(() => { if (hum.until) idle.pause(); }, 250);
   }
 }
 if (BC) setInterval(puppetTick, 33);
@@ -1216,6 +1238,7 @@ function updateViewers() {
 }
 async function pollSong() {                                     // BGM のクレジット（CC BY 4.0）
   const g = await getJSON("/data/song.json");
+  songVoice = g && g.voice ? String(g.voice) : "";
   $("song").textContent = g && g.title ? (g.by ? `♪ ${g.title} / ${g.by}` : `♪ ${g.title} / Kevin MacLeod (CC BY 4.0)`) : "";
 }
 async function pollLayers() { const l = await getJSON("/data/layers.json"); if (l) { layers = l; drawLayer(); } }

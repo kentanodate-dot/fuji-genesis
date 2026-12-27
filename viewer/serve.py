@@ -111,7 +111,7 @@ def make_handler(data: Path, commentary=None):
                 name = u.path[len("/chr/"):]
                 f = HERE / "chr" / name
                 ok_sub = re.fullmatch(r"rig019(?:_v2)?/[a-z_]+\.png", name) is not None          # 019 のパーツ（1 段の決まったフォルダだけ）
-                ok_vid = re.fullmatch(r"talk020w/[a-z_]+\.webm", name) is not None                # 020 の喋りパターン（透明つきの動画）
+                ok_vid = re.fullmatch(r"talk020w2?/[a-z_]+\.webm", name) is not None                # 020 の喋りパターン（透明つきの動画）
                 if ("/" in name and not (ok_sub or ok_vid)) or ".." in name or not (name.endswith(".png") or ok_vid) or not f.is_file():
                     return self._send(404, b"not found", "text/plain")
                 return self._send(200, f.read_bytes(), "video/webm" if ok_vid else TYPES[".png"])
