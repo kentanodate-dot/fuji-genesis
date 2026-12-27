@@ -24,6 +24,22 @@ HEAD = ("ライブチャットにコメントすると、あなたの名前の�
         "1分＝約61日 / 6分＝1年 / 1時間＝10年\n"
         "12時間＝120年 / 24時間＝240年 / 5日＝1200年\n\n"
         "※ 世界も人物もすべてAIによる自動生成です。")
+SHORT_FORM_READY = False          # 「！剣」の短い形（031）は fuji-live の再起動の後から効く。再起動したら True に
+ROLE_KEYS = ["剣", "盾", "魔", "弓", "盗", "癒"]   # tools/yt_chat.py の ROLES の 1 字の形（剣士・盾役・魔法使い・弓使い・盗賊・治癒師）
+
+
+def commands() -> str:
+    """コメントのコマンドの一覧（MUSE_TASK:032）。全角の「！」と全角スペースでも通る。"""
+    dg = "".join(f"「！ダンジョン　{k}」" for k in ROLE_KEYS)
+    return ("■ コメントのコマンド（全角の「！」・全角スペースでもOK）\n"
+            "・参加: 何かコメントすると、あなたの名前のキャラクターが富士山から誕生／亡くなったら、もう一度コメントで転生\n"
+            f"・ダンジョンに挑む: {dg}\n"
+            "　（剣＝剣士・盾＝盾役・魔＝魔法使い・弓＝弓使い・盗＝盗賊・癒＝治癒師）\n"
+            + ("　短く「！剣」「！　盾」でもOK\n" if SHORT_FORM_READY else "　※「！剣」のような短い形は、次の配信の再起動の後から使えます\n")
+            + "・カメラ: 「！カメラ　富士山」「！カメラ　英雄」「！カメラ　ダンジョン」「！カメラ　自分」「！カメラ　全体」／「富士山を見せて」でも\n"
+            "・投票: 「！投票　ダンジョン」「！投票　英雄」「！投票　国」「！投票　２」など（画面に投票が出ている間だけ効きます）")
+
+
 CREDIT = ("BGM: Kevin MacLeod (incompetech.com)\n"
           "Licensed under Creative Commons: By Attribution 4.0 License\n"
           "http://creativecommons.org/licenses/by/4.0/")
@@ -49,7 +65,7 @@ def description(spans: list[dict], live: bool, prev_id: str | None = None, next_
         links.append(f"前の Part: https://www.youtube.com/watch?v={prev_id}")
     if next_id:
         links.append(f"続き: https://www.youtube.com/watch?v={next_id}")
-    return "\n\n".join([HEAD, span_text(spans, live)] + (["\n".join(links)] if links else []) + [CREDIT, TAGS])
+    return "\n\n".join([HEAD, commands(), span_text(spans, live)] + (["\n".join(links)] if links else []) + [CREDIT, TAGS])
 
 
 def set_thumbnail(tok: str, video_id: str) -> bool:
