@@ -175,3 +175,48 @@ class PlaceFactsTest(unittest.TestCase):
         self.assertIn("集落14: 人口 251 人", f)
         self.assertNotIn("集落1:", f)                     # 「集落14」の中の「集落1」は拾わない
         self.assertIsNone(m.place_facts("こんにちは"))
+
+
+class TestChatPriority(unittest.TestCase):
+    """MUSE_TASK:038: 質問コメントを実況・出生より先に返事する。"""
+
+    def _h(self, d, seen):
+        def llm(system, user, timeout):
+            seen["user"] = user
+            return "そうなんだ、教えてくれてありがとう！", {"in": 10, "out": 5}
+        return Himari(d, llm=llm, voice=lambda t: (b"\0\0" * 10, 24000))
+
+    def test_question_comes_before_ordinary_events(self):
+        import time as _t
+        d = Path(tempfile.mkdtemp())
+        (d / "chat_inbox.jsonl").write_text(json.dumps({"name": "ゆき", "author": "k", "text": "冒険家になれるの？", "cls": "質問",
+                                                        "wall": _t.time()}, ensure_ascii=False) + "\n")
+        seen = {}
+        h = self._h(d, seen)
+        h.feed([{"id": "S1-E1", "season": 1, "t": 5, "type": "天気", "level": 2, "text": "雨が降った", "eseq": 1},
+                {"id": "S1-E2", "season": 1, "t": 6, "type": "コメント", "level": 1, "text": "「ゆき」さんがコメントした", "name": "ゆき", "person": 3, "eseq": 2}])
+        line = h.speak()
+        self.assertEqual(line["partner"], "ゆき")
+        self.assertIn("！ダンジョン", seen["user"])             # 遊び方の実データを渡す
+        self.assertIn("「！職業」というコマンドは無い", seen["user"])
+
+    def test_unknown_question_says_dont_know(self):
+        import time as _t
+        d = Path(tempfile.mkdtemp())
+        (d / "chat_inbox.jsonl").write_text(json.dumps({"name": "ゆき", "author": "k", "text": "空の色は何色？", "cls": "質問",
+                                                        "wall": _t.time()}, ensure_ascii=False) + "\n")
+        seen = {}
+        h = self._h(d, seen)
+        h.feed([{"id": "S1-E2", "season": 1, "t": 6, "type": "コメント", "level": 1, "text": "「ゆき」さんがコメントした", "name": "ゆき", "person": 3, "eseq": 1}])
+        h.speak()
+        self.assertIn("分からない", seen["user"])
+
+    def test_question_preferred_over_chitchat_from_same_person(self):
+        import time as _t
+        d = Path(tempfile.mkdtemp())
+        now = _t.time()
+        rows = [{"name": "ゆき", "author": "k", "text": "冒険家になれるの？", "cls": "質問", "wall": now - 5},
+                {"name": "ゆき", "author": "k", "text": "魔族はレアですわ", "cls": "雑談", "wall": now}]
+        (d / "chat_inbox.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
+        h = self._h(d, {})
+        self.assertEqual(h._chat_for("ゆき")["cls"], "質問")

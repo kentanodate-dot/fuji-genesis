@@ -297,6 +297,10 @@ class Himari:
             sk = str(e.get("season", 0))
             self.latest_t[sk] = max(self.latest_t.get(sk, 0), e.get("t", 0))
             pid = self.pid(e)
+            if e.get("type") == "コメント":                  # 038: 本文が来ていれば質問・雑談を実況より先に返事する（本文が無ければ従来どおり）
+                c = self._chat_for(e.get("name", ""))
+                if c:
+                    e["_cls"] = c.get("cls")
             if e.get("type") == "出生" or self.birth_related(e):
                 if pid in self.spoken_persons:
                     continue                           # その人はもう話した（別の取り込み・逆の順番・再起動でも 1 回）
@@ -340,10 +344,10 @@ class Himari:
 
     def _order(self):
         """速報・重要度 3 → 大きな事件 → 出生（出生は生まれた順）。速報と出生はあふれさせない。"""
-        rank = lambda e: (0 if (e["_flash"] or e.get("_announce")) else 1 if (e.get("_lvl3") or (e.get("level", 1) >= 3 and not e.get("_birth")))
+        rank = lambda e: (-1 if e.get("_cls") == "質問" else 0.5 if e.get("_cls") else 0 if (e["_flash"] or e.get("_announce")) else 1 if (e.get("_lvl3") or (e.get("level", 1) >= 3 and not e.get("_birth")))
                           else 3 if (e.get("_birth") and e.get("name_source") != "コメント") else 2)   # コメントから生まれた人は普通の出生より先
         key = lambda e: (rank(e), e.get("eseq", 0) if (e.get("_birth") or e.get("type") in ("コメント", "訃報")) else -e["_t"])   # 視聴者の出来事は起きた順
-        keep = [e for e in self.queue if rank(e) != 2]
+        keep = [e for e in self.queue if rank(e) != 2]   # 038: 質問（-1）→ 他のコメント（0.5）→ 速報・案内 → 大事件 → 出生
         mid = sorted([e for e in self.queue if rank(e) == 2], key=key)[:QUEUE_MAX]
         self.queue = sorted(keep + mid, key=key)
 
@@ -379,18 +383,20 @@ class Himari:
     CHAT_FRESH_S = 240                                  # コメントの本文はこの秒数より古ければ使わない
 
     def _chat_for(self, name: str) -> dict | None:
+        """その人の新しい未返事のコメント。質問があれば質問を先に（038）。"""
         p = self.out / "chat_inbox.jsonl"
         if not p.exists():
             return None
         now = time.time()
+        found = []
         for ln in reversed(p.read_text(encoding="utf-8").splitlines()):
             try:
                 r = json.loads(ln)
             except ValueError:
                 continue
             if r.get("name") == name and now - r.get("wall", 0) <= self.CHAT_FRESH_S and r.get("wall") not in self.chat_used:
-                return r
-        return None
+                found.append(r)
+        return next((r for r in found if r.get("cls") == "質問"), found[0] if found else None)
 
     def _chat_budget_ok(self) -> bool:
         day = time.strftime("%Y-%m-%d")
@@ -420,6 +426,9 @@ class Himari:
                 facts = None
         if facts:
             card = f"{card}\n{facts}" if card else facts
+        faq = self._faq(c["text"]) if c.get("cls") == "質問" else None
+        if faq:
+            card = f"{card}\n{faq}" if card else faq
         tsukkomi = bool(re.search(r"違う|ちがう|じゃない|じゃなくて|本当は|ほんとは|って意味|のことだよ|なんだよ", c["text"])) and bool(self.recent_texts)
         if tsukkomi and self.memory:                     # ツッコミ: 直前の話題の教えとして覚える（確かめていない教え・011 の分類で注入・荒らしは来ない）
             try:
@@ -428,7 +437,9 @@ class Himari:
                     self.memory.teach(concept, c["text"], name, time.time())
             except Exception:
                 pass
-        prompt = (f"視聴者の先生「{name}」さんのコメント（{c['cls']}）: 「{c['text']}」\n" + (f"{card}\n" if card else "")
+        unsure = ("（質問なので、渡された事実で答える。事実に無いことは「ごめん、それはまだ分からないんだ」と素直に言う。作らない）\n"
+                  if c.get("cls") == "質問" and not (facts or faq) else "")
+        prompt = (unsure + f"視聴者の先生「{name}」さんのコメント（{c['cls']}）: 「{c['text']}」\n" + (f"{card}\n" if card else "")
                   + (f"直前のひまりの発話: 「{self.recent_texts[-1]}」。これへのツッコミなら、言い訳せず素直に驚いて感謝し、教わったことを自分の言葉で言い直してから、"
                      "自分なりの解釈を添えた次の質問を 1 つ続けて（2 文まで）\n" if tsukkomi else "")
                   + "（このコメントに 1〜2 文で返事して。異世界のことは渡された事実だけ。分からないことは自分なりに解釈して言い切ってよいが、"
@@ -441,6 +452,17 @@ class Himari:
                 return fallback, f"会話（出力フィルター: {why}）", usage, cost, name
             return text, f"会話（{c['cls']}への返事）", usage, cost, name
         return text, how, usage, cost, name
+
+    FAQ_JOIN = re.compile(r"冒険|職業|ジョブ|なれる|なるには|なり方|参加|ダンジョン|遊び方|やり方|コマンド|どうすれ|転生|剣|盾|魔法|弓|盗賊|治癒|カメラ|投票")
+
+    @staticmethod
+    def _faq(text: str) -> str | None:
+        """遊び方の質問への実データ（broadcast/yt_meta.commands() と同じ内容）。職業を選ぶ「！職業」というコマンドは無い。"""
+        if not Himari.FAQ_JOIN.search(text or ""):
+            return None
+        return ("遊び方の事実: コメントすると富士山から自分の名前のキャラが生まれる。亡くなったらもう一度コメントで転生。"
+                "冒険者としてダンジョンに挑むには「！ダンジョン　剣」のように、剣・盾・魔・弓・盗・癒（剣士・盾役・魔法使い・弓使い・盗賊・治癒師）から選んで書く（準備中の時は準備ができたら出発）。"
+                "カメラは「！カメラ　富士山」など。「！職業」というコマンドは無い")
 
     def _exp(self, e):
         if not self.memory:
