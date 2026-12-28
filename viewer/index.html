@@ -1810,8 +1810,8 @@ function homeList() {
   return Object.values(by).filter((b) => b.gen >= HOME_MIN_GEN && b.settlement).sort((a, b) => b.gen - a.gen).slice(0, HOME_MAX);
 }
 // ---- 常連の家の特別な形（033 補足・12/28 プロデューサー指示）: tenten0324 さん＝神社のような社（すべての期）、
-// 咲夜-n2q さん＝第3期だけダンジョンの家（第4期からは普通の家）。見た目だけ。1 回だけ描いて使い回す。確認までは ?home2=1 の時だけ
-const HOME2_ON = QS.get("home2") === "1", HOME_SEASON = Number(QS.get("home_season")) || 0;   // home_season は試験用（期を仮に決める）
+// 咲夜-n2q さん＝第3期だけダンジョンの家（第4期からは普通の家）。見た目だけ。1 回だけ描いて使い回す。12/28 プロデューサー承認で既定を ON（?home2=0 で従来の家）
+const HOME2_ON = QS.get("home2") !== "0", HOME_SEASON = Number(QS.get("home_season")) || 0;   // home_season は試験用（期を仮に決める）
 const SPECIAL_HOME = { "tenten0324": () => "shrine", "咲夜-n2q": (season) => (season === 3 ? "dungeon" : null) };
 const homeImg = {};
 function shrineSprite() {                                          // 山の斜面の石段・楼門・社殿（実在の建物の写しではなく、神社建築の形を借りた家）
