@@ -1,3 +1,4 @@
+# 状況（12/28）MUSE_TASK:033補足3: 社の丘を丸く不規則に・迷宮の入口を大きく（viewer/index.html の shrineSprite・dungeonSprite）。プレビュー docs/img/home033_special_v2_*.png。本番は未反映（?home2=1 の時だけ・プロデューサーの確認待ち）
 # 引き継ぎ（最新・2026-12-28 05:30 JST）— まずここを読む
 - **MUSE_TASK:037 clips 自動整理**: tools/clips_rotate.py + fuji-clips-rotate.timer（毎日 5:10 JST・enable 済み・Persistent）。data/broadcast/clips 直下の mp4/json のうち更新日が今日・昨日（JST）より前を削除。season_rec・shorts・rec は対象外。試走: `.venv/bin/python -m tools.clips_rotate --dry-run`。止める: `systemctl --user disable --now fuji-clips-rotate.timer`
 - **MUSE_TASK:035（12/28）放送内 BGM 20 曲ループ**: 実装済み・**本番反映済み（12/28 06:38 の自動再起動・プロデューサー承認済み）**。概要欄クレジットは「富士創世記オリジナル（Muse 生成・全 20 曲）」に更新（broadcast/yt_meta.py・次の枠から）。tools/bgm20.py（場面=平和＋汎用/夜/予兆/崩壊・番号順ループ・2.5 秒クロスフェード・声に -19dB／発話中 -24dB）。素材は data/broadcast/bgm（Git 外）。戻す: ~/.config/fuji-genesis/bgm_legacy.flag（再起動なしで効く）か FG_BGM_LEGACY=1。夜は JST 22〜6 時（世界の昼夜は 2 分周期で曲に使えない）

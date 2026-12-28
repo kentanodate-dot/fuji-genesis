@@ -1817,8 +1817,17 @@ const homeImg = {};
 function shrineSprite() {                                          // 山の斜面の石段・楼門・社殿（実在の建物の写しではなく、神社建築の形を借りた家）
   if (homeImg.shrine) return homeImg.shrine;
   const c = document.createElement("canvas"); c.width = 160; c.height = 120; const g = c.getContext("2d");
-  g.fillStyle = "#3f5a2e"; g.beginPath(); g.moveTo(0, 118); g.quadraticCurveTo(60, 40, 116, 26); g.lineTo(160, 30); g.lineTo(160, 118); g.fill();   // 山の斜面
-  g.fillStyle = "#567a3a"; g.beginPath(); g.moveTo(10, 118); g.quadraticCurveTo(64, 52, 120, 38); g.lineTo(160, 42); g.lineTo(160, 118); g.fill();
+  const blob = (cx, cy, rx, ry, seed) => {                         // 丸く不規則な丘（四角い板に見えないよう、縁を波打たせて閉じる）
+    const n = 14, pts = [];
+    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, r = 1 + 0.1 * Math.sin(a * 3 + seed) + 0.06 * Math.sin(a * 5 + seed * 2.3); pts.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]); }
+    g.beginPath(); g.moveTo((pts[0][0] + pts[n - 1][0]) / 2, (pts[0][1] + pts[n - 1][1]) / 2);
+    for (let k = 0; k < n; k++) { const q = pts[k], m = pts[(k + 1) % n]; g.quadraticCurveTo(q[0], q[1], (q[0] + m[0]) / 2, (q[1] + m[1]) / 2); }
+    g.closePath(); g.fill();
+  };
+  g.fillStyle = "rgba(63,90,46,0.35)"; blob(80, 78, 78, 44, 1.0);   // ふちのぼかし（地図の色になじませる）
+  g.fillStyle = "#3f5a2e"; blob(80, 78, 70, 38, 1.0);
+  g.fillStyle = "#567a3a"; blob(86, 72, 56, 28, 2.1);
+  g.fillStyle = "#6a8f47"; blob(104, 62, 28, 13, 3.4);
   g.fillStyle = "#b9b4a8"; for (let k = 0; k < 9; k++) { const t = k / 8, x = 40 + t * 62, y = 106 - t * 56; g.fillRect(x - 7, y, 14, 4); }   // 石段
   g.fillStyle = "#8c8678"; for (let k = 0; k < 9; k++) { const t = k / 8, x = 40 + t * 62, y = 106 - t * 56; g.fillRect(x - 7, y + 3, 14, 1.5); }
   const gate = (x, y) => {                                         // 楼門（2 層の朱塗りの門）
@@ -1842,15 +1851,16 @@ function shrineSprite() {                                          // 山の斜�
 function dungeonSprite() {                                         // 岩山の洞窟の入口・石の門・下へ続く暗い階段・宝箱・狩りの道具（松明の火は毎フレーム）
   if (homeImg.dungeon) return homeImg.dungeon;
   const c = document.createElement("canvas"); c.width = 150; c.height = 110; const g = c.getContext("2d");
-  g.fillStyle = "#4b4a50"; g.beginPath(); g.moveTo(0, 108); g.lineTo(18, 46); g.lineTo(44, 20); g.lineTo(70, 8); g.lineTo(98, 22); g.lineTo(124, 40); g.lineTo(150, 108); g.fill();   // 岩山
-  g.fillStyle = "#62616a"; g.beginPath(); g.moveTo(10, 108); g.lineTo(30, 52); g.lineTo(58, 26); g.lineTo(70, 18); g.lineTo(84, 32); g.lineTo(76, 60); g.lineTo(60, 108); g.fill();
-  g.fillStyle = "#38373d"; for (const [x, y, w] of [[30, 70, 10], [104, 64, 12], [88, 40, 8], [46, 44, 7]]) g.fillRect(x, y, w, 3);   // 岩のひび
-  g.fillStyle = "#0a0a0e"; g.beginPath(); g.moveTo(52, 108); g.lineTo(52, 70); g.quadraticCurveTo(75, 44, 98, 70); g.lineTo(98, 108); g.fill();   // 洞窟の入口
-  g.fillStyle = "#1c1b22"; for (let k = 0; k < 5; k++) g.fillRect(58 + k * 2, 94 - k * 6, 34 - k * 4, 3);   // 奥へ下る階段
-  g.fillStyle = "#9a948a"; g.fillRect(44, 66, 9, 42); g.fillRect(97, 66, 9, 42); g.fillRect(40, 60, 70, 8);   // 石の門
-  g.fillStyle = "#7a746a"; g.fillRect(44, 72, 9, 2); g.fillRect(44, 86, 9, 2); g.fillRect(97, 72, 9, 2); g.fillRect(97, 86, 9, 2);
-  g.fillStyle = "#6b4423"; g.fillRect(36, 72, 3, 16); g.fillRect(111, 72, 3, 16);                                 // 松明の柄
-  g.fillStyle = "#7a4a1e"; g.fillRect(112, 96, 18, 11); g.fillStyle = "#e0b040"; g.fillRect(112, 99, 18, 2); g.fillRect(119, 99, 4, 6);   // 宝箱
+  g.fillStyle = "#4b4a50"; g.beginPath(); g.moveTo(4, 108); g.lineTo(14, 62); g.lineTo(36, 36); g.lineTo(75, 24); g.lineTo(114, 36); g.lineTo(136, 62); g.lineTo(146, 108); g.fill();   // 岩山（小さめ）
+  g.fillStyle = "#62616a"; g.beginPath(); g.moveTo(10, 108); g.lineTo(20, 66); g.lineTo(40, 42); g.lineTo(75, 30); g.lineTo(60, 52); g.lineTo(34, 108); g.fill();
+  g.fillStyle = "#38373d"; for (const [x, y, w] of [[18, 74, 8], [124, 70, 9], [100, 44, 8], [38, 50, 7]]) g.fillRect(x, y, w, 3);   // 岩のひび
+  g.fillStyle = "#0a0a0e"; g.beginPath(); g.moveTo(32, 108); g.lineTo(32, 66); g.quadraticCurveTo(75, 28, 118, 66); g.lineTo(118, 108); g.fill();   // 洞窟の大きな入口
+  g.fillStyle = "#1c1b22"; for (let k = 0; k < 6; k++) g.fillRect(40 + k * 3, 100 - k * 7, 70 - k * 6, 4);   // 奥へ下る階段
+  g.fillStyle = "#9a948a"; g.fillRect(24, 62, 10, 46); g.fillRect(116, 62, 10, 46); g.fillRect(20, 54, 110, 10);   // 石の門（大）
+  g.fillStyle = "#7a746a"; for (const y of [70, 84, 98]) { g.fillRect(24, y, 10, 2); g.fillRect(116, y, 10, 2); }
+  g.fillStyle = "#c9c2b4"; g.fillRect(62, 56, 26, 6); g.fillStyle = "#3a3640"; g.fillRect(70, 57, 3, 4); g.fillRect(77, 57, 3, 4);   // 門の額
+  g.fillStyle = "#6b4423"; g.fillRect(14, 72, 3, 16); g.fillRect(133, 72, 3, 16);                                 // 松明の柄
+  g.fillStyle = "#7a4a1e"; g.fillRect(122, 96, 18, 11); g.fillStyle = "#e0b040"; g.fillRect(122, 99, 18, 2); g.fillRect(129, 99, 4, 6);   // 宝箱
   g.strokeStyle = "#c9a26a"; g.lineWidth = 2; g.beginPath(); g.arc(22, 92, 9, -1.2, 1.2); g.stroke();             // 弓
   g.strokeStyle = "#ddd"; g.lineWidth = 1; g.beginPath(); g.moveTo(22 + 9 * Math.cos(-1.2), 92 + 9 * Math.sin(-1.2)); g.lineTo(22 + 9 * Math.cos(1.2), 92 + 9 * Math.sin(1.2)); g.stroke();
   g.strokeStyle = "#8a6a44"; g.lineWidth = 2; g.beginPath(); g.moveTo(8, 106); g.lineTo(30, 78); g.stroke(); g.fillStyle = "#cfd3d8"; g.beginPath(); g.moveTo(30, 78); g.lineTo(27, 84); g.lineTo(34, 80); g.fill();   // 槍
@@ -1859,7 +1869,7 @@ function dungeonSprite() {                                         // 岩山の�
 function drawSpecialHome(kind, h, x, y, u, now) {
   const img = kind === "shrine" ? shrineSprite() : dungeonSprite(), w = (kind === "shrine" ? 64 : 58) * u, hh = w * img.height / img.width;
   ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(img, x - w / 2, y - hh * 0.85, w, hh); ctx.restore();
-  if (kind === "dungeon") for (const fx of [37.5, 112.5]) {        // 松明の火（ゆらぐ）
+  if (kind === "dungeon") for (const fx of [15.5, 134.5]) {        // 松明の火（ゆらぐ）
     const px = x - w / 2 + fx / 150 * w, py = y - hh * 0.85 + 70 / 110 * hh, fl = 1 + 0.25 * Math.sin(now / 90 + fx);
     const gr = ctx.createRadialGradient(px, py, 0, px, py, 7 * u * fl); gr.addColorStop(0, "rgba(255,230,140,0.95)"); gr.addColorStop(0.5, "rgba(255,140,40,0.6)"); gr.addColorStop(1, "rgba(255,80,20,0)");
     ctx.fillStyle = gr; ctx.fillRect(px - 8 * u, py - 8 * u, 16 * u, 16 * u);
