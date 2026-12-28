@@ -33,3 +33,20 @@ class JobChoiceTest(unittest.TestCase):
             self.assertEqual(job_choice(t), "遺跡調査員", t)
         for t in ["遺跡調査員", "！剣", "！遺跡を見たい", "！カメラ　遺跡", "こんにちは"]:
             self.assertIsNone(job_choice(t), t)
+
+
+class PollIntervalTest(unittest.TestCase):
+    """042: コメントが来てから 5 分は短い間隔。1 日の上限を超えたら元に戻す。"""
+
+    def test_interval(self):
+        import tempfile
+        import time
+        from pathlib import Path
+        from tools import yt_chat as Y
+        d = Path(tempfile.mkdtemp()); (d / "himari").mkdir()
+        c = Y.Chat(d, d)
+        self.assertEqual(c.interval(), Y.POLL_S)
+        c.last_msg = time.time()
+        self.assertEqual(c.interval(), Y.POLL_ACTIVE_S)
+        c.polls = Y.POLL_DAY_MAX
+        self.assertEqual(c.interval(), Y.POLL_S)

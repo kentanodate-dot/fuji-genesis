@@ -10,6 +10,7 @@ import urllib.request
 from pathlib import Path
 
 from himari.commentator import BIRTH_EVERY, Himari, aivis_voice, openai_llm
+URGENT_POLL_S, URGENT_STEPS = 1.5, 10   # 042: 普段は 15 秒に 1 言。急ぎ（コメント）は 1.5 秒ごとに確かめる
 
 
 AMBIENT_S = 80                                         # 何も話さない時間がこれを超えたら、世界の様子を短く解説（033-4・定型・費用なし）
@@ -162,7 +163,15 @@ def main():
             prev = st.get("season", 1) - 1
             if prev >= 1:
                 h.comment(f"mock-{k}", f"模擬の視聴者{k % 7}", f"!名前 {prev}-{1 + (k // 120) % 3} ミナト{k // 120}")
-        time.sleep(15)
+        for _ in range(URGENT_STEPS):                  # 042: 15 秒の間も 1.5 秒ごとに事件を見て、コメントで生まれた人・コメントが来たらすぐ話す
+            time.sleep(URGENT_POLL_S)
+            try:
+                r = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{a.port}/api/events?after={h.cursor}", timeout=5).read())
+                h.feed(r["events"])
+            except OSError:
+                pass
+            if h.urgent():
+                break
 
 
 if __name__ == "__main__":

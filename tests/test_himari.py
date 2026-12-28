@@ -323,3 +323,19 @@ class TestHimari(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UrgentCommentBirthTest(unittest.TestCase):
+    """042: コメントから生まれた人は、ほかの話より先に、すぐ話す。"""
+
+    def test_comment_birth_is_urgent_and_first(self):
+        import tempfile
+        from pathlib import Path
+        from himari.commentator import Himari
+        h = Himari(Path(tempfile.mkdtemp()))
+        h.feed([{"eseq": 1, "t": 10, "season": 3, "type": "国家", "level": 3, "text": "オガバ国が建国された"},
+                {"eseq": 2, "t": 11, "season": 3, "type": "出生", "level": 2, "text": "「あき」さん（人間）がコメントから富士山に生まれた", "person": 5,
+                 "name": "あき", "species": "人間", "birth_kind": "コメント", "name_source": "コメント", "gen": 1}])
+        self.assertTrue(h.urgent())
+        line = h.speak()
+        self.assertIn("あき", line["text"])

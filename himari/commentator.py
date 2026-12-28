@@ -344,7 +344,7 @@ class Himari:
 
     def _order(self):
         """速報・重要度 3 → 大きな事件 → 出生（出生は生まれた順）。速報と出生はあふれさせない。"""
-        rank = lambda e: (-1 if e.get("_cls") == "質問" else 0.5 if e.get("_cls") else 0 if (e["_flash"] or e.get("_announce")) else 1 if (e.get("_lvl3") or (e.get("level", 1) >= 3 and not e.get("_birth")))
+        rank = lambda e: (-2 if (e.get("_birth") and e.get("name_source") == "コメント") else -1 if e.get("_cls") == "質問" else 0.5 if e.get("_cls") else 0 if (e["_flash"] or e.get("_announce")) else 1 if (e.get("_lvl3") or (e.get("level", 1) >= 3 and not e.get("_birth")))
                           else 3 if (e.get("_birth") and e.get("name_source") != "コメント") else 2)   # コメントから生まれた人は普通の出生より先
         key = lambda e: (rank(e), e.get("eseq", 0) if (e.get("_birth") or e.get("type") in ("コメント", "訃報")) else -e["_t"])   # 視聴者の出来事は起きた順
         keep = [e for e in self.queue if rank(e) != 2]   # 038: 質問（-1）→ 他のコメント（0.5）→ 速報・案内 → 大事件 → 出生
@@ -533,6 +533,10 @@ class Himari:
         """鮮度: 取り込んでからの時間、または同じ期で見た最新の事件の時刻との差（再開の後の滞留）が BIRTH_FRESH_S を超えた。"""
         lag_world = self.latest_t.get(str(e.get("season", 0)), 0) - e.get("t", 0)
         return self.clock() - e["_t"] > BIRTH_FRESH_S or lag_world > BIRTH_FRESH_S
+
+    def urgent(self) -> bool:
+        """すぐに話したいもの（042）: コメントから生まれた人・コメントへの返事（質問・雑談）・生きている人のコメント。"""
+        return any((e.get("_birth") and e.get("name_source") == "コメント") or e.get("_cls") or e.get("type") == "コメント" for e in self.queue)
 
     def speak(self) -> dict | None:
         if not self.queue:

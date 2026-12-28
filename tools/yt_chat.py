@@ -28,6 +28,8 @@ from himari.commentator import UNSAFE
 API = "https://www.googleapis.com/youtube/v3/"
 KEYFILE = Path.home() / ".config/openttd-stream/yt_api.env"
 POLL_S = 40
+POLL_ACTIVE_S, ACTIVE_FOR_S = 12, 300      # 042: コメントが来たら 5 分間は 12 秒ごとに読む（誕生までの待ちを短く）
+POLL_DAY_MAX = 3400                        # 1 日の読み取りの回数の上限（2 枠で約 17000 単位・割当量 2 万の内）。超えたら 40 秒ごとに戻す
 SEEN_MAX = 3000
 URLISH = re.compile(r"https?://|www\.|\.(com|jp|net|org)\b", re.I)
 
@@ -161,6 +163,7 @@ class Chat:
                 a, sn = m.get("authorDetails", {}), m.get("snippet", {})
                 if sn.get("type") not in ("textMessageEvent", "superChatEvent", "superStickerEvent"):   # 配信者（持ち主）のコメントも参加できる（12/19 ユーザー指示）
                     continue
+                self.last_msg = time.time()                      # 042: コメントが来た → しばらく短い間隔で読む
                 key, name = self.author_key(a.get("channelId", "")), clean_name(a.get("displayName", ""))
                 cls = G.classify(sn.get("displayMessage") or "")
                 self.cls_count[cls] = self.cls_count.get(cls, 0) + 1
@@ -198,6 +201,15 @@ class Chat:
         except (OSError, ValueError) as ex:                     # 記録の失敗で参加の処理を止めない
             self.note(f"コメントの記録に失敗（{type(ex).__name__}）。続ける")
 
+    def interval(self) -> float:
+        """次に読むまでの秒数（042）。コメントが来てから 5 分は短く。1 日の回数が上限に近づいたら元の 40 秒。"""
+        day = time.strftime("%Y-%m-%d")
+        if getattr(self, "poll_day", None) != day:
+            self.poll_day, self.polls = day, 0
+        self.polls += 1
+        active = time.time() - getattr(self, "last_msg", 0) < ACTIVE_FOR_S
+        return POLL_ACTIVE_S if active and self.polls < POLL_DAY_MAX else POLL_S
+
     def _inbox(self, rec: dict):
         p = self.out / "himari" / "chat_inbox.jsonl"
         try:
@@ -218,4 +230,4 @@ class Chat:
                     self.chat_id = None                          # 枠が替わった・チャットが閉じた: 次は探し直す
             except (OSError, ValueError, KeyError) as ex:
                 self.note(f"チャットの読み取りに失敗（{type(ex).__name__}）。続ける")
-            stop.wait(POLL_S)
+            stop.wait(self.interval())
