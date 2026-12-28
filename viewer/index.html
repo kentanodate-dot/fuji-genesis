@@ -1259,7 +1259,8 @@ async function pollEvents() {
     if (seen.has(e.eseq)) continue;                         // 再接続・期の切替でも重複しない（通し番号）
     seen.add(e.eseq);
     if (e.level >= 2 || gradeOf(e) === "A") { ticker.unshift(e); if (ticker.length > 4) ticker.pop(); }   // 珍しいもの（A 以上）も（013 B）
-    const recent = cur && e.t >= cur.t - 600;              // 追いつき中の昔の事件は速報にしない
+    const eSeason = e.season ?? Number((String(e.id || "").match(/^S(\d+)-/) || [])[1]);
+    const recent = cur && eSeason === cur.season && e.t >= cur.t - 600 && e.t <= cur.t + 60;   // 追いつき中の昔の事件・前の期の事件は速報にしない（12/29 前の期の大噴火・訃報を流し直していた）
     if (e.level >= 3 && viewerFollow && evLoaded && recent) { follow = null; viewerFollow = false; }   // 大きな事件が起きたら追うのをやめる
     noteEvent(e);                                                                                   // 世界初は読み込み直後の過去の分も拾う（043-C）
     noteCause(e);                                                                                   // 因果のつながりの手がかり（013 B）
