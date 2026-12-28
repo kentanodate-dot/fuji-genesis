@@ -751,6 +751,14 @@ class Live:
         s.event(f"「{name}」さんが{role}でダンジョンに参加を希望した" + (f"（準備中: {why}）" if why else ""), level=1, type="ダンジョン希望",
                 person=int(i), name=name, role=role, why=why)
 
+    def _take_job(self, i, name, job):
+        """コメントで選んだ職業に就く（MUSE_TASK:041・遺跡調査員）。就職の事件は viewer_track の差で出る（記録は 1 回）。
+        集落が決まっていない・遺跡が近くにない間は働き先がない（職業だけ先に決まり、遺跡のある集落に住んだ時から効く）。"""
+        from .growth import J_RUINS
+        s = self.sim
+        s.job[int(i)] = J_RUINS
+        s.event(f"「{name}」さんが{job}を志した（遺跡を調べて、知識と材料を集落へ持ち帰る）", level=1, type="職業希望", person=int(i), name=name, job=job)
+
     def admin_dungeons(self):
         """運営のダンジョンの依頼（admin_dungeons.jsonl・{"kind":"地下"|"塔","rank":"F","floors":5}）。1 行 1 回だけ（行数を状態に保存）。"""
         p = self.out / "admin_dungeons.jsonl"
@@ -1118,8 +1126,12 @@ class Live:
             except (json.JSONDecodeError, KeyError, TypeError):
                 continue
             role = r.get("role") if isinstance(r, dict) else None
+            job = r.get("job") if isinstance(r, dict) and r.get("job") == "遺跡調査員" else None     # 職業の希望（MUSE_TASK:041）
             i = s.viewer_of.get(key)
-            if i is not None and s.alive[i] and role:              # 生きている人のダンジョンの希望（二重に生まれない）
+            if job and i is not None and s.alive[i]:                # 生きている人の職業の希望（二重に生まれない）
+                s.viewer_names[i] = name
+                self._take_job(i, name, job)
+            elif i is not None and s.alive[i] and role:              # 生きている人のダンジョンの希望（二重に生まれない）
                 s.viewer_names[i] = name
                 self._dungeon_wish(i, name, role)
             elif i is not None and s.alive[i]:
@@ -1140,6 +1152,8 @@ class Live:
                 s.__dict__.setdefault("viewer_said_t", {})[s.viewer_of[key]] = s.t
             if role and not (i is not None and s.alive[i]):        # 生まれた・生まれ変わった人の希望
                 self._dungeon_wish(s.viewer_of[key], name, role)
+            elif job and not (i is not None and s.alive[i]):
+                self._take_job(s.viewer_of[key], name, job)
 
     def names(self):
         """命名の依頼（name_requests.jsonl）を名簿に反映する。依頼 ID で 1 回だけ。結果は name_results.jsonl。"""

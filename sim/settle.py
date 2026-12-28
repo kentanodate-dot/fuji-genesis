@@ -208,7 +208,7 @@ class Settlements:
     def _assign_jobs(self, st, workers, mem):
         """集落の需要（畑・家・食料）と本人の能力・才能で職業を決める。転職しても職業ごとの経験は残る。"""
         s = self.sim
-        workers = workers[s.job[workers] != G.J_ADVENTURER]   # 冒険者は自分で選んだ仕事（割り振り直さない）
+        workers = workers[(s.job[workers] != G.J_ADVENTURER) & (s.job[workers] != G.J_RUINS)]   # 冒険者・遺跡調査員は自分で選んだ仕事（割り振り直さない）
         if workers.size == 0:
             return
         old = s.job[workers].copy()
@@ -243,6 +243,13 @@ class Settlements:
                 break
             if not taken[i]:
                 jobs[i] = G.J_RESEARCH; taken[i] = True; k += 1
+        k = 0
+        n_ruin = min(2, workers.size // 10) if s.inheritance.near_open(st) else 0   # 近くに調べ終わっていない遺跡があれば、遺跡調査員を少し（人口の 1 割まで・最大 2 人）
+        for i in np.argsort(-res):
+            if k >= n_ruin:
+                break
+            if not taken[i]:
+                jobs[i] = G.J_RUINS; taken[i] = True; k += 1
         k = 0
         for i in order:  # 漁師
             if k >= n_fish:

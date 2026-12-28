@@ -211,6 +211,36 @@ class TestSeason(unittest.TestCase):
             self.assertTrue(((s2.know[om[:2]] & BIT[0]) != 0).all())      # 別の集落も同じ遺跡から読める
             self.assertEqual(s2.economy.audit_ok(), {})
 
+    def test_ruins_investigator(self):
+        """MUSE_TASK:041: 遺跡調査員は研究者がいなくても文献を解読し、材料を持ち帰り、研究の蓄えを増やす。"""
+        from sim.sim import Sim
+        from sim import growth as G
+        with Short():
+            s2 = Sim(1, legacy=copy.deepcopy(self.lg))
+            while s2.t < 2 * 3600:
+                s2.step()
+            st = next(x for x in s2.settle.list if x["alive"])
+            r = {"id": "S1-Rz", "season": 1, "name": "古い村", "x": st["x"], "y": st["y"], "kind": "村", "books": int(BIT[0]),
+                 "houses": 4, "state": 0.5, "decoded": 0.0, "found_by": None, "fate": None, "materials": 3.0}
+            s2.ruins.append(r)
+            mem = np.nonzero((s2.settle.home[: s2.n] == st["id"]) & s2.alive[: s2.n])[0]
+            s2.job[mem] = 0
+            self.assertTrue(s2.inheritance.near_open(st))
+            s2.job[mem[:2]] = G.J_RUINS
+            res0, wood0 = st["research"], st["wood"]
+            for _ in range(80):
+                s2.inheritance._ruins()
+            self.assertGreaterEqual(r["decoded"], 1.0)
+            self.assertGreater(st["research"], res0)
+            self.assertGreater(st["wood"], wood0)
+            self.assertLess(r["materials"], 3.0)
+            self.assertIn(st["name"], r["surveyed_by"])
+            self.assertIsNone(r["fate"])                                   # 恐れて祀る・材料にする、にはならない
+            s2.job[mem[:2]] = G.J_RUINS
+            st["workers_dummy"] = 1
+            s2.settle._assign_jobs(st, mem, mem)
+            self.assertTrue((s2.job[mem[:2]] == G.J_RUINS).all())          # 割り振り直されない
+
     def test_ruin_materials_finite(self):
         from sim.sim import Sim
         with Short():

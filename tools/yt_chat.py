@@ -85,6 +85,16 @@ def dungeon_role(text: str) -> str | None:
     return ROLES.get(m.group(1), "?")
 
 
+JOB_WORDS = {"遺跡調査員": "遺跡調査員", "遺跡調査": "遺跡調査員", "遺跡": "遺跡調査員", "調査員": "遺跡調査員", "調査": "遺跡調査員"}
+JOB_RE = re.compile(r"^[!！]\s*(?:職業|ジョブ)?\s*(\S+)\s*$")
+
+
+def job_choice(text: str) -> str | None:
+    """「！遺跡調査員」「！遺跡」「！調査員」「！職業　遺跡調査員」など（MUSE_TASK:041）。決まった言葉の時だけ職業の希望。それ以外は None。"""
+    m = JOB_RE.match((text or "").replace("\u3000", " ").strip())
+    return JOB_WORDS.get(m.group(1)) if m else None
+
+
 def camera_target(text: str) -> str | None:
     """観戦の依頼の対象（許可した言葉か、それ以外は名前として 16 字まで）。それ以外の文は依頼として扱わない（042）。"""
     t = (text or "").replace("\u3000", " ").strip()
@@ -174,7 +184,8 @@ class Chat:
                 if cls in ("質問", "応援", "雑談"):              # ひまりの返事用（010 耳と目）: 本文は 80 字まで・直近 30 件だけ
                     self._inbox({"name": name, "author": key, "text": (sn.get("displayMessage") or "")[:80], "cls": cls, "wall": round(time.time(), 1)})
                 role = dungeon_role(sn.get("displayMessage") or "")
-                f.write(json.dumps({"author": key, "name": name, **({"role": role} if role else {})}, ensure_ascii=False) + "\n")
+                job = None if role else job_choice(sn.get("displayMessage") or "")
+                f.write(json.dumps({"author": key, "name": name, **({"role": role} if role else {}), **({"job": job} if job else {})}, ensure_ascii=False) + "\n")
                 n += 1
         self.seen = self.seen[-SEEN_MAX:]
         (self.out / "chat_seen.json").write_text(json.dumps(self.seen))

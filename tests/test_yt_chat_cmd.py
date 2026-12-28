@@ -24,3 +24,12 @@ class FullWidthCommandTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JobChoiceTest(unittest.TestCase):
+    def test_ruins_job_forms(self):
+        from tools.yt_chat import job_choice
+        for t in ["!遺跡調査員", "！遺跡調査員", "！　遺跡", "!調査員", "！調査", "！職業　遺跡調査員", "! 職業 遺跡"]:
+            self.assertEqual(job_choice(t), "遺跡調査員", t)
+        for t in ["遺跡調査員", "！剣", "！遺跡を見たい", "！カメラ　遺跡", "こんにちは"]:
+            self.assertIsNone(job_choice(t), t)

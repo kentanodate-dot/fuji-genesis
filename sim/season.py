@@ -14,11 +14,18 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import growth as G
+
 from .config import FIXED
 from .underground import SHELTER as SHELTER_UG
 from .world import T
 
 OMEN, STRIKE = 0.8, 0.9
+SURVEY_MAX = 4              # 1 つの遺跡で効く遺跡調査員の人数の上限（MUSE_TASK:041）
+SURVEY_RESEARCH = 0.6       # 調査員 1 人が 1 回で集落の研究に足す量（研究者は 1 人 1 回 1 前後）
+SURVEY_EXP = 1.0            # 調査員の研究の経験
+SURVEY_WOOD = 0.25          # 調査員 1 人が 1 回で持ち帰る遺跡の材料
+SURVEY_DECODE = 0.5         # 調査員 1 人ごとの解読の速さの上乗せ（上限まで）
 CAUSES = ["富士山の大噴火", "大地震", "連鎖噴火"]
 CUT_AFTER_END_H = 3.0      # 12/23 プロデューサー決定: 終焉期間に入って 3 時間で期を区切る（生存者の名簿の判定と同じ時点。残った人は名簿に残して旅を終える）
 END_GRACE_H = 12.0         # 検証のための停止の上限（実運用は全滅まで続ける）。上限で止まったら移行しない
@@ -553,6 +560,35 @@ class Inheritance:
         self.stats["awaken_candidates"] = cand
         self.stats["awaken_adults"] = adult
 
+    def near_open(self, st) -> bool:
+        """集落の近くに、まだ調べ終わっていない遺跡（未発見・未解読の文献・取り出せる材料）があるか。遺跡調査員の自動の配置の目安。"""
+        for r in self.sim.ruins:
+            ex, ey = r.get("entrance") or (r["x"], r["y"])
+            if abs(st["x"] - ex) + abs(st["y"] - ey) > st.get("radius", 6) or r.get("fate") == "崩された":
+                continue
+            if r.get("underground") and not (int(st.get("known", 0)) >> 12 & 1):
+                continue
+            if r["found_by"] is None or (r["books"] and r["decoded"] < 1.0) or r.get("materials", 0.0) > 0:
+                return True
+        return False
+
+    def _survey(self, r, st, inv):
+        """遺跡調査員の仕事（遺跡のある集落に住む調査員）: 研究の蓄え・材料を持ち帰り、調べ始めた時と文献を読み切った時に事件にする。"""
+        s = self.sim
+        n = int(min(inv.size, SURVEY_MAX))
+        st["research"] += SURVEY_RESEARCH * n                      # 調べた知識が集落の研究に加わる（研究者の研究と同じ蓄え）
+        s.gain(inv, G.F_RESEARCH, SURVEY_EXP)
+        if r.get("materials", 0.0) > 0 and r.get("fate") != "崩された":
+            take = min(r["materials"], SURVEY_WOOD * n)             # 遺跡の材料は有限（伐採とは別）。調査員は壊さず、必要な分だけ持ち帰る
+            r["materials"] -= take
+            st["wood"] += take
+            self.stats["ruin_materials"] = self.stats.get("ruin_materials", 0.0) + take
+        self.stats["surveyed"] = self.stats.get("surveyed", 0) + n
+        by = r.setdefault("surveyed_by", [])
+        if st["name"] not in by:
+            by.append(st["name"])
+            s.event(f"{st['name']}の遺跡調査員が{r['name']}を調べ始めた（{n}人）", level=2, type="遺跡調査", settlement=st["id"], person=int(inv[0]))
+
     def _ruins(self):
         """集落の土地に古い遺跡があれば: 見つける → 文字を知る研究者がいれば少しずつ解読し、前提を理解できる知識を取り戻す。
         解読は遺跡に残り、何度でも・後の世でも読める（一度で使い切らない）。文字がなければ、材料（有限）を取り出す・祀る・放っておく。"""
@@ -571,11 +607,14 @@ class Inheritance:
                     self.stats["ruins_found"] += 1
                     s.event(f"{st['name']}の人々が古い{r['kind']}の遺跡（{('旧' + r['nation_name'] + 'の') if r.get('nation_name') else ''}{r['name']}・第{r['season']}期）を見つけた", settlement=st["id"])
                     self._relics(r, st)
-                res = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] == 5)
-                                 & ((s.know[: s.n] & BIT[9]) != 0))[0]          # 文字を読める研究者
+                at_home = (s.settle.home[: s.n] == st["id"]) & s.alive[: s.n]
+                inv = np.nonzero(at_home & (s.job[: s.n] == G.J_RUINS))[0]       # 遺跡調査員
+                if inv.size:
+                    self._survey(r, st, inv)
+                res = np.nonzero(at_home & (((s.job[: s.n] == 5) & ((s.know[: s.n] & BIT[9]) != 0)) | (s.job[: s.n] == G.J_RUINS)))[0]   # 文字を読める研究者・遺跡調査員
                 if r["books"] and res.size:
                     speed = s.language.read_speed(r, st, res)       # 古代文字: 知らない言葉はゆっくり
-                    r["decoded"] = min(1.0, r["decoded"] + 0.02 * (1 + st["research"] / 2000) * speed)
+                    r["decoded"] = min(1.0, r["decoded"] + 0.02 * (1 + st["research"] / 2000) * speed * (1 + SURVEY_DECODE * min(inv.size, SURVEY_MAX)))
                     if r["decoded"] >= 1.0:
                         new = int(r["books"]) & ~int(st.get("known", 0))
                         ok = [k for k in TECHS if new >> k & 1 and all(has(st, q) for q in TECHS[k][2])]   # 前提を理解できる分だけ
@@ -588,7 +627,7 @@ class Inheritance:
                             by.append(st["name"])
                             self.stats["decoded"] += 1
                             s.event(f"{st['name']}が遺跡の古い文献を解読した（{r['name']}）", settlement=st["id"])
-                elif not has(st, 9) and r.get("fate") is None and s.rng.random() < 0.01:
+                elif not has(st, 9) and not inv.size and r.get("fate") is None and s.rng.random() < 0.01:   # 調査員がいれば恐れて祀らない・材料にしない
                     if s.rng.random() < 0.5:
                         r["fate"] = "材料を取り出している"
                         self.stats["ruins_scavenged"] += 1
