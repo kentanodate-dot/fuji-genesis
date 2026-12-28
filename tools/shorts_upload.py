@@ -30,14 +30,23 @@ def _log(rec: dict):
         f.write(json.dumps({"wall": dt.datetime.now(JST).isoformat(timespec="seconds"), **rec}, ensure_ascii=False) + "\n")
 
 
-def uploaded_today() -> int:
-    day = dt.datetime.now(JST).strftime("%Y-%m-%d")
-    n = 0
-    for j in SHORTS.glob("*.json"):
+def _metas():
+    """動画のメタ（.json）だけを (パス, dict) で返す。*.script.json などリスト形式の補助ファイルは除く。"""
+    for j in sorted(SHORTS.glob("*.json")):
+        if j.name.endswith(".script.json"):
+            continue
         try:
             m = json.loads(j.read_text(encoding="utf-8"))
         except ValueError:
             continue
+        if isinstance(m, dict):
+            yield j, m
+
+
+def uploaded_today() -> int:
+    day = dt.datetime.now(JST).strftime("%Y-%m-%d")
+    n = 0
+    for _, m in _metas():
         if m.get("uploaded_at", "").startswith(day):
             n += 1
     return n
@@ -66,11 +75,7 @@ def run(limit: int = DAY_MAX) -> list[str]:
         print("今日の上限に達している")
         return done
     cands = []
-    for j in sorted(SHORTS.glob("*.json")):
-        try:
-            m = json.loads(j.read_text(encoding="utf-8"))
-        except ValueError:
-            continue
+    for j, m in _metas():
         if m.get("video") and m.get("status", "").startswith("候補") and not m.get("video_id") and Path(m["video"]).exists():
             cands.append((j, m))
     if not cands:
