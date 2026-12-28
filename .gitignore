@@ -3,3 +3,4 @@ __pycache__/
 *.env
 data/
 data/verify/
+.claude/settings.local.json

@@ -17,3 +17,7 @@
 - 本番に反映する前に、かならず verify（.claude/skills/verify、配信画面は viewer/.claude/skills/verify と tools/verify_viewer.py）。動かして、わざと壊そうとして、実行したことと結果をそのまま報告する
 - 根本から直す（1 つの症状だけでなく、同じ原因の所を全部）。大きな目標は分けて進め、区切りごとにコミット・push・HANDOFF/STATUS の先頭を更新
 - 枠の切替は切替ツールが次を自動で予約する。1 時間ごとの点検（tools/ops_check.py）が予約・ディスク・送出を確かめ、予約が抜けていれば入れ直す。毎週の点検（tools/weekly_check.py）がテスト一式と配信画面の確かめを回して Issue #16 に報告する
+
+## ひまりの入れ替え・push（12/29 プロデューサー承認）
+- ひまりの処理（実況）だけを新しい版にする時は `tools/himari_swap.sh` を使う（動いているひまりを全部止めてから 1 つだけ起こす。配信は止まらない）。自分で kill・systemd-run しない（二重に話す原因になった）
+- 区切りごとの `git push`（phase34-commentary）は、自動で起動した作業でも確認なしでしてよい（.claude/settings.local.json で許可）

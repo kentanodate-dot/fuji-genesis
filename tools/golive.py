@@ -339,6 +339,7 @@ class Live(LR.Run):
             i = cmd.index("--out")
             cmd = cmd[: i + 2] + ["--real"]                    # 時計はずらさない（--clock-offset を外す）
             kw["env"] = {**os.environ, "FG_HIMARI_REAL": "1", "OPENAI_API_KEY": key}
+            subprocess.run(["systemctl", "--user", "stop", "fuji-himari-*"], capture_output=True)   # 12/29: 手で入れ替えたひまり（tools/himari_swap.sh）が残っていれば止める（二重に話さない）
         super().start(name, cmd, **kw)
 
     def watch(self):
