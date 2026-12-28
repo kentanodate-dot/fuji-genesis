@@ -171,7 +171,7 @@
   body.bc:not(.vt) #dayclock { left:auto; right:25px; }                                             /* 帯の外（右下の空いた所） */
   body.bc:not(.vt) #flow { top:266px; width:430px; }   /* 流れる速報は中央の帯（x=437〜843）の左だけ（12/25 帯の表示と重なっていた） */
   body.bc:not(.vt) #bigcard:not([hidden]) { left:640px; top:60%; width:auto; min-width:0; max-width:392px; box-sizing:border-box; padding:12px 16px; }   /* NEWS と注目の行（y 190〜256）・速報の帯に重ねない */
-  body.bc:not(.vt) #banner { top:296px; left:640px; max-width:560px; font-size:19px; padding:8px 16px; z-index:5; }   /* 速報の帯は NEWS の下（12/25 重なっていた） */
+  body.bc:not(.vt) #banner { top:296px; left:640px; max-width:396px; box-sizing:border-box; font-size:18px; padding:7px 14px; z-index:5; }   /* 039: 帯（405px）からはみ出さない   /* 速報の帯は NEWS の下（12/25 重なっていた） */
   body.bc.vt #banner { top:340px; max-width:680px; }
   body.bc:not(.vt) #invite { width:372px; }                                                         /* 枠を含めて帯（405px）に収める */
   /* 縦型（MUSE_TASK:003・?vertical=1・720x1280）: 情報を絞り、文字を大きく */
@@ -1785,15 +1785,18 @@ function birthShow(e) {
   const reborn = (e.gen || 1) >= 2;
   el.innerHTML = `<div class="k">✨ ${reborn ? "生まれ変わり" : "富士山に誕生"} ✨</div><div class="n" style="font-size:${fs}px">${esc(n)} さん</div>`
     + `<div class="d">${esc(e.species || "")}${reborn ? `・${e.gen}代目（前は ${e.prev_age ? Math.floor(e.prev_age) + " 歳で" : ""}${esc(e.prev_cause || "")}）` : "・はじめての誕生"}</div>`;
-  el.classList.remove("show", "death"); void el.offsetWidth; el.classList.add("show");
+  el.classList.remove("show", "death"); void el.offsetWidth; el.classList.add("show"); holdCard(BIRTH_MS);
   clearTimeout(birthT); birthT = setTimeout(() => el.classList.remove("show"), BIRTH_MS);
+}
+function holdCard(ms) {                                            // 039: 誕生・永眠の大きな表示の間は、大きなカードを下げて次を待たせる（重ねない）
+  $("bigcard").hidden = true; cardUntil = Math.max(cardUntil, performance.now() + ms);
 }
 function deathShow(e) {                                            // 033-3 参加者が亡くなった時: 名前を大きく・もう一度コメントで生まれ変われる（事件の実データ）
   const el = $("birth"), n = e.name || "", fs = n.length > 12 ? 26 : n.length > 8 ? 32 : 40;
   el.innerHTML = `<div class="k">🕯 永眠 🕯</div><div class="n" style="font-size:${fs}px">${esc(n)} さん</div>`
     + `<div class="d">${esc(e.species || "")}${(e.gen || 1) >= 2 ? `・${e.gen}代目` : ""}・享年 ${e.age ?? "?"} 歳・${esc(e.cause || "不明")}</div>`
     + `<div class="r">💬 再コメントで ${(e.gen || 1) + 1}代目に生まれ変われる</div>`;
-  el.classList.remove("show", "death"); void el.offsetWidth; el.classList.add("show", "death");
+  el.classList.remove("show", "death"); void el.offsetWidth; el.classList.add("show", "death"); holdCard(10000);
   clearTimeout(birthT); birthT = setTimeout(() => el.classList.remove("show", "death"), 10000);
 }
 function drawPillar(x, y, a, now) {
