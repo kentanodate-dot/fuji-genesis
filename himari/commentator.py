@@ -52,7 +52,7 @@ BIRTH_FRESH_S = 180       # 出生はこの秒数より古くなったら、ま�
 BIRTH_BACKLOG = 3         # 出生がこれより多くたまったら、古い分はまとめる
 BLESS = {                 # 命名済み・転生の人は名前を尊重する（ボケない・由来を作らない）。生成を使わない定型
     "視聴者": "「{name}」さんが富士山に生まれました。みんなが付けてくれた名前です。どんな人生を歩むのでしょう",
-    "コメント": "「{name}」さん、コメントありがとう。そろそろ転生の準備はできた？富士山から生まれたよ。しばらく追いかけてみるね",
+    "コメント": "「{name}」さん、いらっしゃい！富士山から生まれたよ。しばらく追いかけるね",   # 043: 短く（声の合成が長さの約 3 倍かかるため）
     "運営": "「{name}」さんが富士山に生まれました。どんな人生を歩むのでしょう。栄光あれ",
     "既定": "「{name}」が、終焉を生き延びた魂として富士山に生まれました。どんな人生を歩むのでしょう。栄光あれ",
     "英雄の魂": "前の時代の英雄の魂を宿して「{name}」さんが生まれました。栄光あれ",
@@ -62,7 +62,7 @@ LATE_BIRTH = "少し前に「{name}」さんが富士山に生まれていまし
 FIRST_BIRTH = "この期の最初の{species}、「{name}」さんが富士山から生まれました"    # 各期の最初の出生（重要度 3 の事件と 1 回にまとめる）
 UNSAFE = re.compile(r"バカ|馬鹿|アホ|ダサ|ブス|キモ|ウザ|クソ|死|殺|変な名前|ひどい名前|笑える名前|ダメな名前|残念な名前")
 
-REBORN = "「{name}」さん、コメントありがとう。そろそろ転生の準備はできた？前は{age}歳で{cause}で亡くなったけど、{gen}代目として富士山から生まれ変わったよ"
+REBORN = "「{name}」さん、おかえり！{gen}代目として富士山から生まれ変わったよ。前は{age}歳で{cause}だったね"   # 043: 短く
 COMMENT_ALIVE = "「{name}」さん、コメントありがとう！今のあなたはまだこの世界で生きているよ"   # 生きている人の再コメント（新しく生まれない）   # コメントした人の生まれ変わり
 OBIT = "「{name}」さんが、{cause}で亡くなりました。{age}歳でした。生まれてくれてありがとう。もう一度コメントすれば、生まれ変われるよ"   # コメントした人の死（定型・事実だけ）
 TEMPLATES = {                                    # 生成が使えない時の定型（ひまりの口調・010）
@@ -172,6 +172,17 @@ def aivis_voice(text: str) -> tuple[bytes, int]:
         return wav[44:], 24000
     except (OSError, ValueError):
         return mock_voice(text)
+
+
+SPLIT_AT = 26                     # 043: これより長い文は、最初の文（句点・！・？まで）を先に声にする
+
+
+def split_first(text: str) -> tuple[str, str]:
+    """最初の文と残り。区切りが無い・最初の文だけで全部なら残りは空。"""
+    m = re.search(r"^(.{6,}?[。！？!?])(.+)$", text)
+    if not m:
+        return text, ""
+    return m.group(1).strip(), m.group(2).strip()
 
 
 class Himari:
@@ -424,6 +435,11 @@ class Himari:
                 facts = self.memory.place_facts(c["text"])
             except Exception:
                 facts = None
+        try:
+            wf = self.memory.world_facts() if self.memory else None       # 043: 国の数など、今の世界の実データ（旧〇〇国は前の期の国）
+        except Exception:
+            wf = None
+        facts = "\n".join(x for x in (facts, wf) if x) or None
         if facts:
             card = f"{card}\n{facts}" if card else facts
         faq = self._faq(c["text"]) if c.get("cls") == "質問" else None
@@ -534,9 +550,42 @@ class Himari:
         lag_world = self.latest_t.get(str(e.get("season", 0)), 0) - e.get("t", 0)
         return self.clock() - e["_t"] > BIRTH_FRESH_S or lag_world > BIRTH_FRESH_S
 
+    QUICK = {"参加": "コメントありがとう！いま富士山から生まれるよ", "再転生の依頼": "コメントありがとう！", "観戦": "リクエスト、受け取ったよ！",
+             "投票": "投票ありがとう！"}
+    QUICK_GAP_S = 20
+
+    def quick(self, name: str, kind: str) -> dict | None:
+        """043: コメントを受け取った直後の短い一言。声は前もって作っておいたもの（名前は字幕だけ）。20 秒に 1 回まで。"""
+        phrase = self.QUICK.get(kind)
+        if not phrase or self.clock() - getattr(self, "quick_t", 0) < self.QUICK_GAP_S:
+            return None
+        self.quick_t = self.clock()
+        cache = self.out / "voice_cache"
+        cache.mkdir(exist_ok=True)
+        fp = cache / (hashlib.sha1(phrase.encode("utf-8")).hexdigest()[:12] + ".pcm")
+        if not fp.exists():
+            pcm, sr = self.voice(phrase)
+            fp.write_bytes(pcm)
+        pcm, sr = fp.read_bytes(), 24000
+        line_n = self.lines_n + 1
+        vdir = self.out / "voice"
+        vdir.mkdir(exist_ok=True)
+        vp = vdir / f"line{line_n:06d}.pcm"
+        vp.write_bytes(pcm)
+        text = f"「{name}」さん、{phrase}"
+        line = {"n": line_n, "t": self.clock(), "eseq": None, "text": text, "how": "受け取りの一言（定型）", "mode": self.mode, "source": None, "birth": None,
+                "audio": str(vp.relative_to(self.out)), "sample_rate": sr, "duration_s": round(len(pcm) / 2 / sr, 2), "cost_yen": 0.0, "usage": {},
+                "focus": None, "grade": "B", "emotion": "喜び", "face": "happy", "mood": None, "partner": name}
+        self.lines.append(line)
+        _atomic(self.out / "commentary.json", {"line": line, "budget_spent_yen": round(self.budget.spent(), 4), "month": self.budget.month(),
+                                               "budget_broken": self.budget.broken})
+        self.lines_n = line_n
+        self.save()
+        return line
+
     def urgent(self) -> bool:
         """すぐに話したいもの（042）: コメントから生まれた人・コメントへの返事（質問・雑談）・生きている人のコメント。"""
-        return any((e.get("_birth") and e.get("name_source") == "コメント") or e.get("_cls") or e.get("type") == "コメント" for e in self.queue)
+        return any((e.get("_birth") and e.get("name_source") == "コメント") or e.get("_cls") or e.get("type") == "コメント" or e.get("_cont") for e in self.queue)
 
     def speak(self) -> dict | None:
         if not self.queue:
@@ -619,6 +668,13 @@ class Himari:
                     text, how = fallback, f"定型（出力フィルター: {why}）"
                 elif mem or thread:
                     how = "生成（" + "・".join(x for x, y in (("記憶つき", mem), ("予告と回収", thread)) if y) + "）"
+        viewerish = e.get("_cls") or e.get("type") == "コメント" or (e.get("_birth") and e.get("name_source") == "コメント")
+        if text and viewerish and not merged and len(text) > SPLIT_AT and not e.get("_cont"):   # 043: コメントの返事・誕生は最初の文を先に声にして、残りはすぐ次に
+            head, rest = split_first(text)
+            if rest:
+                text = head
+                self.queue.insert(0, {"eseq": 0, "text": rest, "type": "続き", "level": 3, "_flash": False, "_birth": False, "_announce": True,
+                                      "_cont": True, "_t": self.clock()})
         pcm, sr = self.voice(text)
         vdir = self.out / "voice"
         vdir.mkdir(exist_ok=True)

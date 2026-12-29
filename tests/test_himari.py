@@ -339,3 +339,21 @@ class UrgentCommentBirthTest(unittest.TestCase):
         self.assertTrue(h.urgent())
         line = h.speak()
         self.assertIn("あき", line["text"])
+
+
+class QuickAckTest(unittest.TestCase):
+    """043: 受け取りの一言はすぐ出る（20 秒に 1 回まで）。長い文は最初の文を先に話し、残りを続けて話す。"""
+
+    def test_quick_and_split(self):
+        import tempfile
+        from pathlib import Path
+        from himari.commentator import Himari
+        h = Himari(Path(tempfile.mkdtemp()))
+        self.assertIn("ありがとう", h.quick("あき", "参加")["text"])
+        self.assertIsNone(h.quick("あき", "参加"))             # 続けては出さない
+        h.feed([{"eseq": 3, "t": 11, "season": 3, "type": "出生", "level": 2, "text": "「あき」さん（人間）が生まれ変わって富士山に生まれた（3 代目。前は 31 歳で病気）",
+                 "person": 5, "name": "あき", "species": "人間", "birth_kind": "コメント", "name_source": "コメント", "gen": 3, "prev_age": 31, "prev_cause": "病気"}])
+        first = h.speak()["text"]
+        self.assertEqual(first, "「あき」さん、おかえり！")
+        self.assertTrue(h.urgent())
+        self.assertIn("3代目", h.speak()["text"])

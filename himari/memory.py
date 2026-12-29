@@ -105,6 +105,18 @@ class Memory:
             c["prev_life"] = json.loads(p[0]) if p else None
         return c
 
+    def world_facts(self) -> str | None:
+        """今の世界の実データの 1 行（043）: 期・人口・国の数と名前・集落の数。旧〇〇国は前の期の国で、今はない。"""
+        try:
+            stats = json.loads((self.live / "stats.json").read_text(encoding="utf-8"))
+            state = json.loads((self.live / "state.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        nats = [n.get("name") for n in stats.get("nations") or [] if n.get("name")]
+        sts = [s for s in state.get("settlements") or []]
+        return (f"今の世界の実データ: 第{state.get('season')}期・人口 {state.get('pop', 0)} 人・国は {len(nats)} つ" + (f"（{'・'.join(nats[:6])}）" if nats else "")
+                + f"・集落 {len(sts)}。地図の「旧〇〇国」は前の期の国の遺跡で、今の国ではない")
+
     def place_facts(self, text: str, limit: int = 3) -> str | None:
         """コメントに出てきた国・集落の今の実データ（stats.json の国・state.json の集落）。質問への返事の材料（12/28）。"""
         try:

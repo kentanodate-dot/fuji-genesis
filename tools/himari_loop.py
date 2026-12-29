@@ -87,6 +87,36 @@ def ambient(live: Path, k: int, hist: dict) -> str | None:
     return text
 
 
+class CommentTail:
+    """043: シーズン別のコメントの記録（tools/comment_log.py が受け取った時に書く）の新しい行。起動の時より前の行は読まない。"""
+
+    def __init__(self, d: Path, live: Path):
+        self.d, self.live, self.f, self.pos = d, live, None, 0
+
+    def new(self) -> list[dict]:
+        try:
+            season = json.loads((self.live / "state.json").read_text(encoding="utf-8")).get("season")
+        except (OSError, ValueError):
+            return []
+        f = self.d / f"season{season}.jsonl"
+        if f != self.f:
+            self.f, self.pos = f, (f.stat().st_size if f.exists() else 0)
+            return []
+        if not f.exists() or f.stat().st_size <= self.pos:
+            return []
+        with open(f, "rb") as fh:
+            fh.seek(self.pos)
+            data = fh.read()
+        self.pos += len(data)
+        out = []
+        for ln in data.decode("utf-8", "ignore").splitlines():
+            try:
+                out.append(json.loads(ln))
+            except ValueError:
+                pass
+        return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--live", required=True)
@@ -123,6 +153,7 @@ def main():
                birth_every=BIRTH_EVERY if a.real else 1)
     k = 0
     amb_k, amb_hist = 0, {}
+    quick_watch = CommentTail(Path(a.out).parent / "comments", live)
     while True:
         try:
             r = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{a.port}/api/events?after={h.cursor}", timeout=10).read())
@@ -165,6 +196,9 @@ def main():
                 h.comment(f"mock-{k}", f"模擬の視聴者{k % 7}", f"!名前 {prev}-{1 + (k // 120) % 3} ミナト{k // 120}")
         for _ in range(URGENT_STEPS):                  # 042: 15 秒の間も 1.5 秒ごとに事件を見て、コメントで生まれた人・コメントが来たらすぐ話す
             time.sleep(URGENT_POLL_S)
+            if a.real:
+                for c in quick_watch.new():            # 043: コメントを受け取った直後に、短い一言（前もって作った声）
+                    h.quick(c.get("name", ""), c.get("kind", ""))
             try:
                 r = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{a.port}/api/events?after={h.cursor}", timeout=5).read())
                 h.feed(r["events"])
