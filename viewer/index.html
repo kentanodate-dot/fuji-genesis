@@ -116,6 +116,12 @@
   body.bc.hud:not(.vt) #join { display:block; position:absolute; left:439px; width:402px; bottom:0; box-sizing:border-box; padding:5px 8px 6px; text-align:center; z-index:6;
     background:linear-gradient(90deg, #ff6fa8f0, #ffb46af0); color:#1a0f14; font-size:16px; font-weight:900; white-space:nowrap; letter-spacing:-.01em; border-radius:10px 10px 0 0; line-height:1.25; }
   #join small { display:block; font-size:12px; font-weight:700; opacity:.85; }
+  /* 046 年越しの帯: 中央の帯（x 437〜843）の上部 HUD（〜y150）と NEWS（y190〜）のすきま。左の人生密着（x〜314）・ダンジョン表示（y262〜）にかからない */
+  #ny { display:none; }
+  body.bc.ny:not(.vt) #ny { display:block; position:absolute; left:451px; width:378px; top:153px; height:34px; box-sizing:border-box; z-index:7; text-align:center; line-height:30px;
+    font-size:21px; font-weight:900; white-space:nowrap; overflow:hidden; border-radius:8px; border:2px solid #ffd96b; color:#fff7d6; text-shadow:0 1px 3px #000;
+    background:linear-gradient(90deg, #b3122af2, #e8452cf2); }
+  body.bc.ny:not(.vt) #ny.on { background:linear-gradient(90deg, #c8102ef5, #ff9a3cf5); color:#fff; }
   body.bc.life:not(.vt) #flow { display:none; }
   body.bc.life:not(.vt) #lifewin { display:flex; flex-direction:column; gap:8px; position:absolute; left:14px; top:222px; width:300px; }
   #lifewin .w { position:relative; display:flex; gap:10px; align-items:center; padding:7px 10px; border-radius:10px; background:#0b1016e8; border:2px solid #4fb3e8; min-height:92px; box-sizing:border-box; }
@@ -227,7 +233,7 @@
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
 <canvas id="dgscene" width="800" height="600" hidden></canvas>
-<div id="birth"></div><div id="qr"><img src="/chr/himari_room_qr.png" alt=""><div>🏠 ひまりの部屋</div></div><div id="hud"></div><div id="join">💬 コメントすると、あなたがこの世界に誕生します<small>死んだら再コメントで転生 ／ ダンジョンは「！ダンジョン　剣」</small></div><div id="lifewin"></div>
+<div id="birth"></div><div id="qr"><img src="/chr/himari_room_qr.png" alt=""><div>🏠 ひまりの部屋</div></div><div id="hud"></div><div id="ny"></div><div id="join">💬 コメントすると、あなたがこの世界に誕生します<small>死んだら再コメントで転生 ／ ダンジョンは「！ダンジョン　剣」</small></div><div id="lifewin"></div>
 <div id="invite">💬 コメントすると<br>あなたの名前で富士山から<br>誕生！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生<br>生きている間は1人だけ</small></div>
 <div class="bar">
   <h1>富士創世記</h1>
@@ -1708,7 +1714,25 @@ if (HUD_ON) document.body.classList.add("hud");
 if (LIFE_ON) document.body.classList.add("life");
 if (BC && !VT && QS.get("qr") !== "0") document.body.classList.add("qr");
 const hhmm = (s) => { s = Math.max(0, s); const h = Math.floor(s / 3600); return h >= 1 ? `約${h}時間${h < 10 ? Math.floor(s % 3600 / 60) + "分" : ""}` : `約${Math.max(1, Math.floor(s / 60))}分`; };
+// ---- 046 年越し演出: 帯（23:55〜0:05）と参加案内（23:00〜1:00）。時刻判定は既存の hudTick（1 秒ごと）に相乗り・終われば自動で通常表示。?nyoff=秒 で試験用に時計をずらす
+const NY_MIDNIGHT = Date.UTC(2026, 11, 31, 15, 0, 0), NY_BAND_S = [-300, 300], NY_JOIN_S = [-3600, 3600];   // 2027-01-01 00:00 JST（UTC 12/31 15:00）
+const NY_OFF = (Number(QS.get("nyoff")) || 0) * 1000, JOIN_HTML = BC ? $("join").innerHTML : "";
+const NY_JOIN_HTML = `💬 コメントか「！初詣で参加」で誕生します${JOIN_HTML.match(/<small>.*<\/small>/)?.[0] || ""}`;
+let nyMode = "";
+function nyTick() {
+  if (!BC || VT) return;
+  const d = (Date.now() + NY_OFF - NY_MIDNIGHT) / 1000;
+  const band = d >= NY_BAND_S[0] && d < NY_BAND_S[1] ? (d < 0 ? "pre" : "on") : "", join = d >= NY_JOIN_S[0] && d < NY_JOIN_S[1];
+  const mode = band + (join ? "+j" : "");
+  if (mode === nyMode) return;
+  nyMode = mode;
+  document.body.classList.toggle("ny", !!band);
+  const el = $("ny"); el.className = band === "on" ? "on" : "";
+  el.textContent = band === "on" ? "🎍 あけましておめでとう 🎍" : band === "pre" ? "🔔 まもなく年越し 🔔" : "";
+  $("join").innerHTML = join ? NY_JOIN_HTML : JOIN_HTML;
+}
 function hudTick() {
+  nyTick();
   if (!HUD_ON || !cur) return;
   const ph = cur.phase || "平時", cause = cur.cause || "", e = cur.end, t = cur.t;
   const P = { "平時": ["🌱 平和な時代", ""], "予兆": [`⚠ 予兆・${cause}`, "omen"], "崩壊": [`🔥 崩壊・${cause}`, "end"], "終焉期間": ["🔥 終焉の時", "end"], "全滅": ["🕯 世界の終わり", "end"] }[ph] || [ph, ""];

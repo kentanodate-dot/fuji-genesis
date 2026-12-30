@@ -13,6 +13,18 @@ from himari.commentator import BIRTH_EVERY, Himari, aivis_voice, openai_llm
 URGENT_POLL_S, URGENT_STEPS = 1.5, 10   # 042: 普段は 15 秒に 1 言。急ぎ（コメント）は 1.5 秒ごとに確かめる
 
 
+NEWYEAR_KEY = "newyear-2027"                           # 046: 年越しの挨拶（再起動しても 1 回だけ・announce が記録する）
+NEWYEAR_AT = 1798729200.0                              # 2027-01-01 00:00 JST（epoch 秒）
+NEWYEAR_WINDOW_S = (-20, 180)                          # 0 時の 20 秒前〜3 分後の間だけ（過ぎたら言わない）
+NEWYEAR_TEXT = "あけましておめでとう！みんなのおかげで、富士創世記は新しい年を迎えたよ。今年もよろしくね"
+
+
+def newyear_greeting(now: float) -> tuple[str, str] | None:
+    """046: 年越しの瞬間の前後だけ (文, key)。それ以外は None（時刻の比較だけ・負荷なし）。"""
+    d = now - NEWYEAR_AT
+    return (NEWYEAR_TEXT, NEWYEAR_KEY) if NEWYEAR_WINDOW_S[0] <= d < NEWYEAR_WINDOW_S[1] else None
+
+
 AMBIENT_S = 80                                         # 何も話さない時間がこれを超えたら、世界の様子を短く解説（033-4・定型・費用なし）
 
 
@@ -172,6 +184,9 @@ def main():
                     h.announce(m["text"], m["key"])
                 except (ValueError, KeyError):
                     pass
+        ny = newyear_greeting(time.time())
+        if ny and a.real:
+            h.announce(*ny)                            # 046: 年越しの挨拶（いちばん先・コメントの返事は後ろの待ち行列でそのまま話す）
         try:
             intro = spot.step()                        # 注目人物（016）: 切り替えた時はひまりが名前を呼んで紹介
             if intro and a.real:
@@ -205,6 +220,10 @@ def main():
             except OSError:
                 pass
             if h.urgent():
+                break
+            ny = newyear_greeting(time.time())
+            if ny and a.real and ny[1] not in h.announced:
+                h.announce(*ny)
                 break
 
 
