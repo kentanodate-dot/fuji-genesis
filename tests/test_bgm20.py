@@ -68,9 +68,9 @@ class RealMaterial(unittest.TestCase):
     @unittest.skipUnless(bgm20.available(), "素材なし")
     def test_scene_mapping_matches_tracks_json(self):
         t = bgm20.load_tracks()
-        self.assertEqual([x["no"] for x in t["平和"]], list(range(1, 11)))
-        self.assertEqual([x["no"] for x in t["夜"]], [11, 12, 13, 14])
-        self.assertEqual([x["no"] for x in t["予兆"]], [15, 16, 17])
+        self.assertEqual([x["no"] for x in t["平和"]], list(range(1, 11)) + [21, 22, 23, 26, 28, 29, 30])   # 21〜30 はドパる BGM（MUSE_TASK:047）
+        self.assertEqual([x["no"] for x in t["夜"]], [11, 12, 13, 14, 24, 27])
+        self.assertEqual([x["no"] for x in t["予兆"]], [15, 16, 17, 25])
         self.assertEqual([x["no"] for x in t["崩壊"]], [18, 19, 20])
 
 

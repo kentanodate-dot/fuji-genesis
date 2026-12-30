@@ -1,3 +1,4 @@
+# 状況（12/31）ドパるBGM10曲（no.21〜30）を放送内BGMループに追加済み（data/broadcast/bgm・tracks.json。反映は次の Part 切替での配信再起動後。戻す: tracks.json.bak-20261231）
 # 状況（12/28）MUSE_TASK:033補足3: 社の丘を丸く不規則に・迷宮の入口を大きく（viewer/index.html の shrineSprite・dungeonSprite）。プレビュー docs/img/home033_special_v2_*.png。プロデューサー承認（12/28）で本番反映済み（既定 ON・?home2=0 で従来の家に戻す。迷宮は第3期だけ・社は全期）
 # 引き継ぎ（最新・2026-12-28 05:30 JST）— まずここを読む
 - **MUSE_TASK:037 clips 自動整理**: tools/clips_rotate.py + fuji-clips-rotate.timer（毎日 5:10 JST・enable 済み・Persistent）。data/broadcast/clips 直下の mp4/json のうち更新日が今日・昨日（JST）より前を削除。season_rec・shorts・rec は対象外。試走: `.venv/bin/python -m tools.clips_rotate --dry-run`。止める: `systemctl --user disable --now fuji-clips-rotate.timer`
