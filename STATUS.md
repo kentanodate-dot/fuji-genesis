@@ -1,3 +1,4 @@
+# 状況（12/31 05:10）MUSE_TASK:047B ドパるBGM no.21〜30 を最新版 v4（曲ごとにジャンル10種）で作り直して差し替え済み（約 -20.1 LUFS・場面割り当ては前回のまま・崩壊には入れない）。反映は 07:10 の Part 切替の再起動。戻す: data/broadcast/bgm/tracks.json.bak-20261231-v3（旧版 mp3 は /tmp/bgm-old-v3）
 # 状況（12/31）ドパるBGM10曲（no.21〜30）を放送内BGMループに追加済み（data/broadcast/bgm・tracks.json。反映は次の Part 切替での配信再起動後。戻す: tracks.json.bak-20261231）
 # 状況（12/28）MUSE_TASK:033補足3: 社の丘を丸く不規則に・迷宮の入口を大きく（viewer/index.html の shrineSprite・dungeonSprite）。プレビュー docs/img/home033_special_v2_*.png。プロデューサー承認（12/28）で本番反映済み（既定 ON・?home2=0 で従来の家に戻す。迷宮は第3期だけ・社は全期）
 # 引き継ぎ（最新・2026-12-28 05:30 JST）— まずここを読む
