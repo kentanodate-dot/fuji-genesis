@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import time
+import unicodedata
 import urllib.request
 from pathlib import Path
 
@@ -23,6 +25,38 @@ def newyear_greeting(now: float) -> tuple[str, str] | None:
     """046: 年越しの瞬間の前後だけ (文, key)。それ以外は None（時刻の比較だけ・負荷なし）。"""
     d = now - NEWYEAR_AT
     return (NEWYEAR_TEXT, NEWYEAR_KEY) if NEWYEAR_WINDOW_S[0] <= d < NEWYEAR_WINDOW_S[1] else None
+
+
+GREET_RE = re.compile(r"^!(初詣|はつもうで|あけおめ|明けおめ|あけましておめでとう|明けましておめでとう)")   # 048: 節目の挨拶のコマンド（次の節目はここに足す）
+GREET_PER_AUTHOR_S, GREET_GAP_S = 600, 6               # 同じ視聴者は 10 分に 1 回・全体では 6 秒に 1 回まで（連投・荒らし対策）
+
+
+def is_greeting(text: str) -> bool:
+    """048: 「！初詣」「！あけおめ」（全角・半角・空白あり）。NFKC で全角を半角にし、空白を除いて見る。"""
+    t = re.sub(r"\s+", "", unicodedata.normalize("NFKC", text or ""))
+    return bool(GREET_RE.match(t))
+
+
+def greeting_line(name: str, people: list[dict]) -> str:
+    """048: 名前を呼んで新年の挨拶。生きているキャラがいれば実データ（歳・種族・職業）で言及、いなければ通常の誕生として迎える。"""
+    me = next((p for p in people if p.get("name") == name), None)
+    if me and me.get("age") is not None:
+        job = f"の{me['job']}" if me.get("job") else ""
+        return f"「{name}」さん、あけましておめでとう！{int(me['age'])}歳の{me.get('sp', '')}{job}の{name}も、今年も長生きしてね"
+    return f"「{name}」さん、あけましておめでとう！新しい年に、富士山から新しい命が生まれるよ。今年もよろしくね"
+
+
+class GreetGate:
+    """048: 挨拶の頻度制限。同じ視聴者（HMAC の author）は GREET_PER_AUTHOR_S に 1 回、全体は GREET_GAP_S に 1 回。"""
+
+    def __init__(self):
+        self.by_author, self.last = {}, 0.0
+
+    def allow(self, author: str, now: float) -> bool:
+        if now - self.last < GREET_GAP_S or now - self.by_author.get(author, -1e9) < GREET_PER_AUTHOR_S:
+            return False
+        self.last, self.by_author[author] = now, now
+        return True
 
 
 AMBIENT_S = 80                                         # 何も話さない時間がこれを超えたら、世界の様子を短く解説（033-4・定型・費用なし）
@@ -166,6 +200,7 @@ def main():
     k = 0
     amb_k, amb_hist = 0, {}
     quick_watch = CommentTail(Path(a.out).parent / "comments", live)
+    gate = GreetGate()
     while True:
         try:
             r = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{a.port}/api/events?after={h.cursor}", timeout=10).read())
@@ -213,6 +248,13 @@ def main():
             time.sleep(URGENT_POLL_S)
             if a.real:
                 for c in quick_watch.new():            # 043: コメントを受け取った直後に、短い一言（前もって作った声）
+                    if is_greeting(c.get("text", "")) and c.get("kind") != "除外" and gate.allow(c.get("author", ""), time.time()):
+                        try:                           # 048: 「！初詣」「！あけおめ」→ 名前を呼んで新年の挨拶（定型＋実データ・費用なし）
+                            people = json.loads((live / "state.json").read_text(encoding="utf-8")).get("people") or []
+                        except (OSError, ValueError):
+                            people = []
+                        h.announce(greeting_line(c.get("name", ""), people), f"greet-{c.get('wall')}-{c.get('author', '')[:8]}")
+                        break
                     h.quick(c.get("name", ""), c.get("kind", ""))
             try:
                 r = json.loads(urllib.request.urlopen(f"http://127.0.0.1:{a.port}/api/events?after={h.cursor}", timeout=5).read())
