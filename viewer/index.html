@@ -2010,6 +2010,9 @@ function sheepSprite() {
   g.fillStyle = "#f4f1ea"; for (const [x, y, r] of [[50, 50, 22], [72, 44, 26], [96, 50, 22], [62, 62, 20], [86, 62, 20], [40, 60, 14], [106, 60, 14]]) {
     g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }                                                             // もこもこの毛
   g.strokeStyle = "#d8d2c4"; g.lineWidth = 2; for (const [x, y, r] of [[60, 40, 8], [82, 38, 9], [94, 56, 7], [68, 60, 7]]) { g.beginPath(); g.arc(x, y, r, 0.5, 2.6); g.stroke(); }
+  g.font = "bold 22px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";                         // 体に「2027」（1/1 プロデューサー指示）
+  g.lineWidth = 4; g.strokeStyle = "#fff6e0"; g.strokeText("2027", 76, 54); g.fillStyle = "#c0392b"; g.fillText("2027", 76, 54);
+  g.textAlign = "start"; g.textBaseline = "alphabetic";
   g.fillStyle = "#2b2b2b"; g.beginPath(); g.ellipse(24, 48, 13, 16, -0.3, 0, 7); g.fill();                       // 顔
   g.fillStyle = "#2b2b2b"; g.beginPath(); g.ellipse(14, 36, 8, 4, -0.8, 0, 7); g.fill(); g.beginPath(); g.ellipse(34, 34, 8, 4, 0.6, 0, 7); g.fill();   // 耳
   g.fillStyle = "#fff"; g.beginPath(); g.arc(19, 45, 2.6, 0, 7); g.fill(); g.beginPath(); g.arc(28, 45, 2.6, 0, 7); g.fill();
