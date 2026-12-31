@@ -272,8 +272,9 @@ class Live:
                 "nation": f"S{N}-N{st['nation']}" if st.get("nation", -1) >= 0 else None, "port": bool(st.get("port")),
                 "ug": bool(s.underground.site(st) and s.underground.site(st)["city"])} for st in s.settle.list if st["alive"]]
         ships = [{"id": sh["id"], "x": int(sh["x"]), "y": int(sh["y"])} for sh in s.ocean.ships if sh["alive"] and sh["at"] < 0]
-        mons = [{"id": f"M{m['id']}", "kind": m["kind"], "x": int(m["x"]), "y": int(m["y"]), "lv": int(m["lv"])}
-                for m in s.monsters.alive_list()[:MAX_MONSTERS]]
+        mons = [{"id": f"M{m['id']}", "kind": m["kind"], "x": int(m["x"]), "y": int(m["y"]), "lv": int(m["lv"]),
+                 **({"special": m["special"], "hp": round(float(m["hp"])), "hp_max": round(float(m["hp_max"]))} if m.get("special") else {})}
+                for m in sorted(s.monsters.alive_list(), key=lambda m: not m.get("special"))[:MAX_MONSTERS]]   # 巨大な羊は必ず載せる
         battles = [{"id": f"S{N}-B{b['id']}", "t": int(b["t"]), "x": int(b["where"][0]), "y": int(b["where"][1]), "cause": b["cause"]}
                    for b in s.combat.log[-10:] if s.t - b["t"] <= 600]
         return {"schema_version": SCHEMA, "world": self.world_id(), "season": N, "seq": self.seq, "t": int(s.t),
@@ -463,6 +464,11 @@ class Live:
             shrine.step(s)                                 # 常連の家の特別な仕組み（033 補足・資源は動かさない）
         except Exception as ex:                            # 失敗しても世界は止めない
             print("shrine:", type(ex).__name__, ex, flush=True)
+        try:
+            from . import giant_sheep
+            giant_sheep.step(s)                            # 1/1 12:00 の巨大な羊
+        except Exception as ex:                            # 失敗しても世界は止めない
+            print("giant_sheep:", type(ex).__name__, ex, flush=True)
         self.tick_ms.append((time.perf_counter() - t0) * 1000)
         self.seq += 1
         self.events()                                      # 事件を先に（状態の seq が事件より先に進まないように）

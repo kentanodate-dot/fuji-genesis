@@ -2000,6 +2000,41 @@ function seedPinBoxes() {                                          // 参加者�
   const r0 = window.devicePixelRatio || 1; LB = [];
   for (const p of (cur && cur.people) || []) { if (p.role !== "コメント") continue; const [x, y] = toS(p.x, p.y); LB.push([x - 4, y - 24 * r0, (String(p.name).length * 13 + 20) * r0, 30 * r0]); }
 }
+// ---- 巨大な羊（1/1）: 本体の monsters の special="giant" を、もこもこの大きな羊の絵と体力のバーで。?sheep=0 で消す
+const SHEEP_ON = QS.get("sheep") !== "0";
+let sheepImg = null;
+function sheepSprite() {
+  if (sheepImg) return sheepImg;
+  const c = document.createElement("canvas"); c.width = 140; c.height = 100; const g = c.getContext("2d");
+  g.fillStyle = "#2b2b2b"; for (const lx of [36, 52, 86, 102]) g.fillRect(lx, 62, 9, 30);                     // 足
+  g.fillStyle = "#f4f1ea"; for (const [x, y, r] of [[50, 50, 22], [72, 44, 26], [96, 50, 22], [62, 62, 20], [86, 62, 20], [40, 60, 14], [106, 60, 14]]) {
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }                                                             // もこもこの毛
+  g.strokeStyle = "#d8d2c4"; g.lineWidth = 2; for (const [x, y, r] of [[60, 40, 8], [82, 38, 9], [94, 56, 7], [68, 60, 7]]) { g.beginPath(); g.arc(x, y, r, 0.5, 2.6); g.stroke(); }
+  g.fillStyle = "#2b2b2b"; g.beginPath(); g.ellipse(24, 48, 13, 16, -0.3, 0, 7); g.fill();                       // 顔
+  g.fillStyle = "#2b2b2b"; g.beginPath(); g.ellipse(14, 36, 8, 4, -0.8, 0, 7); g.fill(); g.beginPath(); g.ellipse(34, 34, 8, 4, 0.6, 0, 7); g.fill();   // 耳
+  g.fillStyle = "#fff"; g.beginPath(); g.arc(19, 45, 2.6, 0, 7); g.fill(); g.beginPath(); g.arc(28, 45, 2.6, 0, 7); g.fill();
+  g.fillStyle = "#111"; g.beginPath(); g.arc(19, 45, 1.3, 0, 7); g.fill(); g.beginPath(); g.arc(28, 45, 1.3, 0, 7); g.fill();
+  return (sheepImg = c);
+}
+function drawGiantSheep(now) {
+  if (!SHEEP_ON || !cur) return;
+  for (const m of cur.monsters || []) {
+    if (m.special !== "giant") continue;
+    const [sx, sy] = toS(m.x, m.y), w = Math.max(110, Math.min(260, 70 * view.s)), h = w * 100 / 140;
+    if (sx < -w || sy < -h || sx > cv.width + w || sy > cv.height + h) continue;
+    const bob = Math.sin(now / 500) * 2;                                                                         // のっしのっし
+    ctx.save(); ctx.imageSmoothingEnabled = true;
+    ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.beginPath(); ctx.ellipse(sx, sy + h * 0.42, w * 0.42, h * 0.1, 0, 0, 7); ctx.fill();
+    ctx.drawImage(sheepSprite(), sx - w / 2, sy - h * 0.55 + bob, w, h);
+    const bw = w * 0.8, hp = Math.max(0, Math.min(1, (m.hp || 0) / (m.hp_max || 1)));
+    ctx.fillStyle = "#0b1016cc"; ctx.fillRect(sx - bw / 2, sy - h * 0.62, bw, 8);
+    ctx.fillStyle = hp > 0.5 ? "#7bd88f" : hp > 0.2 ? "#ffd96b" : "#ff6b5b"; ctx.fillRect(sx - bw / 2 + 1, sy - h * 0.62 + 1, (bw - 2) * hp, 6);
+    const label = `🐑 巨大な羊  ${(m.hp || 0).toLocaleString()} / ${(m.hp_max || 0).toLocaleString()}`;
+    ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016";
+    ctx.strokeText(label, sx, sy - h * 0.62 - 6); ctx.fillStyle = "#fff6e0"; ctx.fillText(label, sx, sy - h * 0.62 - 6); ctx.textAlign = "start";
+    ctx.restore();
+  }
+}
 let lastDraw = 0;
 const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
@@ -2082,6 +2117,7 @@ function frame() {
   drawDungeons();
   if (RUIN_ON) drawRuinLabels();                                   // 遺跡の名前（039: 空いている所だけ）
   if (BC) drawFx(now);
+  drawGiantSheep(now);                                             // 巨大な羊（1/1）
   drawHomes(now);                                                  // 常連の家（033-2・人の印の上に）
   drawViewerPins(now);
   if ($("tBattle").checked) {
