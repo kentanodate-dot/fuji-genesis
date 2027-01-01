@@ -49,6 +49,8 @@ from . import maps, png
 from .climate import DAY_REAL_S
 from .config import PARAMS
 from .growth import JOBS as JOBS_
+from .jobcmd import JOBS
+from .jobwish import step as job_wish_step
 from .seasons import perm_ids
 from .survivors import repair_display_names
 from .survivors import shown_name as _shown_name
@@ -367,7 +369,10 @@ class Live:
                 "roads": [[int(sl[a]["x"]), int(sl[a]["y"]), int(sl[b]["x"]), int(sl[b]["y"])] for a, b in s.economy.log.roads
                           if sl[a]["alive"] and sl[b]["alive"]],
                 "ruins": [{"id": r["id"], "kind": r["kind"], "x": int(r["x"]), "y": int(r["y"]), "name": r.get("name"), "season": r.get("season"),
-                           "nation": r.get("nation_name") or self._old_nation(r.get("id"))} for r in getattr(s, "ruins", [])][:300]}   # 034: 旧〇〇国の遺跡
+                           "nation": r.get("nation_name") or self._old_nation(r.get("id"))} for r in getattr(s, "ruins", [])][:300],   # 034: 旧〇〇国の遺跡
+                "meibutsu": list(s.equipment.__dict__.get("meibutsu", []))[-200:],                          # 045: 銘品の記録（博物館・画面）
+                "smiths": sorted(({"pid": k, **{kk: v[kk] for kk in ("name", "season", "made", "named", "legend", "works", "settlement")}}
+                                  for k, v in s.equipment.__dict__.get("smiths", {}).items()), key=lambda r: (-r["named"], -r["made"]))[:30]}
 
     def _old_nation(self, ruin_id) -> str | None:
         """遺跡（S<期>-R<集落の番号>）がどの国の集落だったか。その期の終わりの地図（map_S<期>_end.json）から。無ければ None（034）。"""
@@ -544,6 +549,7 @@ class Live:
             self.tick()
             self.names()
             self.viewer_comments()
+            job_wish_step(self.sim)                       # 046-ADD: 就職待ちの条件を調べる
             self.camera_requests()
             self.viewer_votes()
             self.admin_dungeons()
@@ -760,12 +766,9 @@ class Live:
                 person=int(i), name=name, role=role, why=why)
 
     def _take_job(self, i, name, job):
-        """コメントで選んだ職業に就く（MUSE_TASK:041・遺跡調査員）。就職の事件は viewer_track の差で出る（記録は 1 回）。
-        集落が決まっていない・遺跡が近くにない間は働き先がない（職業だけ先に決まり、遺跡のある集落に住んだ時から効く）。"""
-        from .growth import J_RUINS
-        s = self.sim
-        s.job[int(i)] = J_RUINS
-        s.event(f"「{name}」さんが{job}を志した（遺跡を調べて、知識と材料を集落へ持ち帰る）", level=1, type="職業希望", person=int(i), name=name, job=job)
+        """コメントで選んだ職業の希望（041 遺跡調査員・045 鍛冶師・046-ADD 職業コマンドの共通の登録）。受付・就職待ち・就職完了・変更不可・準備中は sim/jobwish.py。"""
+        from .jobwish import request
+        request(self.sim, int(i), name, job)
 
     def admin_dungeons(self):
         """運営のダンジョンの依頼（admin_dungeons.jsonl・{"kind":"地下"|"塔","rank":"F","floors":5}）。1 行 1 回だけ（行数を状態に保存）。"""
@@ -1134,7 +1137,7 @@ class Live:
             except (json.JSONDecodeError, KeyError, TypeError):
                 continue
             role = r.get("role") if isinstance(r, dict) else None
-            job = r.get("job") if isinstance(r, dict) and r.get("job") == "遺跡調査員" else None     # 職業の希望（MUSE_TASK:041）
+            job = r.get("job") if isinstance(r, dict) and r.get("job") in JOBS else None     # 職業の希望（共通の登録 sim/jobcmd.py・046-ADD）
             i = s.viewer_of.get(key)
             if job and i is not None and s.alive[i]:                # 生きている人の職業の希望（二重に生まれない）
                 s.viewer_names[i] = name
@@ -1313,14 +1316,14 @@ def resume(path: str | Path, out: Path, speed: float) -> Live:
     pub_eseq = published.pop(0)["max"]
     if d["seq"] > pub_seq + 1 and pub_seq >= 0:
         raise RecoveryError("保存が公開より新しい（ありえない状態）")
-    lv = Live(d["sim"], out, speed)
-    lv.wid = d["world"]
-    lv.seq, lv.ev_sent, lv.eseq, lv.season_seen = d["seq"], d["ev_sent"], d["eseq"], d["season_seen"]
-    lv.pub_seq, lv.pub_eseq = pub_seq, pub_eseq
     try:
         repair_display_names(d["sim"], out)                  # 046-A: 旧版の既定名の転生者の表示を前世の名前へ（原本は変えない）
     except Exception as e:                                 # 表示の補正なので、失敗しても再開は止めない（記録して続ける）
         print(f"[046-A] 表示名の補正に失敗: {e!r}", flush=True)
+    lv = Live(d["sim"], out, speed)
+    lv.wid = d["world"]
+    lv.seq, lv.ev_sent, lv.eseq, lv.season_seen = d["seq"], d["ev_sent"], d["eseq"], d["season_seen"]
+    lv.pub_seq, lv.pub_eseq = pub_seq, pub_eseq
     lv.published = published                               # 計算し直す範囲（保存より後）の公開済みの事件
     lv.tail_ok = True
     lv.name_done = set(d.get("name_done", []))           # 命名の依頼は再開しても 1 回だけ

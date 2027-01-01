@@ -185,6 +185,11 @@ def split_first(text: str) -> tuple[str, str]:
     return m.group(1).strip(), m.group(2).strip()
 
 
+def _job_guide() -> str:
+    from sim.jobcmd import guide_lines
+    return "職業はコメントの短いコマンドで希望できる（条件がそろうと就職・満たさない間は待つ）: " + "／".join(guide_lines()) + "。"
+
+
 class Himari:
     def __init__(self, out: Path, llm=None, voice=None, budget_path: Path | None = None, rosters_fn=None, name_fn=None, clock=time.time,
                  world: str = "", memory=None, birth_every: int = 1):
@@ -478,8 +483,23 @@ class Himari:
             return None
         return ("遊び方の事実: コメントすると富士山から自分の名前のキャラが生まれる。亡くなったらもう一度コメントで転生。"
                 "冒険者としてダンジョンに挑むには「！ダンジョン　剣」のように、剣・盾・魔・弓・盗・癒（剣士・盾役・魔法使い・弓使い・盗賊・治癒師）から選んで書く（準備中の時は準備ができたら出発）。"
-                "遺跡を調べる職業は「！遺跡調査員」（「！遺跡」「！調査員」でも）。遺跡のある集落で知識と材料を持ち帰り、文明が育つ。"
-                "カメラは「！カメラ　富士山」など。「！職業」というコマンドは無い（遺跡調査員だけは上の言葉で選べる）")
+                + _job_guide()
+                + "カメラは「！カメラ　富士山」など。「！職業」だけのコマンドは無い。準備中の職業は受け付けられない")
+
+    @staticmethod
+    def _job_wish_line(e) -> str:
+        """職業の希望の定型の一言（046-ADD）。状態: 就職待ち・就職完了・変更不可・準備中。職業の説明は sim/jobcmd.py の登録から。"""
+        from sim.jobcmd import JOBS
+        n_, job, why = e.get("name", ""), e.get("job", ""), e.get("reason") or ""
+        eff = JOBS.get(job, {}).get("effect", "")
+        st = e.get("status")
+        if st == "就職待ち":
+            return f"「{n_}」さん、{job}を希望したんだね！ただ今は「{why}」みたい。条件がそろったら、ちゃんとなれるよ"
+        if st == "変更不可":
+            return f"「{n_}」さん、{job}は今はなれないみたい。{why}"
+        if st == "準備中":
+            return f"「{n_}」さん、{job}を希望してくれてありがとう！でもこの職業はまだ準備中なんだ。できたらまた呼びかけるね"
+        return f"「{n_}」さん、{job}になるんだね！{eff}。がんばってね"
 
     def _exp(self, e):
         if not self.memory:
@@ -625,7 +645,7 @@ class Himari:
                 text = f"「{n_}」さん、{e['role']}でダンジョン攻略に参加希望したんだね！"
             how = "ダンジョンの希望（定型）"
         elif e.get("type") == "職業希望":
-            text = f"「{e.get('name', '')}」さん、遺跡調査員になるんだね！遺跡を調べて、昔の知識と材料を集落に持ち帰る仕事だよ。文明が育つといいな"; how = "職業の希望（定型）"
+            text = self._job_wish_line(e); how = "職業の希望（定型）"
         elif e.get("type") == "遺跡調査":
             text = e.get("text", "").replace("調べ始めた", "調べ始めたよ！古い知識が見つかるかも"); how = "遺跡調査（定型）"
         elif e.get("type") == "パーティー":

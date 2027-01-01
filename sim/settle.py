@@ -208,7 +208,9 @@ class Settlements:
     def _assign_jobs(self, st, workers, mem):
         """集落の需要（畑・家・食料）と本人の能力・才能で職業を決める。転職しても職業ごとの経験は残る。"""
         s = self.sim
-        workers = workers[(s.job[workers] != G.J_ADVENTURER) & (s.job[workers] != G.J_RUINS)]   # 冒険者・遺跡調査員は自分で選んだ仕事（割り振り直さない）
+        smiths_now = int((s.job[workers] == G.J_SMITH).sum())
+        ruins_now = int((s.job[workers] == G.J_RUINS).sum())               # 1/1: 今いる遺跡調査員（毎回足して増え続けていた）
+        workers = workers[(s.job[workers] != G.J_ADVENTURER) & (s.job[workers] != G.J_RUINS) & (s.job[workers] != G.J_SMITH)]   # 冒険者・遺跡調査員・鍛冶師は割り振り直さない
         if workers.size == 0:
             return
         old = s.job[workers].copy()
@@ -244,12 +246,20 @@ class Settlements:
             if not taken[i]:
                 jobs[i] = G.J_RESEARCH; taken[i] = True; k += 1
         k = 0
-        n_ruin = min(2, workers.size // 10) if s.inheritance.near_open(st) else 0   # 近くに調べ終わっていない遺跡があれば、遺跡調査員を少し（人口の 1 割まで・最大 2 人）
+        n_ruin = max(0, min(2, (workers.size + ruins_now) // 10) - ruins_now) if s.inheritance.near_open(st) else 0   # 近くに調べ終わっていない遺跡があれば、遺跡調査員を少し（人口の 1 割まで・最大 2 人）
         for i in np.argsort(-res):
             if k >= n_ruin:
                 break
             if not taken[i]:
                 jobs[i] = G.J_RUINS; taken[i] = True; k += 1
+        k = 0
+        need_arms = st.get("nation", -1) >= 0 or st.get("raided_t", -1e9) > s.t - 30 * 600          # 045: 武具が要る集落（国がある・魔物に襲われた）
+        n_smith = max(0, min(2, workers.size // 15) - smiths_now) if need_arms and workers.size >= 8 else 0   # 鍛冶師は 15 人に 1 人・最大 2 人
+        for i in order:  # 鍛冶師（生産の能力・才能の高い順）
+            if k >= n_smith:
+                break
+            if not taken[i]:
+                jobs[i] = G.J_SMITH; taken[i] = True; k += 1
         k = 0
         for i in order:  # 漁師
             if k >= n_fish:

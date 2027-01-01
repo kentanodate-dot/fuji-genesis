@@ -23,6 +23,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from sim.jobcmd import job_choice as _job_choice
+
 from himari.commentator import UNSAFE
 
 API = "https://www.googleapis.com/youtube/v3/"
@@ -87,14 +89,9 @@ def dungeon_role(text: str) -> str | None:
     return ROLES.get(m.group(1), "?")
 
 
-JOB_WORDS = {"遺跡調査員": "遺跡調査員", "遺跡調査": "遺跡調査員", "遺跡": "遺跡調査員", "調査員": "遺跡調査員", "調査": "遺跡調査員"}
-JOB_RE = re.compile(r"^[!！]\s*(?:職業|ジョブ)?\s*(\S+)\s*$")
-
-
 def job_choice(text: str) -> str | None:
-    """「！遺跡調査員」「！遺跡」「！調査員」「！職業　遺跡調査員」など（MUSE_TASK:041）。決まった言葉の時だけ職業の希望。それ以外は None。"""
-    m = JOB_RE.match((text or "").replace("\u3000", " ").strip())
-    return JOB_WORDS.get(m.group(1)) if m else None
+    """「！鍛冶」「！鍛冶師」「！参加　医者」「！職業　遺跡調査員」など（MUSE_TASK:041・GPT_TASK:046-ADD）。職業の一覧と短縮・正式名は sim/jobcmd.py の登録。決まった言葉の時だけ（部分一致なし）。"""
+    return _job_choice(text)
 
 
 def camera_target(text: str) -> str | None:

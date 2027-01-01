@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import growth as G
+
 WEIGHT = {"巨大な羊": 60, "ドラゴン": 60, "オーク": 10, "大魔狼": 10, "ホブゴブリン": 8, "ビッグスライム": 3}
 HERO_SCORE = 40.0
 DEIFY_CULT = 30.0          # 神格化に必要な崇敬の量
@@ -54,12 +56,13 @@ class Legends:
         for rec in s.combat.history[self.seen_def:]:
             if rec["cause"] == "monster" and rec["winner"] == rec["sides"][1]:   # 守る側が勝った襲撃
                 for i in rec.get("defenders", []):
-                    if s.alive[i]:
+                    if s.alive[i] and int(s.job[i]) != G.J_SMITH:         # 045: 鍛冶師の防衛も英雄の功績にしない
                         self.score[i] = self.score.get(i, 0.0) + 5.0
         self.seen_def = len(s.combat.history)
         firsts = sorted(s.tech.first.values(), key=lambda x: x["t"])
         for f in firsts[self.seen_inv:]:
-            self.score[f["person"]] = self.score.get(f["person"], 0.0) + 15.0
+            if int(s.job[f["person"]]) != G.J_SMITH:
+                self.score[f["person"]] = self.score.get(f["person"], 0.0) + 15.0
         self.seen_inv = len(firsts)
 
     # ---------- 英雄 ----------
@@ -71,6 +74,8 @@ class Legends:
             if a["by"][0] != "p":
                 continue
             who = a["by"][1]
+            if int(s.job[who]) == G.J_SMITH:                     # 045: 鍛冶師は英雄にならない（鍛冶師の間の功績は数えない・持ち越さない）
+                continue
             if a["victim"][0] == "m":
                 kind = s.monsters.get(a["victim"][1])["kind"]
                 pts = WEIGHT.get(kind, 1)
@@ -78,13 +83,13 @@ class Legends:
                 pts = 2 if a["cause"] == "war" else 1
             self.score[who] = self.score.get(who, 0.0) + pts
         self.seen = len(ach)
-        for i in np.nonzero(s.alive[: s.n] & (s.adv_pts[: s.n] > 0))[0]:   # 迷宮の攻略も功績
+        for i in np.nonzero(s.alive[: s.n] & (s.adv_pts[: s.n] > 0) & (s.job[: s.n] != G.J_SMITH))[0]:   # 迷宮の攻略も功績（鍛冶師は除く）
             self.score[int(i)] = max(self.score.get(int(i), 0.0), float(s.adv_pts[i]) * 1.5)
 
     def _recognize(self):
         s = self.sim
         for i, sc in self.score.items():
-            if sc >= HERO_SCORE and i not in self.heroes and s.alive[i]:
+            if sc >= HERO_SCORE and i not in self.heroes and s.alive[i] and int(s.job[i]) != G.J_SMITH:   # 045: 鍛冶師の間は英雄に認めない
                 self.heroes[i] = {"t": s.t, "score": sc, "faith": int(s.faith[i])}   # この生涯での認定は 1 回だけ
                 soul = self.soul(i)
                 soul["hero_count"] += 1
@@ -126,7 +131,7 @@ class Legends:
         英雄に認定される前に亡くなった人も、死ぬまでの功績が基準を超えていれば死後に英雄と認める。"""
         s = self.sim
         for i, sc in list(self.score.items()):
-            if i not in self.heroes and not s.alive[i] and sc >= HERO_SCORE:
+            if i not in self.heroes and not s.alive[i] and sc >= HERO_SCORE and int(s.job[i]) != G.J_SMITH:   # 死後も（鍛冶師のまま亡くなった人は除く）
                 self.heroes[i] = {"t": s.t, "score": sc, "posthumous": True}
                 soul = self.soul(i)
                 soul["hero_count"] += 1

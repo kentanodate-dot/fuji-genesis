@@ -241,8 +241,8 @@ class Sim:
             setattr(self, f, a)
         for f, (k, dt) in self.MATRIX.items():
             old = getattr(self, f)
-            a = np.zeros((new_cap, k), dt)
-            a[: old.shape[0]] = old
+            a = np.zeros((new_cap, max(k, old.shape[1])), dt)
+            a[: old.shape[0], : old.shape[1]] = old                        # 古い保存は列が少ないことがある（職業を末尾に足した時の job_exp など・1/1）
             setattr(self, f, a)
         self.cap = new_cap
         if hasattr(self, "settle"):

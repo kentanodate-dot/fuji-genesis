@@ -22,6 +22,11 @@ QUALITY = ["粗悪", "普通", "良品", "名品", "伝説"]
 QMULT = [0.7, 1.0, 1.3, 1.7, 2.5]
 DUR = {"石": 20.0, "青銅": 40.0, "鉄": 60.0}
 LEGEND_NAMES = list("嵐雷焔蒼月星天龍神光影")
+# ---- 045 鍛冶師: 腕の段階（作った数と作品の品質から）・品質への上乗せ・伝説の品をごくまれに
+SMITH_TITLES = ["見習い鍛冶師", "鍛冶師", "熟練鍛冶師", "名工", "伝説の鍛冶師"]
+SMITH_BONUS = [0.0, 0.2, 0.4, 0.6, 0.7]
+LEGEND_SMITH_P = 0.02
+NAME_CHARS = list("嵐雷焔蒼月星天龍神光影霧雪花風鋼暁紅白黒金銀碧朧凪")
 
 
 class Equipment:
@@ -30,6 +35,80 @@ class Equipment:
         self.items: list[dict] = []
         self.stats = {"made": 0, "broken": 0, "repaired": 0, "looted": 0, "inherited": 0, "enchanted": 0, "evolved": 0, "legends": 0,
                       "equip_wood": 0.0, "equip_ore": 0.0, "repair_wood": 0.0}
+
+    # ---------- 045 鍛冶師と銘品の記録 ----------
+    def _smiths(self) -> dict:
+        return self.__dict__.setdefault("smiths", {})
+
+    def _meibutsu(self) -> list:
+        return self.__dict__.setdefault("meibutsu", [])
+
+    def title_k(self, i: int) -> int:
+        """鍛冶師の腕の段階（0 見習い〜4 伝説の鍛冶師）。作った数・名品・伝説の品から（値は暫定）。"""
+        r = self._smiths().get(f"S{self.sim.season}-P{i}")
+        if not r:
+            return 0
+        if r["legend"] >= 1:
+            return 4
+        if r["named"] >= 2 and r["made"] >= 40:
+            return 3
+        if r["made"] >= 20:
+            return 2
+        return 1 if r["made"] >= 5 else 0
+
+    def title(self, i: int) -> str:
+        return SMITH_TITLES[self.title_k(i)]
+
+    def _smith_made(self, i: int, it: dict, st: dict) -> None:
+        s = self.sim
+        k0 = self.title_k(i)
+        r = self._smiths().setdefault(f"S{s.season}-P{i}", {"name": s.nm(i), "season": s.season, "made": 0, "named": 0, "legend": 0, "works": [],
+                                                           "settlement": st.get("name")})
+        r["made"] += 1
+        if it["q"] >= 3:
+            r["named"] += 1
+            r["legend"] += int(it["q"] == 4)
+            r["works"].append(it["name"])
+        k1 = self.title_k(i)
+        if k1 > k0 and k1 >= 2:
+            s.event(f"{r['name']}が{SMITH_TITLES[k1]}になった（作った武具 {r['made']}・銘品 {r['named']}）", level=2, person=int(i))
+
+    def _unique_name(self, kind: str) -> str:
+        used = {m["name"] for m in self._meibutsu()} | {it["name"] for it in self.items if it.get("name")}
+        for n in (2, 2, 2, 3, 3):
+            nm = "".join(self.sim.rng.choice(NAME_CHARS, n)) + kind
+            if nm not in used:
+                return nm
+        return f"{''.join(self.sim.rng.choice(NAME_CHARS, 3))}{kind}・{len(used) + 1}"
+
+    def _rec(self, it):
+        rid = it.get("rec")
+        return self._meibutsu()[rid] if rid is not None and rid < len(self._meibutsu()) else None
+
+    def _register(self, it, quality: str, owner=None):
+        """銘品（名品・伝説）の永続の記録: 銘・種類・素材・作った期と集落と国・作り手（その時の名前と永続 ID）・歴代の持ち主・出来事。"""
+        s = self.sim
+        if not it.get("name"):
+            it["name"] = self._unique_name(it["kind"])
+        mk = it.get("maker")
+        st = None
+        if it["where"][0] == "s":
+            st = next((x for x in s.settle.list if x["id"] == it["where"][1]), None)
+        nat = st.get("nation", -1) if st else -1
+        nation = next((x["name"] for x in s.nations.list if x.get("id") == nat), None) if nat is not None and nat >= 0 else None
+        smith = mk is not None and mk >= 0 and int(s.job[mk]) == G.J_SMITH
+        rec = {"pid": f"S{s.season}-I{it['id']}", "name": it["name"], "kind": it["kind"], "mat": it["mat"], "quality": quality, "season": s.season,
+               "made_t": int(it["t"]), "year": int(it["t"] // 360), "settlement": st["name"] if st else None, "nation": nation,
+               "maker_pid": f"S{s.season}-P{mk}" if mk is not None and mk >= 0 else None, "maker_name": s.nm(mk) if mk is not None and mk >= 0 else "不明",
+               "maker_title": self.title(int(mk)) if smith else "作り手", "owners": [], "kills": it.get("kills", 0), "events": [], "status": "現存"}
+        self._meibutsu().append(rec)
+        it["rec"] = len(self._meibutsu()) - 1
+        if owner is not None:
+            rec["owners"].append({"pid": f"S{s.season}-P{int(owner)}", "name": s.nm(owner), "t": int(s.t), "season": s.season})
+        by = f"{rec['maker_title']} {rec['maker_name']}" if smith else rec["maker_name"]
+        s.event(f"{by}の{quality}の{it['mat']}の{it['kind']}「{it['name']}」" + ("が打たれた" if owner is None else "が生まれた（功績で名品に）"),
+                level=3 if quality == "伝説" else 2, item=it["id"], **({"person": int(mk)} if mk is not None and mk >= 0 else {}))
+        return rec
 
     # ---------- 製作 ----------
     def step(self):
@@ -54,7 +133,9 @@ class Equipment:
         if not threat:
             return
         mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
-        smiths = mem[s.job[mem] == G.J_BUILDER]
+        smiths = mem[s.job[mem] == G.J_SMITH]                             # 045: 鍛冶師がいれば鍛冶師が作る
+        if smiths.size == 0:
+            smiths = mem[s.job[mem] == G.J_BUILDER]                           # いない集落は今まで通り大工（初期の石の装備が止まらないように）
         stock = len(self.armory(st))
         want = int(0.3 * st.get("members", 0)) - stock
         for i in smiths[: max(0, min(3, want))]:
@@ -69,9 +150,16 @@ class Equipment:
                 self.stats["equip_ore"] += 2.0
             kind = str(s.rng.choice(list(KINDS), p=[0.3, 0.25, 0.2, 0.05, 0.2]))
             lv = float(G.level_of(s.exp[i, G.F_PROD]))
-            q = int(np.clip(np.floor(0.8 + lv / 15 + (s.ranks[i, G.F_PROD] - 2) * 0.25 + s.rng.normal(0, 0.6)), 0, 3))  # 腕（レベル）と才能
-            self.new(kind, mat, q, int(i), ("s", st["id"]))
-            s.gain(np.array([int(i)]), G.F_PROD, 3.0)
+            smith = int(s.job[i]) == G.J_SMITH
+            bonus = SMITH_BONUS[self.title_k(int(i))] if smith else 0.0          # 鍛冶師は腕の段階で品質が上がる
+            q = int(np.clip(np.floor(0.8 + lv / 15 + (s.ranks[i, G.F_PROD] - 2) * 0.25 + bonus + s.rng.normal(0, 0.6)), 0, 3))  # 腕（レベル）と才能
+            if (smith and q == 3 and mat == "鉄" and self.title_k(int(i)) >= 3 and s.ranks[i, G.F_PROD] >= 5
+                    and s.rng.random() < LEGEND_SMITH_P):                        # 名工以上・鉄・高い才能がそろうと、ごくまれに伝説の品
+                q = 4
+            it = self.new(kind, mat, q, int(i), ("s", st["id"]))
+            if smith:
+                self._smith_made(int(i), it, st)
+            s.gain(np.array([int(i)]), G.F_PROD, 3.0 + (2.0 if smith else 0.0))
 
     def new(self, kind, mat, q, maker, where):
         it = {"id": len(self.items), "kind": kind, "mat": mat, "q": q, "dur": DUR[mat], "dur_max": DUR[mat], "maker": maker,
@@ -79,6 +167,8 @@ class Equipment:
               "history": [(self.sim.t, f"{QUALITY[q]}の{mat}の{kind}を {maker} が作った")]}
         self.items.append(it)
         self.stats["made"] += 1
+        if q >= 3:
+            self._register(it, "名品" if q == 3 else "伝説")
         return it
 
     def _repair(self, st):
@@ -141,6 +231,14 @@ class Equipment:
         else:
             s.armor[i] = it["id"]
         it["history"].append((s.t, f"{i} が持った"))
+        rec = self._rec(it)
+        if rec is not None:                                                   # 045: 銘品の歴代の持ち主（その時の名前で）
+            pid = f"S{s.season}-P{int(i)}"
+            if not rec["owners"] or rec["owners"][-1]["pid"] != pid:
+                rec["owners"].append({"pid": pid, "name": s.nm(i), "t": int(s.t), "season": s.season})
+                if i in getattr(s.legends, "heroes", {}):
+                    s.event(f"英雄 {s.nm(i)} が{rec['quality']}の{it['kind']}「{rec['name']}」を手にした（{rec['maker_title']} {rec['maker_name']} 作）",
+                            level=2, person=int(i), item=it["id"])
 
     def bonus(self, i):
         """装備の効果（本人の能力とは別）: 攻撃・防御・射程・付与の属性。"""
@@ -163,6 +261,9 @@ class Equipment:
         if w:
             w["dur"] -= 1.0 + killed
             w["kills"] += killed
+            rec = self._rec(w)
+            if rec is not None and killed:
+                rec["kills"] = w["kills"]
             self._evolve(w, i)
             if w["dur"] <= 0:
                 self._break(w, i, "w")
@@ -176,6 +277,9 @@ class Equipment:
         it["alive"] = False
         it["where"] = ("壊れた", i)
         it["history"].append((s.t, f"{i} が使っていて壊れた"))
+        rec = self._rec(it)
+        if rec is not None:
+            rec["status"] = "壊れた"; rec["events"].append({"t": int(s.t), "text": f"{s.nm(i)} が使っていて壊れた"})   # 銘品の記録は消さない
         if slot == "w":
             s.weapon[i] = -1
         else:
@@ -189,10 +293,15 @@ class Equipment:
             it["q"] += 1
             it["history"].append((s.t, f"功績で{QUALITY[it['q']]}になった（倒した数 {it['kills']}）"))
             self.stats["evolved"] += 1
+            if it["q"] == 3 and not it["name"]:                               # 045: 名品になったら銘を付ける
+                self._register(it, "名品", owner=i)
             if it["q"] == 4:
-                it["name"] = "".join(s.rng.choice(LEGEND_NAMES, 2)) + it["kind"]
+                if not it["name"]:
+                    it["name"] = self._unique_name(it["kind"])                  # 一度付いた銘は変えない
+                rec = self._rec(it) or self._register(it, "伝説", owner=i)
+                rec["quality"] = "伝説"; rec["events"].append({"t": int(s.t), "text": f"功績で伝説になった（持ち主 {s.nm(i)}・倒した数 {it['kills']}）"})
                 self.stats["legends"] += 1
-                s.event(f"伝説の{it['kind']}「{it['name']}」が生まれた（持ち主 {s.nm(i)}・倒した数 {it['kills']}）", person=i, item=it["id"])
+                s.event(f"伝説の{it['kind']}「{it['name']}」が生まれた（持ち主 {s.nm(i)}・倒した数 {it['kills']}）", level=3, person=i, item=it["id"])
 
     # ---------- 持ち主の死 ----------
     def on_death(self, i, loot_to=None):

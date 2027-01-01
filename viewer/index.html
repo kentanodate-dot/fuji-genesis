@@ -233,7 +233,7 @@
 <div id="dayclock"><canvas id="dcv" width="540" height="180"></canvas><div id="dctext">—</div></div>
 <div id="bigcard" hidden></div>
 <canvas id="dgscene" width="800" height="600" hidden></canvas>
-<div id="birth"></div><div id="qr"><img src="/chr/himari_room_qr.png" alt=""><div>🏠 ひまりの部屋</div></div><div id="hud"></div><div id="ny"></div><div id="join">💬 コメントすると、あなたがこの世界に誕生します<small>死んだら再コメントで転生 ／ ダンジョンは「！ダンジョン　剣」</small></div><div id="lifewin"></div>
+<div id="birth"></div><div id="qr"><img src="/chr/himari_room_qr.png" alt=""><div>🏠 ひまりの部屋</div></div><div id="hud"></div><div id="ny"></div><div id="join">💬 コメントすると、あなたがこの世界に誕生します<small>死んだら再コメントで転生 ／ ダンジョンは「！ダンジョン　剣」／職業は「！鍛冶」「！遺跡」ほか（概要欄）</small></div><div id="lifewin"></div>
 <div id="invite">💬 コメントすると<br>あなたの名前で富士山から<br>誕生！<small>AIが自分で暮らして成長 ／ 死んだら再コメントで転生<br>生きている間は1人だけ</small></div>
 <div class="bar">
   <h1>富士創世記</h1>
@@ -846,9 +846,9 @@ const SP_COLOR = { "人間": ["#f1c9a5", "#4f7cc9"], "獣人": ["#c98a4b", "#8a5
 const ACT_ICON = { "採集": "🧺", "農業": "🌾", "狩り": "🏹", "食事": "🍖", "生産": "🔨", "研究": "📖", "戦闘": "⚔", "商業": "💰", "統率": "🚩", "魔法": "✨", "技術": "💡", "交流": "💬", "移住": "🏠", "航海": "⛵", "地下": "⛏" };
 const lastPos = {};
 // ---- うろうろ歩きと行動のモーション（MUSE_TASK:006）: 見た目だけの演出（データは変えない）。実際の行動（act・60 以内）があればそれ、無ければ職業
-const JOB_MOTION = { "狩人": "bow", "採集者": "pick", "農民": "hoe", "大工": "hammer", "研究者": "read", "長": "flag", "商人": "trade", "鉱夫": "pickaxe", "冒険者": "sword", "漁師": "fish", "遺跡調査員": "read" };
+const JOB_MOTION = { "狩人": "bow", "鍛冶師": "hammer", "採集者": "pick", "農民": "hoe", "大工": "hammer", "研究者": "read", "長": "flag", "商人": "trade", "鉱夫": "pickaxe", "冒険者": "sword", "漁師": "fish", "遺跡調査員": "read" };
 const ACT_MOTION = { "採集": "pick", "農業": "hoe", "狩り": "bow", "食事": "eat", "生産": "hammer", "研究": "read", "戦闘": "sword", "商業": "trade", "統率": "flag", "魔法": "read", "技術": "read", "地下": "pickaxe", "航海": "fish" };
-const JOB_ICON = { "狩人": "🏹", "採集者": "🧺", "農民": "🌾", "大工": "🔨", "研究者": "📖", "長": "🚩", "商人": "💰", "鉱夫": "⛏", "冒険者": "⚔", "漁師": "🎣", "遺跡調査員": "🏺" };
+const JOB_ICON = { "狩人": "🏹", "鍛冶師": "⚒", "採集者": "🧺", "農民": "🌾", "大工": "🔨", "研究者": "📖", "長": "🚩", "商人": "💰", "鉱夫": "⛏", "冒険者": "⚔", "漁師": "🎣", "遺跡調査員": "🏺" };
 const MOTION_ICON = { bow: "🏹", pick: "🧺", hoe: "🌾", hammer: "🔨", read: "📖", flag: "🚩", trade: "💰", pickaxe: "⛏", sword: "⚔", fish: "🎣", eat: "🍖", sleep: "💤" };
 const hashId = (id) => { let h = 2166136261; for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
 const rnd2 = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };

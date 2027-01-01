@@ -131,6 +131,7 @@ const routes = {
     const tab = (k,l) => '<a href="#participants/'+k+'"'+(f===k?' aria-current="true"':'')+'>'+l+'</a>';
     return '<a class="back" href="#home">← ホーム</a><h2>コメント参加者の名鑑</h2><p class="dim">ライブでコメントした人の名前で生まれたキャラクター。'+
       (d ? '第'+Number(d.season)+'クール・創世'+num(d.year)+'年の時点の記録。' : '')+'</p>'+
+      (d && d.job_guide ? '<h3>職業になるコマンド</h3><p class="dim">コメントで「！鍛冶」のように書くと、その職業を希望できます（条件がそろうと就職・成人や働き先などが足りない間は待ちます）。</p><ul>'+d.job_guide.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul>' : '')+
       '<nav class="day-nav" aria-label="参加者の絞り込み">'+tab("now","現役")+tab("dead","故人")+tab("all","歴代すべて")+'</nav>'+
       (rows.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">'+rows.map(partRow).join("")+'</div>' : empty("該当する参加者はいません。"))+
       '<h2>参加者のランキング</h2>'+rankBlock(d && d.rank);

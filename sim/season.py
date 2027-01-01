@@ -277,6 +277,10 @@ def make_legacy(sim) -> dict:
                 it["past_owner_soul"] = soul_key(s, wh[1])   # 持ち主の本来の魂（転生した時の目覚めのきっかけ）
             it["where"] = ("遺跡", f"S{season}-R{st_id}") if st_id is not None else ("地面",)
             it["history"].append((f"S{season}", "持ち主が絶えて残された"))
+            rec = s.equipment._rec(it)                              # 045: 銘品の記録にも残す
+            if rec is not None:
+                rec["status"] = "遺跡に眠る" if st_id is not None else "地に残された"
+                rec["events"].append({"t": f"S{season}の終わり", "text": f"第{season}期の終わりに持ち主が絶えて残された"})
             kept += 1
         else:
             it["alive"] = False
@@ -346,7 +350,9 @@ def make_legacy(sim) -> dict:
             # 魔力の容量は災害の前のもの（終焉で一時的に 0 になった容量を引き継ぐと、次の期に魔力が戻らない）。地形の変化（海）は 0
             "mana_cap": np.where(w.walkable, getattr(s.endtimes, "mcap0", s.magic.cap), 0.0), "deposits": [dict(d) for d in s.magic.deposits], "underground": ug, "sea_end": sea_end, "end_survivors": roster,
             "animals": s.ecology.pop.copy(), "extinct": dict(s.ecology.extinct),
-            "monsters": s.monsters.list, "dungeons": s.dungeons.list, "items": items, "gods": s.religion.gods,
+            "monsters": s.monsters.list, "dungeons": s.dungeons.list, "items": items,
+            "meibutsu": list(s.equipment.__dict__.get("meibutsu", [])), "smiths": dict(s.equipment.__dict__.get("smiths", {})),   # 045: 銘品と鍛冶師の記録は期をまたいで残す
+            "gods": s.religion.gods,
             "fish": s.ocean.fish.copy(),
             "souls": perm_souls, "ruins": ruins, "langs": s.language.langs, "fuji_w": s.peoples.next_weights(),
             "recognized": s.peoples.recognized,
@@ -413,6 +419,7 @@ def apply_legacy(sim, lg: dict):
     D.stats["stone_total"] = sum(fl["stone"] for d in D.list for fl in d["floors"])
     Eq = s.equipment
     Eq.items = lg["items"]
+    Eq.meibutsu, Eq.smiths = list(lg.get("meibutsu", [])), dict(lg.get("smiths", {}))
     Eq.stats["made"] = sum(1 for it in Eq.items if it["alive"])
     Eq.stats["broken"] = 0
     R = s.religion

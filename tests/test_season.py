@@ -191,6 +191,7 @@ class TestSeason(unittest.TestCase):
             s2.job[mem[:3]] = 5
             s2.know[mem[:3]] |= BIT[9]
             s2.job[mem[:3]] = 0                                             # 研究者がいない間は
+            s2.job[mem[s2.job[mem] == 11]] = 0                              # 遺跡調査員（041・文字なしで読める）もいない前提にする
             for _ in range(80):
                 s2.inheritance._ruins()
             self.assertIsNotNone(r["found_by"])

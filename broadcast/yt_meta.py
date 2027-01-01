@@ -12,6 +12,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from sim.jobcmd import guide_lines
+
 THUMB = Path(__file__).resolve().parent / "assets" / "thumbnail.jpg"
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set"
 
@@ -36,8 +38,8 @@ def commands() -> str:
             f"・ダンジョンに挑む: {dg}\n"
             "　（剣＝剣士・盾＝盾役・魔＝魔法使い・弓＝弓使い・盗＝盗賊・癒＝治癒師）\n"
             + ("　短く「！剣」「！　盾」でもOK\n" if SHORT_FORM_READY else "　※「！剣」のような短い形は、次の配信の再起動の後から使えます\n")
-            + "・職業（遺跡調査員）: 「！遺跡調査員」「！遺跡」「！調査員」（遺跡を調べて知識と材料を文明へ持ち帰る）\n"
-            "・カメラ: 「！カメラ　富士山」「！カメラ　英雄」「！カメラ　ダンジョン」「！カメラ　自分」「！カメラ　全体」／「富士山を見せて」でも\n"
+            + "・職業（「！鍛冶」のように短く。「！参加　医者」でもOK）:\n" + "".join(f"　{ln}\n" for ln in guide_lines())
+            + "・カメラ: 「！カメラ　富士山」「！カメラ　英雄」「！カメラ　ダンジョン」「！カメラ　自分」「！カメラ　全体」／「富士山を見せて」でも\n"
             "・投票: 「！投票　ダンジョン」「！投票　英雄」「！投票　国」「！投票　２」など（画面に投票が出ている間だけ効きます）")
 
 

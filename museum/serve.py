@@ -18,7 +18,10 @@ import re
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
 from urllib.parse import parse_qs, unquote, urlparse
+
+from sim.jobcmd import guide_lines
 
 HERE = Path(__file__).resolve().parent
 NAMES = {"nations", "wars", "species", "items", "titles", "info", "rankings", "roster", "gods", "map_start", "map_end", "meta"}
@@ -117,10 +120,10 @@ def make_handler(root: Path, live: Path | None = None, parts: Path | None = None
                 except (OSError, json.JSONDecodeError):
                     d = None
                 if d is None:
-                    return self._send(200 if len(parts) == 2 else 404, {"people": [], "rank": {}} if len(parts) == 2 else {"error": "まだない"})
+                    return self._send(200 if len(parts) == 2 else 404, {"people": [], "rank": {}, "job_guide": guide_lines()} if len(parts) == 2 else {"error": "まだない"})
                 if len(parts) == 2:
                     keep = ("id", "name", "gen", "alive", "species", "age", "born_y", "died_y", "cause", "settlement", "nation", "job", "kills", "prev", "next")
-                    return self._send(200, {"season": d.get("season"), "year": d.get("year"), "rank": d.get("rank", {}),
+                    return self._send(200, {"season": d.get("season"), "year": d.get("year"), "rank": d.get("rank", {}), "job_guide": guide_lines(),
                                             "people": [{k: r.get(k) for k in keep} | {"kids": len(r.get("children") or [])} for r in d["people"]]})
                 r = next((x for x in d["people"] if x["id"] == parts[2]), None)
                 return self._send(200, r) if r else self._send(404, {"error": "参加者がいない"})
