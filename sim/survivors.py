@@ -30,6 +30,17 @@ NG_WORDS = ("死ね", "殺す", "ころす", "しね", "fuck", "shit")      # �
 OVERRIDE = "運営"
 
 
+def life_name(sim, i: int) -> str:
+    """この生涯の名前（生成済みの名前・視聴者が付けた名前をそのまま使う）。"""
+    from .names import name as _nm
+    return _nm(sim, int(i))
+
+
+def shown_name(r: dict) -> str:
+    """名簿の表示名（046-A）: 来世の命名 → この生涯の名前 → 旧版の既定名。番号だけの表示にしない。"""
+    return r.get("name") or r.get("birth_name") or r.get("default_name") or r.get("person") or "（名前不明）"
+
+
 def normalize(name: str) -> str:
     return unicodedata.normalize("NFKC", name or "").strip()
 
@@ -95,9 +106,11 @@ class Survivors:
             h = int(s.settle.home[i])
             st = s.settle.list[h] if h >= 0 else None
             titles = [t["title"] for t in getattr(s.fantasy, "titles", []) if t["person"] == i]
+            life = life_name(s, i)
             self.roster.append({
                 "soul": soul_key(s, i), "person": f"S{s.season}-P{i}", "local": int(i), "species": SPECIES[int(s.species[i])]["name"],
-                "name": None, "default_name": f"名もなき生存者（S{s.season}-P{i}）", "age": round(float(s.age[i]) / 360, 1),
+                "name": None, "birth_name": life, "life_name": life,     # name = 来世の命名欄。birth_name = この生涯の名前（046-A: 命名で書き換えない）
+                "default_name": f"名もなき生存者（S{s.season}-P{i}）", "season": int(s.season), "age": round(float(s.age[i]) / 360, 1),
                 "job": int(s.job[i]), "ranks": s.ranks[i].tolist(), "ability": [round(float(x), 1) for x in s.ability[i]],
                 "deeds": {"kills": int(s.kills[i]), "hero": i in s.legends.heroes, "titles": titles},
                 "settlement": f"S{s.season}-ST{h}" if st else None, "nation": f"S{s.season}-N{st['nation']}" if st and st.get("nation", -1) >= 0 else None,
@@ -163,3 +176,25 @@ def reserve(souls: dict, roster: list[dict], births: int) -> dict:
     for k, key in enumerate(keys[:cap]):
         slots[int((k + 1) * cap / (n + 1))] = key
     return {"slots": slots, "short": max(0, len(keys) - cap), "count": len(keys), "span": span, "missing": missing, "conflicts": conflicts}
+
+
+def repair_display_names(sim, src) -> int:
+    """再開の時（046-A）: 旧版の既定名（名もなき生存者）で生まれた転生者の「今の表示名」を、前世の名前へ直す。
+    前世の名前は博物館と同じ規則（名簿の birth_name か、同じ期・同じ人物 ID の歴史）で、魂 ID が一致するものだけ。原本（歴史・事件）は変えない。"""
+    import re
+    from pathlib import Path
+    rx = re.compile(r"^名もなき生存者（S\d+-P\d+）$")
+    bad = [i for i, nm in getattr(sim, "display_names", {}).items() if rx.match(nm or "")]
+    if not bad:
+        return 0
+    from museum.build import _life_names
+    src = Path(src)
+    seasons = sorted(int(p.stem.split("_S")[1]) for p in src.glob("history_S*.jsonl") if int(p.stem.split("_S")[1]) < sim.season)
+    life = _life_names(src, seasons)
+    n = 0
+    for i in bad:
+        lf = life.get(sim.soul_of.get(int(i)))
+        if lf:
+            sim.display_names[i] = lf["name"]
+            n += 1
+    return n

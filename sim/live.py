@@ -50,6 +50,8 @@ from .climate import DAY_REAL_S
 from .config import PARAMS
 from .growth import JOBS as JOBS_
 from .seasons import perm_ids
+from .survivors import repair_display_names
+from .survivors import shown_name as _shown_name
 
 SCHEMA = 1
 DENSITY = 8                     # 人の密度の格子（8×8 マス）
@@ -359,7 +361,7 @@ class Live:
                 "breed_settlements": [{"name": x["name"], "full_rate": x.get("full_rate"), "why": x.get("breed_why"), "log": dict(x.get("breed_log", {}))}
                                       for x in s.settle.list if x.get("alive")][:60], "ocean": s.ocean.summary(), "underground": s.underground.summary(),
                 "transport": s.transport.summary(), "endtimes": s.endtimes.summary(),
-                "end_roster": [{"soul": r["soul"], "name": r["name"] or r["default_name"], "species": r["species"]}
+                "end_roster": [{"soul": r["soul"], "name": _shown_name(r), "species": r["species"]}
                                for r in s.survivors.roster],                       # この期の終焉の生存者（判定の後）
                 "reborn": [{"person": f"S{N}-P{i}", "name": nm} for i, nm in s.display_names.items() if s.alive[i]],   # 確定転生した人
                 "roads": [[int(sl[a]["x"]), int(sl[a]["y"]), int(sl[b]["x"]), int(sl[b]["y"])] for a, b in s.economy.log.roads
@@ -1315,6 +1317,10 @@ def resume(path: str | Path, out: Path, speed: float) -> Live:
     lv.wid = d["world"]
     lv.seq, lv.ev_sent, lv.eseq, lv.season_seen = d["seq"], d["ev_sent"], d["eseq"], d["season_seen"]
     lv.pub_seq, lv.pub_eseq = pub_seq, pub_eseq
+    try:
+        repair_display_names(d["sim"], out)                  # 046-A: 旧版の既定名の転生者の表示を前世の名前へ（原本は変えない）
+    except Exception as e:                                 # 表示の補正なので、失敗しても再開は止めない（記録して続ける）
+        print(f"[046-A] 表示名の補正に失敗: {e!r}", flush=True)
     lv.published = published                               # 計算し直す範囲（保存より後）の公開済みの事件
     lv.tail_ok = True
     lv.name_done = set(d.get("name_done", []))           # 命名の依頼は再開しても 1 回だけ

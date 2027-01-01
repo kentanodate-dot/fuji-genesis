@@ -129,7 +129,8 @@ class TestSurvivors(unittest.TestCase):
         self.assertEqual(s3.inheritance.stats.get("guaranteed_born"), len(guaranteed))
         names = set(s3.display_names.values())
         self.assertIn("ハナ", names)
-        self.assertTrue(any(nm.startswith("名もなき生存者") for nm in names))   # 名前がなければ既定の名前
+        self.assertFalse(any(nm.startswith("名もなき生存者") for nm in names))   # 046-A: 名前がなければ前世の名前のまま生まれる
+        self.assertTrue({r["birth_name"] for r in lg2["end_survivors"]} & names)
         self.assertEqual(s3.stats["fuji_births"], last + 1)             # 出生の数は増えない（予約は枠の中）
 
     def test_birth_events_carry_name_and_naming_source(self):
@@ -140,14 +141,17 @@ class TestSurvivors(unittest.TestCase):
         self.assertEqual(next(r for r in sv.roster if r["soul"] == soul0)["named_by"], "視聴者")
         s2 = Sim(1, legacy=lg)
         last = max(s2.inheritance.plan["slots"])
-        self.run_births(s2, last + 1)
+        for _ in range(last + 1):
+            s2.spawn_fuji()
+            s2.t += 60                                                        # 実際は 1 分ごと（同じ時刻・同じ文の事件は 1 つにまとまるため）
         births = [e for e in s2.events if e.get("type") == "出生"]
         self.assertEqual(len(births), last + 1)                              # 出生ごとに 1 つ
         hana = next(e for e in births if e["name"] == "ハナ")
         self.assertEqual((hana["birth_kind"], hana["name_source"], hana["soul"]), ("確定転生", "視聴者", soul0))
         self.assertEqual(s2.display_names[hana["person"]], "ハナ")             # 実況の側で名前を変えない
-        unnamed = [e for e in births if e["birth_kind"] == "確定転生" and e["name"].startswith("名もなき生存者")]
-        self.assertTrue(unnamed and all(e["name_source"] == "既定" for e in unnamed))
+        unnamed = [e for e in births if e["birth_kind"] == "確定転生" and e["name_source"] == "既定"]
+        self.assertTrue(unnamed and not any(e["name"].startswith("名もなき生存者") for e in unnamed))   # 046-A: 前世の名前で生まれる
+        self.assertTrue(all(e["name"] in {r["birth_name"] for r in sv.roster} for e in unnamed))
         normal = [e for e in births if e["birth_kind"] == "通常"]
         self.assertTrue(normal and all(e["name_source"] == "自動" and e["level"] == 1 for e in normal))
 

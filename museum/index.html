@@ -203,7 +203,7 @@ const routes = {
   async person(id) {
     const p = await api(`person/${id}`); if (!p) return empty("その人物の記録はありません");
     const n = id.split("-")[0].slice(1), life = p.died_t >= 0 ? `${year(p.born_t)} 〜 ${year(p.died_t)}（${esc(p.cause)}）` : `${year(p.born_t)} 〜`;
-    return `<h2>${esc(p.name || p.id)}</h2><div class="card"><span class="tag">${esc(p.species)}</span>${p.hero ? '<span class="tag">英雄</span>' : ""}${p.display_name ? '<span class="tag">終焉の生存者の転生</span>' : ""}<br>${life}<br>
+    return `<h2>${esc(p.name || p.id)}</h2><div class="card"><span class="tag">${esc(p.species)}</span>${p.name_is_supplement ? '<span class="tag">補完名・原名不明</span>' : p.name_original ? '<span class="tag">名前を復元</span>' : ""}${p.hero ? '<span class="tag">英雄</span>' : ""}${(p.titles || []).map((x) => `<span class="tag">${esc(x.title)}</span>`).join("")}${p.display_name ? '<span class="tag">終焉の生存者の転生</span>' : ""}<br>${life}<br>
       所属: ${esc(p.settlement || "—")}・国: ${esc(p.nation || "—")}<br>倒した数 ${p.kills}・人生の目標 ${esc(p.goal || "—")}${p.goal_met ? "（かなえた）" : ""}<br>
       伴侶 ${plink(p.spouse)}・友 ${plink(p.friend)}<br><span class="dim">永続 ID ${esc(p.id)}・魂 <a href="#soul/${esc(p.soul)}">${esc(p.soul)}</a></span></div>
       <a href="#family/${esc(id)}">家系図を見る →</a>
@@ -258,7 +258,7 @@ const routes = {
   },
   async roster(n) {
     const d = await api(`s/${n}/roster`); if (!d || !d.length) return empty("この期の終焉の生存者の記録はありません");
-    return `<h2>終焉の生存者（第 ${n} 期）</h2><p class="dim">${esc(d[0].rule || "")}</p>${d.map((r) => `<div class="card"><b>${esc(r.name || r.default_name)}</b> <span class="tag">${esc(r.species)}</span>${r.conflict ? `<span class="tag">${esc(r.conflict)}</span>` : ""}<div class="dim">前世 ${plink(r.person, r.person)}・魂 <a href="#soul/${esc(r.soul)}">来世を見る</a>${r.death ? "・" + esc(r.death.cause) : ""}</div></div>`).join("")}`;
+    return `<h2>終焉の生存者（第 ${n} 期）</h2><p class="dim">${esc(d[0].rule || "")}</p>${d.map((r) => `<div class="card"><b>${esc(r.shown || r.name || r.life_name || r.birth_name || r.default_name)}</b> <span class="tag">${esc(r.species)}</span>${r.name_origin && r.name_origin !== "命名" ? `<span class="tag">${esc(r.name_origin)}</span>` : ""}${r.age ? `<span class="dim"> ${esc(r.age)} 歳</span>` : ""}${r.conflict ? `<span class="tag">${esc(r.conflict)}</span>` : ""}<div class="dim">この生涯 ${plink(r.person, r.life_name || r.shown)}・魂 <a href="#soul/${esc(r.soul)}">来世を見る</a>${r.death ? "・" + esc(r.death.cause) : ""}</div></div>`).join("")}`;
   },
   async map(n) {
     return `<h2>過去の地図（第 ${n} 期）</h2><h2>始まり</h2><img class="map" src="/img/${n}/map_start.png" alt="第 ${n} 期の始まりの地図"><h2>終わり（国の領土）</h2><img class="map" src="/img/${n}/map_end.png" alt="第 ${n} 期の終わりの地図">`;
@@ -271,7 +271,7 @@ const routes = {
   },
   async titles(n) {
     const d = await api(`s/${n}/titles`); if (!d || !d.length) return empty("称号はまだありません");
-    return `<h2>称号（第 ${n} 期）</h2><div class="card">${d.map((t) => `<div><span class="tag">${esc(t.title)}</span>${plink(t.person)} <span class="dim">${esc(t.why)}</span></div>`).join("")}</div>`;
+    return `<h2>称号（第 ${n} 期）</h2><div class="card">${d.map((t) => `<div><span class="tag">${esc(t.title)}</span>${plink(t.person, t.name)} <span class="dim">${esc(t.why)}</span></div>`).join("")}</div>`;
   },
   async search(q) {
     q = decodeURIComponent(q || "");

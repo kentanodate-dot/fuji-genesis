@@ -19,12 +19,73 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from collections import defaultdict
 from pathlib import Path
 
 PAGE = 100
 CHUNK = 500
-SCHEMA = 2
+SCHEMA = 3
+
+DEFAULT_NAME_RX = re.compile(r"^名もなき生存者（(S\d+-P\d+)）$")
+
+
+def supplement_name(pid: str, species: str = "") -> str:
+    """原名が失われた人の固定の補完名（046-A）。ID だけから決まる（毎回同じ・視聴者名は使わない）。実名ではない（表示側で「補完名・原名不明」と明示）。"""
+    from sim.names import SYLL
+    base = next((k for k in SYLL if k in (species or "")), "人間")
+    syl = SYLL[base]
+    h = int(hashlib.sha256(f"supp:{pid}".encode()).hexdigest()[:8], 16)
+    out = []
+    for _ in range(2 + h % 2):
+        out.append(syl[h % len(syl)])
+        h = (h * 1103515245 + 12345) & 0xFFFFFFFF
+    return "".join(out)
+
+
+def _life_names(src: Path, seasons: list[int]) -> dict:
+    """終焉の生存者の生涯の名前を、永続 ID（期＋個体）の同一性が確かめられるものだけから集める（046-A）。
+    優先: 名簿に保存された birth_name → 同じ期の歴史ファイルの同じ人物 ID の名前。番号だけを別の期の同じ番号で探さない。
+    原本（歴史・名簿）は書き換えない。戻り値: {soul: {name, person, season, origin, method}}。名前を確かめられない魂は入れない。"""
+    out = {}
+    for n in seasons:
+        rp = src / f"end_roster_S{n}.json"
+        hp = src / f"history_S{n}.jsonl"
+        roster = []
+        if rp.exists():
+            roster = json.loads(rp.read_text(encoding="utf-8")).get("roster", [])
+        if not roster:
+            continue
+        names = {}
+        want = {r["person"] for r in roster}
+        with open(hp, encoding="utf-8") as f:
+            for line in f:
+                if '"kind": "person"' in line or '"kind":"person"' in line:
+                    d = json.loads(line)
+                    if d["id"] in want and d.get("name") and not DEFAULT_NAME_RX.match(d["name"]):
+                        names[d["id"]] = d
+        for r in roster:
+            if r.get("birth_name"):
+                out[r["soul"]] = {"name": r["birth_name"], "person": r["person"], "season": n, "origin": "名簿の生涯の名前", "method": "end_roster.birth_name"}
+            elif r["person"] in names:
+                out[r["soul"]] = {"name": names[r["person"]]["name"], "person": r["person"], "season": n, "origin": "歴史から復元",
+                                  "method": f"history_S{n}.jsonl の同じ人物 ID（{r['person']}）の名前"}
+    return out
+
+
+def roster_view(r: dict, n: int, life: dict) -> dict:
+    """名簿 1 人の表示用の名前（046-A）。命名 → 生涯の名前 → 歴史から復元 → 固定の補完名（原名不明を明示）。"""
+    lf = life.get(r["soul"])
+    base = {"life_name": (lf or {}).get("name"), "name_origin": None, "shown": None, "name_is_supplement": False}
+    if r.get("name"):
+        base.update(shown=r["name"], name_origin="命名")
+    elif lf:
+        base.update(shown=lf["name"], name_origin=lf["origin"])
+    else:
+        sp = supplement_name(r["person"], r.get("species", ""))
+        base.update(shown=f"{sp}（補完名・原名不明）", name_origin="補完名（原名不明）", name_is_supplement=True, life_name=None)
+    return {**r, **base}
+
 
 
 def _sha(p: Path) -> str:
@@ -54,18 +115,19 @@ def _inputs(src: Path, n: int) -> list[Path]:
                         src / f"map_S{n}_start.npz", src / f"map_S{n}_end.json", src / f"map_S{n}_end.npz") if p.exists()]
 
 
-def fingerprint(src: Path, n: int) -> str:
-    h = hashlib.sha256(f"schema{SCHEMA}".encode())
+def fingerprint(src: Path, n: int, extra: str = "") -> str:
+    h = hashlib.sha256(f"schema{SCHEMA}{extra}".encode())
     for p in _inputs(src, n):
         h.update(p.name.encode())
         h.update(_sha(p).encode())
     return h.hexdigest()
 
 
-def build_season(src: Path, out: Path, n: int, prev: Path | None = None) -> dict:
+def build_season(src: Path, out: Path, n: int, prev: Path | None = None, life: dict | None = None) -> dict:
     """1 期ぶんのキャッシュを out/S{N} に作る。前の世代（prev）に同じ指紋があればそのまま写す。"""
     hp = src / f"history_S{n}.jsonl"
-    sha = fingerprint(src, n)
+    life = life or {}
+    sha = fingerprint(src, n, hashlib.sha256(json.dumps(life, sort_keys=True, ensure_ascii=False).encode()).hexdigest())
     base = out / f"S{n}"
     meta_p = base / "meta.json"
     if prev is not None:
@@ -84,6 +146,20 @@ def build_season(src: Path, out: Path, n: int, prev: Path | None = None) -> dict
                 d = json.loads(line)
                 kinds[d["kind"]].append(d)
     people = kinds["person"]
+    repairs = []
+    for p in people:                                        # 046-A: 旧版の既定名（名もなき生存者）で生まれた転生者は、魂から前世の名前へ（原本は変えない）
+        m = DEFAULT_NAME_RX.match(p.get("name") or "")
+        if not m:
+            continue
+        lf = life.get(p.get("soul"))
+        p["name_original"] = p["name"]
+        if lf:
+            p["name"] = lf["name"]
+            repairs.append({"id": p["id"], "soul": p["soul"], "name": lf["name"], "from": lf["person"], "origin": lf["origin"], "method": "魂 ID の一致（" + lf["method"] + "）"})
+        else:
+            p["name"] = supplement_name(p["id"], p.get("species", "")) + "（補完名・原名不明）"
+            p["name_is_supplement"] = True
+            repairs.append({"id": p["id"], "soul": p.get("soul"), "name": p["name"], "from": None, "origin": "補完名（原名不明）", "method": "ID からの固定の補完名"})
     by_id = {p["id"]: p for p in people}
     nations = kinds["nation"]
     sts = {s_["id"]: s_ for s_ in kinds["settlement"]}
@@ -104,10 +180,13 @@ def build_season(src: Path, out: Path, n: int, prev: Path | None = None) -> dict
     for e in events:
         if e.get("person"):
             evp[e["person"]].append(e["id"])
+    ttl = defaultdict(list)
+    for x in kinds["title"]:
+        ttl[x.get("person")].append({"title": x["title"], "t": x["t"], "why": x.get("why")})
     chunks = defaultdict(dict)                              # 人物の詳細（生涯・家系）は 500 人ずつの束に（ファイルの数を増やしすぎない）
     for p in people:
         k = int(p["id"].rsplit("-P", 1)[1]) // CHUNK
-        chunks[k][p["id"]] = {**p, "children": kids.get(p["id"], []), "events": evp.get(p["id"], [])[:200]}
+        chunks[k][p["id"]] = {**p, "children": kids.get(p["id"], []), "events": evp.get(p["id"], [])[:200], "titles": ttl.get(p["id"], [])}
     for k, rows in chunks.items():
         _write(base / "person" / f"c{k}.json", rows)
     # 国家名鑑・歴代指導者
@@ -134,7 +213,7 @@ def build_season(src: Path, out: Path, n: int, prev: Path | None = None) -> dict
                                    "lineage": kinds["lineage"]})
     items = [i for i in kinds["item"] if i.get("name") or i.get("q", 0) >= 4]
     _write(base / "items.json", items)
-    _write(base / "titles.json", kinds["title"])
+    _write(base / "titles.json", [{**x, "name": by_id.get(x.get("person"), {}).get("name")} for x in kinds["title"]])
     # 情報: 事実と噂・デマを分ける
     _write(base / "info.json", {"facts": [i for i in kinds["info"] if i.get("truth")], "rumors": [i for i in kinds["info"] if not i.get("truth")]})
     # ランキング（実際の記録から）
@@ -152,7 +231,13 @@ def build_season(src: Path, out: Path, n: int, prev: Path | None = None) -> dict
     roster = kinds["end_survivor"]
     if rp.exists():                                         # 名簿のファイル（後から付いた名前・監査）を優先
         roster = json.loads(rp.read_text(encoding="utf-8")).get("roster", roster)
+    roster = [roster_view(r, n, life) for r in roster]
+    for r in roster:
+        if r["name_origin"] != "命名":
+            repairs.append({"id": r["person"], "soul": r["soul"], "name": r["shown"], "from": r["person"], "origin": r["name_origin"],
+                            "method": (life.get(r["soul"]) or {}).get("method", "ID からの固定の補完名")})
     _write(base / "roster.json", roster)
+    _write(base / "name_repairs.json", repairs)
     # 検索の索引（名前 → ID）
     idx = [{"k": p["name"], "id": p["id"], "t": "人物"} for p in pl] + [{"k": nn["name"], "id": nn["id"], "t": "国"} for nn in nl]
     idx += [{"k": i.get("name"), "id": i["id"], "t": "神器"} for i in items if i.get("name")]
@@ -211,14 +296,16 @@ def build(src: str | Path, out: str | Path) -> dict:
             raise MuseumError(f"出力先は別の世界（{cur.get('world')}）の博物館。書かない")
         prev = out / cur["gen"]
     seasons = sorted(int(p.stem.split("_S")[1]) for p in src.glob("history_S*.jsonl"))
-    fp = hashlib.sha256((world + "".join(fingerprint(src, n) for n in seasons)).encode()).hexdigest()[:12]
+    life = _life_names(src, seasons)
+    lsha = hashlib.sha256(json.dumps(life, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    fp = hashlib.sha256((world + "".join(fingerprint(src, n, lsha) for n in seasons)).encode()).hexdigest()[:12]
     gen = f"gen-{fp}"
     if prev is not None and prev.name == gen and (prev / "index.json").exists():
         return json.loads((prev / "index.json").read_text(encoding="utf-8"))   # 何も変わっていない
     work = out / f"{gen}.building"
     if work.exists():
         shutil.rmtree(work)                                 # 途中で止まった作りかけは捨てて作り直す
-    metas = [build_season(src, work, n, prev) for n in seasons]
+    metas = [build_season(src, work, n, prev, life) for n in seasons]
     lives = defaultdict(dict)                               # 魂 → {(期, 人物 ID): 記録}（重複を除く）
     known = set()
     for n in seasons:
@@ -231,7 +318,7 @@ def build(src: str | Path, out: str | Path) -> dict:
         for r in json.loads((base / "roster.json").read_text(encoding="utf-8")):
             key = (n, r["person"])
             rec = lives[r["soul"]].get(key, {"season": n, "id": r["person"]})
-            rec.update(name=r.get("name") or r.get("default_name"), end_survivor=True, later_name=r.get("later_name"))
+            rec.update(name=r.get("shown") or r.get("name") or r.get("default_name"), end_survivor=True, later_name=r.get("later_name"))
             lives[r["soul"]][key] = rec
     souls = {k: [v[x] for x in sorted(v)] for k, v in lives.items()}   # 期の順
     broken = [x["id"] for v in souls.values() for x in v if x["id"] not in known]
