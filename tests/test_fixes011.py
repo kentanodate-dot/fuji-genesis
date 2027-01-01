@@ -139,7 +139,15 @@ class TestFixes011(unittest.TestCase):
         mem = np.nonzero((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n])[0]
         i = int(mem[0])
         s.x[: s.n] = (s.x[: s.n].astype(int) + 200) % s.world.w          # みんな遠くへ
-        s.x[i] = (int(s.x[i]) + 300) % s.world.w
+        others = np.nonzero(s.alive[: s.n] & (np.arange(s.n) != i))[0]
+        for cx in range(0, s.world.w, 4):                                   # 誰からも遠い場所へ（人口が多い世界でも、たまたま近くに誰かいないように）
+            for cy in range(0, s.world.h, 16):
+                if not (np.abs(s.x[others].astype(int) - cx) + np.abs(s.y[others].astype(int) - cy) <= LW.NEAR + 2).any():
+                    s.x[i], s.y[i] = cx, cy
+                    break
+            else:
+                continue
+            break
         self.assertIsNone(lw._victim(i))                                # 近くに誰もいなければ被害者はいない
         s.alive[i] = False; s.mark_dead(np.array([i]), 1); s.stats["deaths_age"] += 1
         c0 = int(s.crimes[i])
