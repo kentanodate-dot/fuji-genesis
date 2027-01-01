@@ -9,20 +9,21 @@ from __future__ import annotations
 import re
 import unicodedata
 
+# announce=False: コマンドは受け付けるが、画面・概要欄の案内にはまだ出さない（実際の配信で効果を確認してから案内する）
 # name: 職業名 / short: 短縮コマンド / formal: 正式名コマンド / alias: 互換・表記ゆれ / impl: ゲーム内の実機能があるか / effect: 効果の説明（案内に出る）
 JOBS: dict[str, dict] = {
     "遺跡調査員": {"short": "遺跡", "formal": "遺跡調査員", "alias": ("調査員", "遺跡調査", "調査"), "impl": True,
                 "effect": "遺跡を調べて、知識と材料を集落へ持ち帰る"},
     "鍛冶師": {"short": "鍛冶", "formal": "鍛冶師", "alias": ("鍛冶職人", "鍛治", "鍛治師", "かじ", "カジ"), "impl": True,
               "effect": "武具を打つ。名品には銘が付いて名前が残る。鍛冶師のあいだは英雄にならない"},
-    "錬金術師": {"short": "錬金", "formal": "錬金術師", "alias": (), "impl": False, "effect": "素材から薬や金属を作る"},
-    "魔道具師": {"short": "魔道具", "formal": "魔道具師", "alias": (), "impl": False, "effect": "魔力の道具を作る"},
-    "医師": {"short": "医師", "formal": "医者", "alias": (), "impl": False, "effect": "病や怪我を治す"},
-    "歴史家": {"short": "歴史", "formal": "歴史家", "alias": (), "impl": False, "effect": "世界の出来事を記録する"},
-    "建築家": {"short": "建築", "formal": "建築家", "alias": (), "impl": False, "effect": "大きな建物を設計する"},
-    "芸術家": {"short": "芸術", "formal": "芸術家", "alias": (), "impl": False, "effect": "芸術で人々の心を動かす"},
-    "魔物使い": {"short": "魔物", "formal": "魔物使い", "alias": (), "impl": False, "effect": "魔物と心を通わせる"},
-    "教師": {"short": "教師", "formal": "先生", "alias": (), "impl": False, "effect": "知識を次の世代へ教える"},
+    "錬金術師": {"short": "錬金", "formal": "錬金術師", "alias": (), "impl": True, "announce": False, "effect": "薬を調合して病人を救い、金属を精錬する。希少な処方に名が残る"},
+    "魔道具師": {"short": "魔道具", "formal": "魔道具師", "alias": (), "impl": True, "announce": False, "effect": "魔力で灯火や護符などの道具を作り、集落を守る"},
+    "医師": {"short": "医師", "formal": "医者", "alias": (), "impl": True, "announce": False, "effect": "病人とけが人を診て治す。疫病の時は手当てで死亡を減らす"},
+    "歴史家": {"short": "歴史", "formal": "歴史家", "alias": (), "impl": True, "announce": False, "effect": "実際の出来事を年代記にまとめ、後の世に残す"},
+    "建築家": {"short": "建築", "formal": "建築家", "alias": (), "impl": True, "announce": False, "effect": "神殿・図書館・闘技場・城を建てる。大きなものは世界遺産に"},
+    "芸術家": {"short": "芸術", "formal": "芸術家", "alias": (), "impl": True, "announce": False, "effect": "楽曲・文学・彫刻・絵画を創り、集落の文化と幸福を高める"},
+    "魔物使い": {"short": "魔物", "formal": "魔物使い", "alias": (), "impl": True, "announce": False, "effect": "魔物を手なずけて番や掃除をさせ、襲撃を退ける"},
+    "教師": {"short": "教師", "formal": "先生", "alias": (), "impl": True, "announce": False, "effect": "子どもと大人に教える。教え子が育てば名が残る"},
 }
 
 PREFIXES = ("職業", "ジョブ", "参加")                       # 「！職業 鍛冶」「！参加 鍛冶師」の形（互換）
@@ -60,6 +61,8 @@ def guide_lines() -> list[str]:
     """画面・概要欄・博物館の参加案内の行（職業ごとの短縮コマンドと効果。準備中は明示）。"""
     out = []
     for n, j in JOBS.items():
+        if not j.get("announce", True):                       # 実機能はあるが、配信で効果を確かめるまで案内に出さない（MUSE_TASK:049。確認後に announce を消す）
+            continue
         cmds = "・".join(f"「！{w}」" for w in dict.fromkeys((j["short"], j["formal"])))
         out.append(f"{n}: {cmds}（{j['effect']}）" if j["impl"] else f"{n}: {cmds}（準備中・導入までは受け付けません）")
     return out

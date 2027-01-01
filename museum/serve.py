@@ -119,6 +119,12 @@ def make_handler(root: Path, live: Path | None = None, parts: Path | None = None
                     return self._send(200, {"season": st.get("season"), "arms": arms, "smiths": smiths})
                 r = next((x for x in arms if x.get("pid") == parts[2]), None)
                 return self._send(200, r) if r else self._send(404, {"error": "銘品がない"})
+            if parts[1:] == ["hall"]:                                                           # 偉人・職業・師弟・名家・遺物・世界遺産・作品（049）: 本体の stats.json の実記録（全期）
+                try:
+                    st = json.loads((live / "stats.json").read_text(encoding="utf-8")) if live else {}
+                except (OSError, json.JSONDecodeError):
+                    st = {}
+                return self._send(200, {"season": st.get("season"), "hall": st.get("hall") or {}})
             if parts[1:] == ["dungeons"] or (len(parts) == 3 and parts[1] == "dungeon"):        # ダンジョン（038-C）
                 try:
                     d = json.loads((live / "dungeons.json").read_text(encoding="utf-8")) if live else None

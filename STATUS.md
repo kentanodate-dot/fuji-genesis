@@ -1,3 +1,4 @@
+# 状況（1/2）MUSE_TASK:049 準備中だった 8 職の実機能＋046 の B・C・D（偉人・師弟・名家・注文・遺物・世界遺産・博物館）を実装（sim/crafts.py・sim/renown.py・docs/JOBS049.md）。反映は 05:18 の Part 切替の再起動。案内（画面・概要欄）は配信で効果を確認してから（jobcmd.py の announce）。戻す: git revert → 次の再起動
 # 状況（1/1）GPT_TASK:046-A 名前の保存・遡及復元を博物館に反映済み（第1期16人・第2期36人の終焉の生存者を名前で表示・第2期の転生者16人の名前も補正・復元不能0）。コードは次の再起動/Part 切替から（再開時に第3期の転生者の表示名も補正）。B/C/D は未着手。戻す: data/broadcast/museum/current.json.bak-046 を current.json に戻す
 # 状況（1/1 00:40）MUSE_TASK:048 「！初詣」「！あけおめ」でひまりが挨拶する処理を本番に反映済み（ひまり入れ替え・配信は止めず）。戻す: git revert → tools/himari_swap.sh
 # 状況（12/31 05:10）MUSE_TASK:047B ドパるBGM no.21〜30 を最新版 v4（曲ごとにジャンル10種）で作り直して差し替え済み（約 -20.1 LUFS・場面割り当ては前回のまま・崩壊には入れない）。反映は 07:10 の Part 切替の再起動。戻す: data/broadcast/bgm/tracks.json.bak-20261231-v3（旧版 mp3 は /tmp/bgm-old-v3）

@@ -210,7 +210,7 @@ class Settlements:
         s = self.sim
         smiths_now = int((s.job[workers] == G.J_SMITH).sum())
         ruins_now = int((s.job[workers] == G.J_RUINS).sum())               # 1/1: 今いる遺跡調査員（毎回足して増え続けていた）
-        workers = workers[(s.job[workers] != G.J_ADVENTURER) & (s.job[workers] != G.J_RUINS) & (s.job[workers] != G.J_SMITH)]   # 冒険者・遺跡調査員・鍛冶師は割り振り直さない
+        workers = workers[~np.isin(s.job[workers], list(G.SPECIAL_JOBS))]   # 冒険者・遺跡調査員・鍛冶師・049 の 8 職は割り振り直さない
         if workers.size == 0:
             return
         old = s.job[workers].copy()
@@ -284,6 +284,9 @@ class Settlements:
         if li is not None:
             jobs[li] = G.J_LEADER
         s.job[workers] = jobs
+        from .crafts import allocate_safely                                  # 049: 8 職の自律就職。普通の割り振りが済んだあと、採集者・狩人だった人だけから少数（研究者・農民・大工などは減らさない）
+        for i, j in allocate_safely(s, st, workers).items():
+            s.event(f"{s.nm(i)}が{G.JOBS[j]}になった（{st['name']}の需要）", level=1, person=int(i), settlement=st["id"])
         self.stats["job_changes"] += int((old != jobs).sum() - (old == G.J_NONE).sum())
         for j, f in G.JOB_FIELD.items():  # その職業で働いた経験（転職しても job_exp は残る）
             ids = workers[jobs == j]

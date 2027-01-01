@@ -49,9 +49,10 @@ class CommandTest(unittest.TestCase):
 
     def test_guide_marks_unready(self):
         g = guide_lines()
-        self.assertEqual(len(g), len(JOBS))
-        self.assertTrue(all("準備中" in x for x, (n, j) in zip(g, JOBS.items()) if not j["impl"]))
-        self.assertFalse(any("準備中" in x for x, (n, j) in zip(g, JOBS.items()) if j["impl"]))
+        shown = [(n, j) for n, j in JOBS.items() if j.get("announce", True)]
+        self.assertEqual(len(g), len(shown))                                  # 049: 配信で効果を確かめるまで案内に出さない職がある
+        self.assertTrue(all("準備中" in x for x, (n, j) in zip(g, shown) if not j["impl"]))
+        self.assertFalse(any("準備中" in x for x, (n, j) in zip(g, shown) if j["impl"]))
 
 
 class GuideTest(unittest.TestCase):
@@ -59,8 +60,11 @@ class GuideTest(unittest.TestCase):
         from broadcast.yt_meta import commands
         from himari.commentator import Himari
         c = commands()
-        for cmd in NINE:
-            self.assertIn("「！" + cmd[1:] + "」", c, cmd)
+        for cmd, job in NINE.items():
+            if JOBS[job].get("announce", True):
+                self.assertIn("「！" + cmd[1:] + "」", c, cmd)
+            else:
+                self.assertNotIn("「！" + cmd[1:] + "」", c, cmd)
         self.assertEqual(c.count("準備中"), sum(1 for j in JOBS.values() if not j["impl"]))
         line = Himari._job_wish_line({"name": "A", "job": "医師", "status": "準備中"})
         self.assertIn("準備中", line)

@@ -198,7 +198,7 @@ class TestChatPriority(unittest.TestCase):
         line = h.speak()
         self.assertEqual(line["partner"], "ゆき")
         self.assertIn("！ダンジョン", seen["user"])             # 遊び方の実データを渡す
-        self.assertIn("「！職業」というコマンドは無い", seen["user"])
+        self.assertIn("「！職業」だけのコマンドは無い", seen["user"])
 
     def test_unknown_question_says_dont_know(self):
         import time as _t

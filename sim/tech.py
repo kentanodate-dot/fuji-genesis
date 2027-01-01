@@ -405,6 +405,7 @@ class Tech:
             m = 0.7
         m *= (0.6 if has(st, 37) else 1.0) * (0.6 if has(st, 38) else 1.0)   # 予防接種・抗生物質
         m *= st.get("bless_heal", 1.0)            # 癒しの神の加護
+        m *= st.get("doctor_mult", 1.0)           # 049: 医師の手当て（疫病の時）
         if has(st, 17) and st.get("healing"):
             m *= 1 - 0.4 * float(st["healing"])   # 術者の数と適性による効き
         return m
@@ -413,7 +414,7 @@ class Tech:
         return "衛生" if has(st, 6) else ("医術" if has(st, 5) else ("薬草学" if has(st, 4) else "なし"))
 
     def hygiene(self, st) -> float:
-        return 0.6 if has(st, 6) else (0.3 if has(st, 5) else 0.0)
+        return min(0.9, (0.6 if has(st, 6) else (0.3 if has(st, 5) else 0.0)) + st.get("tame_hyg", 0.0))   # 049: 従魔のスライムの清掃
 
     def disease(self):
         """病気（10 分ごと・全員）: 発症 → 回復 か 死亡。乳幼児と高齢者は発症しやすい。

@@ -227,8 +227,8 @@ class Monsters:
         """縄張りに集落がある魔物は、飢えていたり気が荒かったりすると襲う。襲われた集落は討伐に出る。"""
         s = self.sim
         for m in self.alive_list():
-            if m.get("sea"):
-                continue                                         # 海の魔物は陸の集落を襲わない（船を襲う）
+            if m.get("sea") or m.get("tamed"):
+                continue                                         # 海の魔物は陸の集落を襲わない（船を襲う）。従魔（049）も襲わない
             for st in s.settle.list:
                 if not st["alive"] or abs(st["x"] - m["x"]) + abs(st["y"] - m["y"]) > m["radius"]:
                     continue
@@ -239,6 +239,8 @@ class Monsters:
                 fan = getattr(s, "fantasy", None)
                 p = KINDS[m["kind"]]["aggr"] * (2.0 if m["hungry"] else 1.0) * (fan.aggr_mult(m) if fan else 1.0)   # 魔王軍は荒い
                 if s.rng.random() < p:
+                    if st.get("guards") and s.crafts.guard_blocks(st, m):   # 049: 従魔の番が退ける
+                        break
                     self._fight(m, st, raid=True)
                     if fan:
                         fan.on_raid(m, st)

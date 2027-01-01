@@ -372,7 +372,24 @@ class Live:
                            "nation": r.get("nation_name") or self._old_nation(r.get("id"))} for r in getattr(s, "ruins", [])][:300],   # 034: 旧〇〇国の遺跡
                 "meibutsu": list(s.equipment.__dict__.get("meibutsu", []))[-200:],                          # 045: 銘品の記録（博物館・画面）
                 "smiths": sorted(({"pid": k, **{kk: v[kk] for kk in ("name", "season", "made", "named", "legend", "works", "settlement")}}
-                                  for k, v in s.equipment.__dict__.get("smiths", {}).items()), key=lambda r: (-r["named"], -r["made"]))[:30]}
+                                  for k, v in s.equipment.__dict__.get("smiths", {}).items()), key=lambda r: (-r["named"], -r["made"]))[:30],
+                "hall": self._hall(), "landmarks": self._landmarks()}                                       # 049: 職業・偉人・師弟・名家・作品・建物の実記録
+
+    def _hall(self) -> dict:
+        try:
+            from .renown import ensure as ensure_renown
+            return ensure_renown(self.sim).public()
+        except Exception:                                  # noqa: BLE001 — 博物館用の記録の不具合で状態の公開を止めない
+            import sys
+            import traceback
+            print(f"[hall] 記録を作れなかった:\n{traceback.format_exc()}", file=sys.stderr, flush=True)
+            return {}
+
+    def _landmarks(self) -> list[dict]:
+        """地図に出す大きな建物（049）: 現存・建設中・遺跡に眠る。世界遺産は wonder。"""
+        from .crafts import book
+        return [{"id": l["pid"], "kind": l["kind"], "name": l["name"], "x": l["x"], "y": l["y"], "status": l["status"], "wonder": bool(l["wonder"]), "season": l["season"]}
+                for l in book(self.sim)["landmarks"] if l["status"] in ("現存", "建設中", "遺跡に眠る")][-200:]
 
     def _old_nation(self, ruin_id) -> str | None:
         """遺跡（S<期>-R<集落の番号>）がどの国の集落だったか。その期の終わりの地図（map_S<期>_end.json）から。無ければ None（034）。"""

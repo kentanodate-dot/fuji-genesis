@@ -65,6 +65,8 @@ class Equipment:
         r = self._smiths().setdefault(f"S{s.season}-P{i}", {"name": s.nm(i), "season": s.season, "made": 0, "named": 0, "legend": 0, "works": [],
                                                            "settlement": st.get("name")})
         r["made"] += 1
+        from .crafts import ensure
+        ensure(s).credit(int(i), 1.0 + (3.0 if it["q"] >= 3 else 0.0), "made", work=it.get("name") if it["q"] >= 3 else None)   # 049: 師弟・偉人・名家の共通の記録
         if it["q"] >= 3:
             r["named"] += 1
             r["legend"] += int(it["q"] == 4)
@@ -139,27 +141,35 @@ class Equipment:
         stock = len(self.armory(st))
         want = int(0.3 * st.get("members", 0)) - stock
         for i in smiths[: max(0, min(3, want))]:
-            metal = has(st, 13) and st.get("ore", 0.0) >= 2
-            mat = ("鉄" if has(st, 18) or st.get("ore", 0) > 20 else "青銅") if metal else "石"
-            if st["wood"] < 1:
+            if self.forge(st, int(i)) is None:
                 return
-            st["wood"] -= 1.0
-            self.stats["equip_wood"] += 1.0
-            if metal:
-                s.magic.use_ore(st, 2.0)
-                self.stats["equip_ore"] += 2.0
-            kind = str(s.rng.choice(list(KINDS), p=[0.3, 0.25, 0.2, 0.05, 0.2]))
-            lv = float(G.level_of(s.exp[i, G.F_PROD]))
-            smith = int(s.job[i]) == G.J_SMITH
-            bonus = SMITH_BONUS[self.title_k(int(i))] if smith else 0.0          # 鍛冶師は腕の段階で品質が上がる
-            q = int(np.clip(np.floor(0.8 + lv / 15 + (s.ranks[i, G.F_PROD] - 2) * 0.25 + bonus + s.rng.normal(0, 0.6)), 0, 3))  # 腕（レベル）と才能
-            if (smith and q == 3 and mat == "鉄" and self.title_k(int(i)) >= 3 and s.ranks[i, G.F_PROD] >= 5
-                    and s.rng.random() < LEGEND_SMITH_P):                        # 名工以上・鉄・高い才能がそろうと、ごくまれに伝説の品
-                q = 4
-            it = self.new(kind, mat, q, int(i), ("s", st["id"]))
-            if smith:
-                self._smith_made(int(i), it, st)
-            s.gain(np.array([int(i)]), G.F_PROD, 3.0 + (2.0 if smith else 0.0))
+
+    def forge(self, st, i: int, kind: str | None = None):
+        """1 つ打つ（素材を実際に使う）。素材が足りなければ None。注文（049）と集落の備え（_make）が共通で使う。"""
+        s = self.sim
+        from .tech import has
+        metal = has(st, 13) and st.get("ore", 0.0) >= 2
+        mat = ("鉄" if has(st, 18) or st.get("ore", 0) > 20 else "青銅") if metal else "石"
+        if st["wood"] < 1:
+            return None
+        st["wood"] -= 1.0
+        self.stats["equip_wood"] += 1.0
+        if metal:
+            s.magic.use_ore(st, 2.0)
+            self.stats["equip_ore"] += 2.0
+        kind = kind or str(s.rng.choice(list(KINDS), p=[0.3, 0.25, 0.2, 0.05, 0.2]))
+        lv = float(G.level_of(s.exp[i, G.F_PROD]))
+        smith = int(s.job[i]) == G.J_SMITH
+        bonus = SMITH_BONUS[self.title_k(int(i))] if smith else 0.0          # 鍛冶師は腕の段階で品質が上がる
+        q = int(np.clip(np.floor(0.8 + lv / 15 + (s.ranks[i, G.F_PROD] - 2) * 0.25 + bonus + s.rng.normal(0, 0.6)), 0, 3))  # 腕（レベル）と才能
+        if (smith and q == 3 and mat == "鉄" and self.title_k(int(i)) >= 3 and s.ranks[i, G.F_PROD] >= 5
+                and s.rng.random() < LEGEND_SMITH_P):                        # 名工以上・鉄・高い才能がそろうと、ごくまれに伝説の品
+            q = 4
+        it = self.new(kind, mat, q, int(i), ("s", st["id"]))
+        if smith:
+            self._smith_made(int(i), it, st)
+        s.gain(np.array([int(i)]), G.F_PROD, 3.0 + (2.0 if smith else 0.0))
+        return it
 
     def new(self, kind, mat, q, maker, where):
         it = {"id": len(self.items), "kind": kind, "mat": mat, "q": q, "dur": DUR[mat], "dur_max": DUR[mat], "maker": maker,

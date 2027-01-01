@@ -16,7 +16,7 @@ h2{font-size:23px;margin:30px 0 14px;line-height:1.35;letter-spacing:.025em}h3{f
 </style>
 </head>
 <body>
-<header><div class="head"><a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">富</span><span><h1>富士創世記</h1><small>世界歴史博物館</small></span></a><nav class="nav" aria-label="メインメニュー"><a href="#home">ホーム</a><a href="#archive">放送記録</a><a href="#collections">名鑑・資料</a><a href="#participants">参加者</a><a href="#dungeons">ダンジョン</a><a href="#arms">武具・銘品</a></nav></div></header>
+<header><div class="head"><a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">富</span><span><h1>富士創世記</h1><small>世界歴史博物館</small></span></a><nav class="nav" aria-label="メインメニュー"><a href="#home">ホーム</a><a href="#archive">放送記録</a><a href="#collections">名鑑・資料</a><a href="#participants">参加者</a><a href="#dungeons">ダンジョン</a><a href="#arms">武具・銘品</a><a href="#hall/greats">偉人・職業</a></nav></div></header>
 <main id="app" aria-live="polite"><p class="empty">読み込み中…</p></main><footer class="footer">富士創世記 世界歴史博物館</footer>
 <script>
 "use strict";
@@ -103,7 +103,52 @@ async function homeParticipants() {
   const d = await api("participants"), rows = ((d && d.people) || []).filter(r => r.alive).slice(0, 4);
   return rows.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">'+rows.map(partRow).join("")+'</div>' : empty("いま生きているコメント参加者はいません。ライブでコメントすると誕生します。");
 }
+
+const HALL_TABS = [["greats", "偉人名鑑"], ["pros", "職業・名工"], ["mentors", "師弟・流派"], ["families", "名家・家系"], ["relics", "武具・遺物"], ["wonders", "世界遺産"], ["works", "発明・芸術・文献"]];
+let HALL = null, HALL_KIND = "greats";
+const hallSeasons = (rows) => [...new Set(rows.map((r) => Number(r.season)))].sort((a, b) => b - a);
+function hallRows(kind, h) {
+  const WST = { "現存": "現存", "破損": "破損", "遺跡に眠る": "遺跡に眠る", "再発見": "再発見", "失われた": "失われた", "伝承だけが残る": "伝承のみ" };
+  if (kind === "greats") return (h.greats || []).map((g) => ({ s: g.season, k: g.cat, q: g.name + g.basis + (g.job || ""), html: `<b>${esc(g.cat)}</b> ${plink(g.pid, g.name)} <span class="dim">第${g.season}期 創世${g.year}年・${esc(g.basis)}${g.work ? "・代表作「" + esc(g.work) + "」" : ""}${g.master ? "・師 " + plink(g.master, g.master_name) : ""}${g.alive ? "" : "・故人"}</span>` }));
+  if (kind === "pros") return (h.pros || []).map((r) => ({ s: r.season, k: r.job, q: r.name + r.job + r.title, html: `${plink(r.pid, r.name)} <span class="tag">${esc(r.title)}</span><span class="tag">${esc(r.job)}</span> <span class="dim">第${r.season}期・${esc(r.settlement || "")}・成果 ${Number(r.score).toFixed(0)}・${Object.entries(r.count || {}).slice(0, 5).map(([a, b]) => esc(a) + " " + Number(b)).join("・")}${(r.works || []).length ? "・代表作「" + r.works.slice(0, 3).map(esc).join("」「") + "」" : ""}${r.master ? "・師 " + plink(r.master, r.master_name) : ""}${r.students ? "・弟子/教え子 " + Number(r.students) : ""}${r.alive ? "" : "・故人"}</span>` }));
+  if (kind === "mentors") return [...(h.schools || []).map((x) => ({ s: x.season, k: "流派", q: x.name + x.founder, html: `<b>🏯 ${esc(x.name)}</b> <span class="tag">${esc(x.job)}</span> <span class="dim">第${x.season}期 創世${x.year}年・開祖 ${plink(x.founder_pid, x.founder)}・${x.generations}世代・${x.members.length}人</span>` })),
+    ...(h.mentors || []).map((m) => ({ s: m.season, k: m.status, q: m.master + m.apprentice + m.job, html: `${plink(m.master_pid, m.master)} → ${plink(m.apprentice_pid, m.apprentice)} <span class="tag">${esc(m.job)}</span><span class="tag">${esc(m.status)}</span> <span class="dim">創世${m.start_year}年〜・${esc(m.subject)}${m.outcome ? "・" + esc(m.outcome) : ""}</span>` }))];
+  if (kind === "families") return (h.families || []).map((f) => ({ s: f.season, k: f.kind, q: f.name + f.kind, html: `<b>${esc(f.name)}</b> <span class="tag">${esc(f.kind)}</span><span class="tag">${esc(f.status)}</span><div class="dim">第${f.season}期・${f.generations}世代・代表 ${plink(f.rep_pid, f.rep)}・生きている子孫 ${f.living_descendants}</div><div class="dim">${f.members.map((m) => plink(m.pid, m.name) + "（" + esc(m.role) + "）").join("・")}</div>${f.branches.length ? '<div class="dim">分家: ' + f.branches.map((b) => esc(b.name) + "@" + esc(b.settlement)).join("・") + "</div>" : ""}${f.marriages.length ? '<div class="dim">婚姻: ' + f.marriages.slice(0, 6).map((m) => esc(m.member) + "＋" + esc(m.spouse)).join("・") + "</div>" : ""}` }));
+  if (kind === "relics") return (h.works || []).filter((w) => w.cat !== "art" || w.kind !== "楽曲").map((w) => ({ s: w.season, k: w.status, q: w.name + w.author + w.kind, html: `<b>${esc(w.name)}</b> <span class="tag">${esc(w.kind)}</span><span class="tag">${esc(WST[w.status] || w.status)}</span> <span class="dim">作者 ${plink(w.author_pid, w.author)}・第${w.season}期 創世${w.year}年・${esc(w.settlement)}・価値 ${w.value}${w.found_by ? "・第" + w.found_by.season + "期に" + esc(w.found_by.settlement) + "が発見" : ""}${w.lore ? "<br>" + esc(w.lore) : ""}</span>` }));
+  if (kind === "wonders") return (h.landmarks || []).map((l) => ({ s: l.season, k: l.wonder ? "世界遺産" : "大きな建物", q: l.name + l.architect + l.kind, html: `<b>${l.wonder ? "★" : ""}${esc(l.name)}</b> <span class="tag">${esc(l.kind)}</span><span class="tag">${esc(l.status)}</span> <span class="dim">建築家 ${plink(l.architect_pid, l.architect)}・第${l.season}期 ${l.year ? "創世" + l.year + "年完成・" + l.years + "年" : ""}・${esc(l.settlement_name)}${l.nation ? "（" + esc(l.nation) + "）" : ""}・木材 ${Number(l.wood).toFixed(0)}${l.ore ? "・鉱石 " + Number(l.ore).toFixed(0) : ""}・人手 ${l.builders}・位置 (${l.x},${l.y})${l.found ? "・第" + l.found.season + "期に遺構を発見" : ""}</span>` }));
+  return [...(h.recipes || []).map((r) => ({ s: r.season, k: "処方", q: r.name + r.discoverer_name, html: `<b>⚗ ${esc(r.name)}</b> <span class="tag">希少な処方</span> <span class="dim">発見者 ${plink(r.discoverer, r.discoverer_name)}・第${r.season}期 創世${r.year}年・伝承 ${r.spread.length}人</span>` })),
+    ...(h.works || []).map((w) => ({ s: w.season, k: w.kind, q: w.name + w.author + w.kind, html: `<b>${esc(w.name)}</b> <span class="tag">${esc(w.kind)}</span> <span class="dim">作者 ${plink(w.author_pid, w.author)}・${esc(w.culture)}・第${w.season}期 創世${w.year}年・価値 ${w.value}・所有 ${esc((w.owner || {}).name || "—")}${w.lore ? "<br>" + esc(w.lore) : ""}</span>` })),
+    ...(h.chronicles || []).filter((c) => !(h.works || []).some((w) => w.pid === c.pid)).map((w) => ({ s: w.season, k: "年代記", q: w.name + w.author, html: `<b>📜 ${esc(w.name)}</b> <span class="dim">筆者 ${plink(w.author_pid, w.author)}・記録 ${(w.entries || []).length}件</span>` }))];
+}
+function hallDraw() {
+  const box = document.getElementById("hallbox"); if (!box || !HALL) return;
+  const all = hallRows(HALL_KIND, HALL), ss = hallSeasons(all), sv = document.getElementById("hallseason").value, q = document.getElementById("hallq").value.trim(), kv = document.getElementById("hallk").value;
+  const ks = [...new Set(all.map((r) => r.k))];
+  const sel = document.getElementById("hallk"); if (sel.options.length <= 1) sel.innerHTML = '<option value="">すべて</option>' + ks.map((k) => `<option>${esc(k)}</option>`).join("");
+  const se = document.getElementById("hallseason"); if (se.options.length <= 1) se.innerHTML = '<option value="">全期</option>' + ss.map((n) => `<option value="${n}">第${n}期</option>`).join("");
+  const rows = all.filter((r) => (!sv || String(r.s) === sv) && (!kv || r.k === kv) && (!q || r.q.includes(q)));
+  box.innerHTML = rows.length ? rows.slice().reverse().slice(0, 200).map((r) => `<div class="card" style="margin:8px 0">${r.html}</div>`).join("") : empty(all.length ? "条件に合う記録がありません" : "この分類の記録はまだありません（世界の中で実際に起きると、ここに載ります）");
+}
+window.hallDraw = hallDraw;
+async function hallOf(pid) {                                       // 人物ページ: 職歴・偉人・師弟・名家・作品（049）
+  const d = await api("hall"), h = (d && d.hall) || {}, out = [];
+  const r = (h.pros || []).find((x) => x.pid === pid);
+  if (r) out.push(`<div><span class="tag">${esc(r.title)}</span>${esc(r.job)}・成果 ${Number(r.score).toFixed(0)}${(r.works || []).length ? "・代表作「" + r.works.slice(0, 3).map(esc).join("」「") + "」" : ""}</div>`);
+  for (const g of (h.greats || [])) if (g.pid === pid) out.push(`<div><b>${esc(g.cat)}</b> <span class="dim">${esc(g.basis)}</span></div>`);
+  for (const m of (h.mentors || [])) if (m.master_pid === pid || m.apprentice_pid === pid) out.push(`<div class="dim">${m.master_pid === pid ? "弟子 " + plink(m.apprentice_pid, m.apprentice) : "師 " + plink(m.master_pid, m.master)}（${esc(m.status)}）</div>`);
+  for (const f of (h.families || [])) if (f.members.some((m) => m.pid === pid)) out.push(`<div class="dim">名家: <a href="#hall/families">${esc(f.name)}</a>（${esc(f.kind)}）</div>`);
+  for (const w of (h.works || [])) if (w.author_pid === pid) out.push(`<div class="dim">作品: ${esc(w.name)}（${esc(w.kind)}・価値 ${w.value}）</div>`);
+  return out.length ? `<h3>職業・功績</h3><div class="card">${out.join("")}</div>` : "";
+}
 const routes = {
+  async hall(kind) {                                               // 偉人・職業・師弟・名家・遺物・世界遺産・作品（049）: 本体の実記録（全期）だけ
+    HALL_KIND = HALL_TABS.some((t) => t[0] === kind) ? kind : "greats";
+    const d = await api("hall"); HALL = (d && d.hall) || {};
+    return '<a class="back" href="#home">← ホーム</a><h2>偉人・職業</h2><p class="dim">世界の中で実際に働いた人の記録です。職に就いただけでは偉人になれません。</p><div>' + HALL_TABS.map((t) => `<a class="tag" href="#hall/${t[0]}" style="${t[0] === HALL_KIND ? "background:#e7f0e9;font-weight:700" : ""}">${t[1]}</a>`).join(" ") + '</div>' +
+      (HALL_KIND === "relics" ? '<p><a href="#arms">武具・銘品（名品・伝説の武具）へ →</a></p>' : "") +
+      '<div class="searchbar" style="flex-wrap:wrap"><input id="hallq" type="search" placeholder="名前で検索" oninput="hallDraw()"><select id="hallseason" onchange="hallDraw()" style="padding:10px"><option value="">全期</option></select><select id="hallk" onchange="hallDraw()" style="padding:10px"><option value="">すべて</option></select></div><div id="hallbox"></div><img alt="" width="1" height="1" src="data:," onerror="hallDraw();this.remove()">';
+  },
+
   async arms() {                                                   // 武具・銘品（045）: 名品・伝説に付いた銘と、鍛冶師。本体の実際の記録だけ
     const d = await api("arms"), rows = ((d && d.arms) || []).slice().reverse(), sm = (d && d.smiths) || [];
     const Q = { "伝説": "🌟", "名品": "✦" };
@@ -223,7 +268,7 @@ const routes = {
     return `<h2>${esc(p.name || p.id)}</h2><div class="card"><span class="tag">${esc(p.species)}</span>${p.name_is_supplement ? '<span class="tag">補完名・原名不明</span>' : p.name_original ? '<span class="tag">名前を復元</span>' : ""}${p.hero ? '<span class="tag">英雄</span>' : ""}${(p.titles || []).map((x) => `<span class="tag">${esc(x.title)}</span>`).join("")}${p.display_name ? '<span class="tag">終焉の生存者の転生</span>' : ""}<br>${life}<br>
       所属: ${esc(p.settlement || "—")}・国: ${esc(p.nation || "—")}<br>倒した数 ${p.kills}・人生の目標 ${esc(p.goal || "—")}${p.goal_met ? "（かなえた）" : ""}<br>
       伴侶 ${plink(p.spouse)}・友 ${plink(p.friend)}<br><span class="dim">永続 ID ${esc(p.id)}・魂 <a href="#soul/${esc(p.soul)}">${esc(p.soul)}</a></span></div>
-      <a href="#family/${esc(id)}">家系図を見る →</a>
+      ${await hallOf(id)}<a href="#family/${esc(id)}">家系図を見る →</a>
       <h2>この人の事件</h2><div class="card">${p.events.length ? p.events.map((e) => `<div class="dim">${esc(e)}</div>`).join("") : empty()}</div>`;
   },
   async family(id) {

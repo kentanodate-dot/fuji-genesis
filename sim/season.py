@@ -248,6 +248,10 @@ def make_legacy(sim) -> dict:
     season = s.season
     if s.alive[: s.n].any() or s.endtimes.phase != "全滅":
         raise NotExtinct(f"第{season}期はまだ {int(s.alive[: s.n].sum())} 人が生きている（段階 {s.endtimes.phase}）")
+    from .crafts import ensure as _ens, book as _book
+    from .renown import ensure as _ensr
+    _ens(s).season_end()                                       # 049: 作品・建物・従魔の期の終わり
+    _ensr(s).season_end()
     ruins = list(getattr(s, "ruins", []))
     for st in s.settle.list:                                   # 集落は遺跡になる（住民はいない）
         ruins.append({"id": f"S{season}-R{st['id']}", "season": season, "name": st["name"], "x": st["x"], "y": st["y"],
@@ -351,6 +355,7 @@ def make_legacy(sim) -> dict:
             "mana_cap": np.where(w.walkable, getattr(s.endtimes, "mcap0", s.magic.cap), 0.0), "deposits": [dict(d) for d in s.magic.deposits], "underground": ug, "sea_end": sea_end, "end_survivors": roster,
             "animals": s.ecology.pop.copy(), "extinct": dict(s.ecology.extinct),
             "monsters": s.monsters.list, "dungeons": s.dungeons.list, "items": items,
+            "book": _book(s),                                          # 049: 職業・偉人・師弟・名家・作品・建物の記録は期をまたいで残す
             "meibutsu": list(s.equipment.__dict__.get("meibutsu", [])), "smiths": dict(s.equipment.__dict__.get("smiths", {})),   # 045: 銘品と鍛冶師の記録は期をまたいで残す
             "gods": s.religion.gods,
             "fish": s.ocean.fish.copy(),
@@ -420,6 +425,8 @@ def apply_legacy(sim, lg: dict):
     Eq = s.equipment
     Eq.items = lg["items"]
     Eq.meibutsu, Eq.smiths = list(lg.get("meibutsu", [])), dict(lg.get("smiths", {}))
+    if lg.get("book"):
+        s.book = lg["book"]                                     # 049
     Eq.stats["made"] = sum(1 for it in Eq.items if it["alive"])
     Eq.stats["broken"] = 0
     R = s.religion
@@ -654,6 +661,8 @@ class Inheritance:
 
     def _relics(self, r, st):
         s = self.sim
+        from .crafts import ensure
+        ensure(s).on_relic_found(r, st)                          # 049: 作品・道具・文献・建物の再発見
         for it in s.equipment.items:
             if it["alive"] and it["where"] == ("遺跡", r["id"]):
                 it["where"] = ("s", st["id"])

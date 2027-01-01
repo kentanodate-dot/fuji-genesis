@@ -16,8 +16,11 @@ RANK_MULT = np.array([0.5, 0.8, 1.0, 1.2, 1.5, 2.0, 3.0, 5.0, 10.0], np.float32)
 RANK_P = np.array([0.10, 0.20, 0.35, 0.20, 0.10, 0.04, 0.009, 0.0009, 0.0001])
 RANK_P = RANK_P / RANK_P.sum()
 
-JOBS = ["なし", "狩人", "採集者", "農民", "大工", "研究者", "長", "商人", "鉱夫", "冒険者", "漁師", "遺跡調査員", "鍛冶師"]
-J_NONE, J_HUNTER, J_GATHER, J_FARMER, J_BUILDER, J_RESEARCH, J_LEADER, J_MERCHANT, J_MINER, J_ADVENTURER, J_FISHER, J_RUINS, J_SMITH = range(13)   # J_SMITH（GPT_TASK:045 鍛冶師）も JOB_FIELD に入れない   # J_RUINS は JOB_FIELD に入れない（古い保存の job_exp の幅を変えない）
+JOBS = ["なし", "狩人", "採集者", "農民", "大工", "研究者", "長", "商人", "鉱夫", "冒険者", "漁師", "遺跡調査員", "鍛冶師",
+        "錬金術師", "魔道具師", "医師", "歴史家", "建築家", "芸術家", "魔物使い", "教師"]   # 13〜: MUSE_TASK:049（既存の ID は動かさない）
+J_NONE, J_HUNTER, J_GATHER, J_FARMER, J_BUILDER, J_RESEARCH, J_LEADER, J_MERCHANT, J_MINER, J_ADVENTURER, J_FISHER, J_RUINS, J_SMITH = range(13)
+J_ALCH, J_ARTIF, J_DOCTOR, J_HIST, J_ARCH, J_ARTIST, J_TAMER, J_TEACHER = range(13, 21)
+SPECIAL_JOBS = frozenset([J_ADVENTURER, J_RUINS, J_SMITH, *range(13, 21)])   # 集落の職の割り振りで動かさない職   # J_SMITH（GPT_TASK:045 鍛冶師）も JOB_FIELD に入れない   # J_RUINS は JOB_FIELD に入れない（古い保存の job_exp の幅を変えない）
 JOB_FIELD = {J_HUNTER: F_COMBAT, J_GATHER: F_PROD, J_FARMER: F_PROD, J_BUILDER: F_PROD, J_RESEARCH: F_RESEARCH, J_LEADER: F_LEAD,
              J_MERCHANT: F_TRADE, J_MINER: F_PROD, J_ADVENTURER: F_COMBAT, J_FISHER: F_PROD}
 

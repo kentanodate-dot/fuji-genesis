@@ -9,9 +9,11 @@ from __future__ import annotations
 import numpy as np
 
 from . import growth as G
+from .crafts import REQ_TECH, crowded, ensure, job_cap
 from .jobcmd import JOBS
 
-JOB_ID = {"遺跡調査員": G.J_RUINS, "鍛冶師": G.J_SMITH}       # impl=True の職業だけ。足す時は jobcmd.JOBS と同時に
+JOB_ID = {"遺跡調査員": G.J_RUINS, "鍛冶師": G.J_SMITH, "錬金術師": G.J_ALCH, "魔道具師": G.J_ARTIF, "医師": G.J_DOCTOR, "歴史家": G.J_HIST,
+          "建築家": G.J_ARCH, "芸術家": G.J_ARTIST, "魔物使い": G.J_TAMER, "教師": G.J_TEACHER}       # impl=True の職業だけ。足す時は jobcmd.JOBS と同時に
 MSG_GAP_T = 60                                              # 同じ人の同じ通知は世界の時刻で 60 に 1 回
 
 
@@ -28,8 +30,17 @@ def check(s, i: int, job: str) -> tuple[str, str]:
         return "deny", "英雄になった人は鍛冶師になれない（鍛冶師のあいだは英雄にならない決まり）"
     if not bool(s.adults(np.array([i]))[0]):
         return "wait", "大人になるまで待つ"
-    if job == "鍛冶師" and int(s.settle.home[i]) < 0:
+    h = int(s.settle.home[i])
+    if job != "遺跡調査員" and h < 0:
         return "wait", "働き先の集落に住むまで待つ"
+    if job in REQ_TECH and h >= 0:                                    # 049: 実機能のある職は、集落の技術・定員・資材を満たす時だけ
+        st = s.settle.list[h]
+        ok, why = ensure(s).tech_ok(st, job)
+        if not ok:
+            return "wait", why
+        n = int(((s.settle.home[: s.n] == h) & s.alive[: s.n] & (s.job[: s.n] == JOB_ID[job])).sum())
+        if n >= job_cap(st) or crowded(s, st):
+            return "wait", "この集落の同じ職の枠が空くまで待つ"
     return "ok", ""
 
 
@@ -68,6 +79,8 @@ def request(s, i: int, name: str, job: str) -> str:
 
 def _take(s, i: int, name: str, job: str) -> None:
     s.job[int(i)] = JOB_ID[job]
+    if job != "遺跡調査員":
+        ensure(s).hire(int(i), JOB_ID[job], "コメントの希望")
     _wishes(s).pop(int(i), None)
     _notify(s, i, name, job, "就職完了", force=True)
 
