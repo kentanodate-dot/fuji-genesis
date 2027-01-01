@@ -503,7 +503,7 @@ class Crafts:
         entries = pend[:12]
         del pend[:12]
         y0, y1 = int(entries[0]["t"] // 360), int(entries[-1]["t"] // 360)
-        w = self._work("chronicle", "年代記", i, st, value=float(len(entries)) * (1 + 0.1 * self._skill(i)), name=f"{st['name']}の年代記（{y0}〜{y1}年）",
+        w = self._work("chronicle", "年代記", i, st, value=float(len(entries)) * (1 + 0.1 * self._skill(i)), name=f"{st['name']}の年代記（{y0}年）" if y0 == y1 else f"{st['name']}の年代記（{y0}〜{y1}年）",
                        lore=f"{s.nm(i)}が{st['name']}の人々が知る出来事 {len(entries)} 件を記録した")
         w["entries"] = entries
         w["known_by"] = [st["name"]]
