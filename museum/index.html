@@ -16,7 +16,7 @@ h2{font-size:23px;margin:30px 0 14px;line-height:1.35;letter-spacing:.025em}h3{f
 </style>
 </head>
 <body>
-<header><div class="head"><a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">富</span><span><h1>富士創世記</h1><small>世界歴史博物館</small></span></a><nav class="nav" aria-label="メインメニュー"><a href="#home">ホーム</a><a href="#archive">放送記録</a><a href="#collections">名鑑・資料</a><a href="#participants">参加者</a><a href="#dungeons">ダンジョン</a></nav></div></header>
+<header><div class="head"><a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">富</span><span><h1>富士創世記</h1><small>世界歴史博物館</small></span></a><nav class="nav" aria-label="メインメニュー"><a href="#home">ホーム</a><a href="#archive">放送記録</a><a href="#collections">名鑑・資料</a><a href="#participants">参加者</a><a href="#dungeons">ダンジョン</a><a href="#arms">武具・銘品</a></nav></div></header>
 <main id="app" aria-live="polite"><p class="empty">読み込み中…</p></main><footer class="footer">富士創世記 世界歴史博物館</footer>
 <script>
 "use strict";
@@ -104,6 +104,22 @@ async function homeParticipants() {
   return rows.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">'+rows.map(partRow).join("")+'</div>' : empty("いま生きているコメント参加者はいません。ライブでコメントすると誕生します。");
 }
 const routes = {
+  async arms() {                                                   // 武具・銘品（045）: 名品・伝説に付いた銘と、鍛冶師。本体の実際の記録だけ
+    const d = await api("arms"), rows = ((d && d.arms) || []).slice().reverse(), sm = (d && d.smiths) || [];
+    const Q = { "伝説": "🌟", "名品": "✦" };
+    return '<a class="back" href="#home">← ホーム</a><h2>武具・銘品</h2><p class="dim">名品と伝説の武具には銘が付き、作り手と歴代の持ち主が残ります。壊れた品・遺跡に眠る品も記録は消えません。</p>' +
+      (rows.length ? '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">' + rows.map((r) => '<a class="tile" href="#arm/' + esc(r.pid) + '" style="align-items:stretch"><span><b>' + (Q[r.quality] || "") + " " + esc(r.name) + '</b> <span class="tag">' + esc(r.quality) + '</span><span class="tag">' + esc(r.mat) + 'の' + esc(r.kind) + '</span><br><span class="dim">' + esc(r.maker_title) + ' ' + esc(r.maker_name) + ' 作・第' + Number(r.season) + '期 創世' + Number(r.year) + '年・' + esc(r.status) + (r.owners && r.owners.length ? '・持ち主 ' + r.owners.length + ' 人' : '') + '</span></span></a>').join("") + '</div>' : empty("銘の付いた武具はまだありません")) +
+      '<h3 style="margin-top:22px">鍛冶師</h3>' + (sm.length ? '<div class="card">' + sm.map((x) => '<div>' + plink(x.pid, x.name) + ' <span class="dim">第' + Number(x.season) + '期・' + esc(x.settlement || "") + '・作った武具 ' + Number(x.made) + '・銘品 ' + Number(x.named) + (x.legend ? '・伝説 ' + Number(x.legend) : '') + (x.works && x.works.length ? '・代表作「' + x.works.slice(0, 3).map(esc).join("」「") + '」' : '') + '</span></div>').join("") + '</div>' : empty("鍛冶師の記録はまだありません"));
+  },
+  async arm(pid) {
+    const r = await api("arm/" + encodeURIComponent(pid));
+    if (!r || !r.pid) return '<a class="back" href="#arms">← 武具・銘品</a>' + empty("この武具の記録は見つかりません。");
+    return '<a class="back" href="#arms">← 武具・銘品</a><section class="hero" style="margin-top:16px"><div class="eyebrow">' + esc(r.quality) + '・' + esc(r.mat) + 'の' + esc(r.kind) + '</div><h2>' + esc(r.name) + '</h2>' +
+      '<p>作り手: ' + esc(r.maker_title) + ' ' + plink(r.maker_pid, r.maker_name) + '・第' + Number(r.season) + '期 創世' + Number(r.year) + '年・' + esc(r.settlement || "不明") + (r.nation ? '（' + esc(r.nation) + '）' : '') + '</p>' +
+      '<p>現状: ' + esc(r.status) + '・倒した数 ' + Number(r.kills || 0) + '</p></section>' +
+      '<h3>歴代の持ち主</h3><div class="card">' + ((r.owners || []).length ? r.owners.map((o) => '<div>' + plink(o.pid, o.name) + ' <span class="dim">第' + Number(o.season) + '期 創世' + Math.floor(Number(o.t) / 360) + '年から</span></div>').join("") : empty("まだ誰も手にしていない（武器庫にある）")) + '</div>' +
+      '<h3>出来事</h3><div class="card">' + ((r.events || []).length ? r.events.map((e) => '<div>' + esc(e.text) + '</div>').join("") : empty("まだ出来事はありません")) + '</div>';
+  },
   async dungeons() {                                               // ダンジョン（038-C）: 実際の記録だけ
     const d = await api("dungeons"), rows = (d && d.dungeons) || [];
     return '<a class="back" href="#home">← ホーム</a><h2>ダンジョン</h2><p class="dim">魔力の濃い土地に生まれた地下迷宮と塔。'+(d?'第'+Number(d.season)+'クール・創世'+num(d.year)+'年の時点。':'')+'</p>'+

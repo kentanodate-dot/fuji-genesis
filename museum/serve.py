@@ -7,6 +7,7 @@
 - /api/person/<ID>        … 人物の詳細（生涯・家系・事件）。ID は永続 ID（S{N}-P{i}）
 - /api/family/<ID>        … 家系図（親・祖父母・子・孫）
 - /api/soul/<魂ID>        … 前世・来世のつながり
+- /api/arms・/api/arm/<ID> … 武具・銘品と鍛冶師（045。本体の stats.json）
 - /api/search?q=          … 人物・国・神器の名前の検索（全期）
 - /img/<N>/map_start.png  … 過去の地図
 """
@@ -21,7 +22,10 @@ from pathlib import Path
 
 from urllib.parse import parse_qs, unquote, urlparse
 
-from sim.jobcmd import guide_lines
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # 1/2: museum/serve.py を直接起動しても sim を読めるように（046 で sim を読むようになった）
+from sim.jobcmd import guide_lines  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 NAMES = {"nations", "wars", "species", "items", "titles", "info", "rankings", "roster", "gods", "map_start", "map_end", "meta"}
@@ -105,6 +109,16 @@ def make_handler(root: Path, live: Path | None = None, parts: Path | None = None
                 return self._send(404, {"error": "見つからない"})
             if parts[1:] == ["broadcasts"]:
                 return self._send(200, broadcasts())
+            if parts[1:] == ["arms"] or (len(parts) == 3 and parts[1] == "arm"):                # 武具・銘品（045）: 本体の stats.json の銘品と鍛冶師の記録
+                try:
+                    st = json.loads((live / "stats.json").read_text(encoding="utf-8")) if live else {}
+                except (OSError, json.JSONDecodeError):
+                    st = {}
+                arms, smiths = st.get("meibutsu") or [], st.get("smiths") or []
+                if len(parts) == 2:
+                    return self._send(200, {"season": st.get("season"), "arms": arms, "smiths": smiths})
+                r = next((x for x in arms if x.get("pid") == parts[2]), None)
+                return self._send(200, r) if r else self._send(404, {"error": "銘品がない"})
             if parts[1:] == ["dungeons"] or (len(parts) == 3 and parts[1] == "dungeon"):        # ダンジョン（038-C）
                 try:
                     d = json.loads((live / "dungeons.json").read_text(encoding="utf-8")) if live else None
