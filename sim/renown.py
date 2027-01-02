@@ -91,6 +91,9 @@ class Renown:
             wond = sum(1 for l in b["landmarks"] if l["wonder"] and l["architect_pid"] == r["pid"])
             if r["job"] == "建築家" and (c.get("landmarks", 0) >= 4 or wond >= 3):
                 self._grant(i, "巨匠", f"大きな建物 {c.get('landmarks', 0)}・世界遺産 {wond}")
+            if r["job"] in ("音楽家", "吟遊詩人") and r["score"] >= 60 and (c.get("pieces", 0) + c.get("songs", 0)) >= 8:   # 1/2
+                top = max((w for w in b["works"] if w["author_pid"] == r["pid"]), key=lambda w: w["value"], default=None)
+                self._grant(i, "巨匠", f"曲 {c.get('pieces', 0) + c.get('songs', 0)}・最高の価値 {top['value'] if top else 0}", top["name"] if top else None)
             if r["job"] == "芸術家" and r["score"] >= 60 and c.get("works", 0) >= 8:
                 top = max((w for w in b["works"] if w["author_pid"] == r["pid"]), key=lambda w: w["value"], default=None)
                 self._grant(i, "巨匠", f"作品 {c.get('works', 0)}・最高の価値 {top['value'] if top else 0}", top["name"] if top else None)

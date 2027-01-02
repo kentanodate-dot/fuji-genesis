@@ -13,7 +13,7 @@ from .crafts import REQ_TECH, crowded, ensure, job_cap
 from .jobcmd import JOBS
 
 JOB_ID = {"遺跡調査員": G.J_RUINS, "鍛冶師": G.J_SMITH, "錬金術師": G.J_ALCH, "魔道具師": G.J_ARTIF, "医師": G.J_DOCTOR, "歴史家": G.J_HIST,
-          "建築家": G.J_ARCH, "芸術家": G.J_ARTIST, "魔物使い": G.J_TAMER, "教師": G.J_TEACHER}       # impl=True の職業だけ。足す時は jobcmd.JOBS と同時に
+          "建築家": G.J_ARCH, "芸術家": G.J_ARTIST, "魔物使い": G.J_TAMER, "教師": G.J_TEACHER, "吟遊詩人": G.J_BARD, "音楽家": G.J_MUSIC}       # impl=True の職業だけ。足す時は jobcmd.JOBS と同時に
 MSG_GAP_T = 60                                              # 同じ人の同じ通知は世界の時刻で 60 に 1 回
 
 

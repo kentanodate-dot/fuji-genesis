@@ -13,12 +13,12 @@ from . import growth as G
 from .tech import has
 
 PRO_JOBS = {G.J_SMITH: "鍛冶師", G.J_ALCH: "錬金術師", G.J_ARTIF: "魔道具師", G.J_DOCTOR: "医師", G.J_HIST: "歴史家", G.J_ARCH: "建築家",
-            G.J_ARTIST: "芸術家", G.J_TAMER: "魔物使い", G.J_TEACHER: "教師"}
-NEW_JOBS = (G.J_ALCH, G.J_ARTIF, G.J_DOCTOR, G.J_HIST, G.J_ARCH, G.J_ARTIST, G.J_TAMER, G.J_TEACHER)
+            G.J_ARTIST: "芸術家", G.J_TAMER: "魔物使い", G.J_TEACHER: "教師", G.J_BARD: "吟遊詩人", G.J_MUSIC: "音楽家"}
+NEW_JOBS = (G.J_ALCH, G.J_ARTIF, G.J_DOCTOR, G.J_HIST, G.J_ARCH, G.J_ARTIST, G.J_TAMER, G.J_TEACHER, G.J_BARD, G.J_MUSIC)
 FIELD = {G.J_SMITH: G.F_PROD, G.J_ALCH: G.F_RESEARCH, G.J_ARTIF: G.F_MAGIC, G.J_DOCTOR: G.F_RESEARCH, G.J_HIST: G.F_RESEARCH,
-         G.J_ARCH: G.F_PROD, G.J_ARTIST: G.F_PROD, G.J_TAMER: G.F_COMBAT, G.J_TEACHER: G.F_EDU}
+         G.J_ARCH: G.F_PROD, G.J_ARTIST: G.F_PROD, G.J_TAMER: G.F_COMBAT, G.J_TEACHER: G.F_EDU, G.J_BARD: G.F_EDU, G.J_MUSIC: G.F_PROD}
 REQ_TECH = {"錬金術師": (4, "薬草学"), "魔道具師": (16, "魔法理論"), "医師": (4, "薬草学"), "歴史家": (9, "文字"), "建築家": (11, "石材加工"),
-            "芸術家": None, "魔物使い": (20, "牧畜"), "教師": (9, "文字")}
+            "芸術家": None, "魔物使い": (20, "牧畜"), "教師": (9, "文字"), "吟遊詩人": None, "音楽家": None}
 STEP_K = [0, 6, 25, 70]                                   # 腕の段階（成果の点数）。見習い・一人前・熟練・名
 TITLE_FMT = {"医師": ["見習い医師", "医師", "熟練医師", "名医"], "教師": ["見習い教師", "教師", "熟練教師", "名教師"]}
 JOB_CAP_MIN = 2                                           # 1 つの集落に置ける同じ職の上限 = 2 + 人口 / 15
@@ -103,7 +103,7 @@ def total_cap(st) -> int:
 
 
 def crowded(s, st) -> bool:
-    n = int(((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] >= G.J_ALCH) & (s.job[: s.n] <= G.J_TEACHER)).sum())
+    n = int(((s.settle.home[: s.n] == st["id"]) & s.alive[: s.n] & (s.job[: s.n] >= G.J_ALCH) & (s.job[: s.n] <= G.J_MUSIC)).sum())
     return n >= total_cap(st)
 
 
@@ -194,7 +194,9 @@ class Crafts:
             G.J_ARCH: 1 if has(st, 11) and n >= 25 else 0,
             G.J_ARTIST: 1 if n >= 30 and st.get("happy", 0) > 0.5 and st.get("store", 0) > 1.5 * st.get("members", 0) else 0,
             G.J_TAMER: 1 if has(st, 20) and n >= 15 and self._tameable_near(st) else 0,
-            G.J_TEACHER: 1 if (has(st, 10) and n >= 20) or (has(st, 9) and n >= 40) else 0}
+            G.J_TEACHER: 1 if (has(st, 10) and n >= 20) or (has(st, 9) and n >= 40) else 0,
+            G.J_BARD: 1 if n >= 35 and st.get("happy", 0) > 0.45 and len(s.settle.list) >= 3 else 0,      # 1/2: 旅をして歌う（ほかの集落がある時）
+            G.J_MUSIC: 1 if n >= 30 and st.get("store", 0) > 1.2 * st.get("members", 0) else 0}          # 1/2: 食べ物に余裕がある町で演奏
         apt = {G.J_ALCH: lambda a: s.ability[a, G.F_RESEARCH] + 2 * s.ranks[a, G.F_RESEARCH],
                G.J_ARTIF: lambda a: s.ability[a, G.F_MAGIC] + 2 * s.ranks[a, G.F_MAGIC] + (s.mana_max[a] >= 8) * 50,
                G.J_DOCTOR: lambda a: s.ability[a, G.F_RESEARCH] + 2 * s.ranks[a, G.F_RESEARCH] + s.ability[a, G.F_EDU],
@@ -202,7 +204,9 @@ class Crafts:
                G.J_ARCH: lambda a: s.ability[a, G.F_PROD] + 2 * s.ranks[a, G.F_PROD] + s.ability[a, G.F_LEAD],
                G.J_ARTIST: lambda a: s.ability[a, G.F_PROD] + 3 * s.ranks[a, G.F_PROD] + 20 * s.social[a],
                G.J_TAMER: lambda a: s.ability[a, G.F_COMBAT] + 2 * s.ranks[a, G.F_ADAPT] + 20 * s.bravery[a],
-               G.J_TEACHER: lambda a: s.ability[a, G.F_EDU] + 3 * s.ranks[a, G.F_EDU]}
+               G.J_TEACHER: lambda a: s.ability[a, G.F_EDU] + 3 * s.ranks[a, G.F_EDU],
+               G.J_BARD: lambda a: s.ability[a, G.F_EDU] + 2 * s.ranks[a, G.F_EDU] + 25 * s.social[a] + 10 * s.bravery[a],
+               G.J_MUSIC: lambda a: s.ability[a, G.F_PROD] + 3 * s.ranks[a, G.F_PROD] + 15 * s.social[a]}
         out: dict[int, int] = {}
         taken = np.zeros(free.size, bool)
         room = total_cap(st) - sum(have.values())
@@ -229,7 +233,7 @@ class Crafts:
     def step(self):
         s = self.sim
         self._sync_alive()
-        idx = np.nonzero(s.alive[: s.n] & (s.job[: s.n] >= G.J_ALCH) & (s.job[: s.n] <= G.J_TEACHER))[0]
+        idx = np.nonzero(s.alive[: s.n] & (s.job[: s.n] >= G.J_ALCH) & (s.job[: s.n] <= G.J_MUSIC))[0]
         by: dict[int, dict[int, list[int]]] = {}
         for i in idx:
             h = int(s.settle.home[i])
@@ -259,6 +263,10 @@ class Crafts:
                 self._taming(st, js.get(G.J_TAMER, []))
             if js.get(G.J_TEACHER):
                 self._teaching(st, js[G.J_TEACHER])
+            if js.get(G.J_BARD):
+                self._bard(st, js[G.J_BARD])
+            if js.get(G.J_MUSIC):
+                self._music(st, js[G.J_MUSIC])
         self._culture()
 
     # ---------- 共通の資材 ----------
@@ -668,6 +676,66 @@ class Crafts:
             c = st.get("culture", 0.0)
             if st["alive"] and c > 0:
                 st["happy"] = min(1.0, st["happy"] + min(0.006, c * 0.0002))               # 文化の名声: 幸福が少し上がる（上限あり）
+
+    # ---------- 吟遊詩人（1/2）----------
+    def _bard(self, st, ids):
+        """近くのほかの集落を回って、実際の出来事や英雄の歌を歌う（作品として残る・1 人 1 期 12 曲まで）。聞いた集落の幸福が少し上がり、
+        英雄の歌は英雄の名声（崇敬の量）をわずかに広める。事実だけを歌う（作らない）。"""
+        s = self.sim
+        for i in ids:
+            r = self.pro(i)
+            if r["count"].get("songs", 0) >= ART_CAP or s.rng.random() > 0.12:
+                continue
+            near = [x for x in s.settle.list if x["alive"] and x["id"] != st["id"] and abs(x["x"] - st["x"]) + abs(x["y"] - st["y"]) <= 60]
+            if not near:
+                continue
+            to = near[int(s.rng.integers(0, len(near)))]
+            heroes = list(s.legends.heroes)                           # 生きている英雄も、亡くなった英雄も歌う
+            ev = next((e for e in reversed(s.events) if e["level"] >= 2 and self._knows(st, e) and e.get("type") not in ("出生", "職業")), None)
+            hero = int(heroes[int(s.rng.integers(0, len(heroes)))]) if heroes and s.rng.random() < 0.4 else None
+            if hero is not None:
+                title, lore = f"英雄{s.nm(hero)}の歌", f"英雄 {s.nm(hero)} をたたえる歌。吟遊詩人 {s.nm(i)} が{to['name']}で歌った"
+                self.sim.legends.cult[hero] = self.sim.legends.cult.get(hero, 0.0) + 0.5
+            elif ev:
+                title, lore = f"{s.rng.choice(NAME_A)}{s.rng.choice(NAME_B)}の叙事詩", f"「{ev['text'][:30]}」を歌った叙事詩。吟遊詩人 {s.nm(i)} が{to['name']}で歌った"
+            else:
+                continue
+            val = round(1 + self._skill(i) * 0.5 + 0.5 * max(0, int(s.ranks[i, G.F_EDU]) - 2), 1)
+            w = self._work("music", "歌", i, st, value=val, name=title, lore=lore)
+            w["owner"] = {"kind": "作者", "pid": pid(s, i), "name": s.nm(i)}
+            if ev and hero is None:
+                w["event_ref"] = ev["id"]
+            to["happy"] = min(1.0, to["happy"] + 0.01)
+            self.stats["songs"] = self.stats.get("songs", 0) + 1
+            s.gain(np.array([i]), G.F_EDU, 1.5)
+            self.credit(i, val * 0.3, "songs", work=title)
+            if val >= 4 or hero is not None:
+                s.event(f"吟遊詩人 {s.nm(i)} が{to['name']}で「{title}」を歌った", level=2, person=int(i), settlement=to["id"])
+
+    # ---------- 音楽家（1/2）----------
+    def _music(self, st, ids):
+        """自分の集落で楽曲を作り、演奏会を開く（1 人 1 期 12 曲まで・楽器に木材 0.2）。集落の幸福と文化が上がる。2 人以上なら合奏で少し高く。"""
+        s = self.sim
+        band = len(ids)
+        for i in ids:
+            r = self.pro(i)
+            if r["count"].get("pieces", 0) >= ART_CAP or s.rng.random() > 0.12:
+                continue
+            if not self._wood(st, 0.2):
+                self.stats["short"] += 1
+                continue
+            lv = self._skill(i)
+            val = round((1.5 + lv * 0.6) * (1 + 0.3 * max(0, int(s.ranks[i, G.F_PROD]) - 2)) * (1.2 if band >= 2 else 1.0), 1)
+            nm = f"{s.rng.choice(NAME_A)}{s.rng.choice(NAME_B)}の{s.rng.choice(['調べ', '舞曲', '夜想曲', '祭りの曲', '子守歌'])}"
+            w = self._work("music", "楽曲", i, st, value=val, name=nm, lore=f"音楽家 {s.nm(i)} が{st['name']}で作った曲" + ("。仲間と合奏した" if band >= 2 else ""))
+            w["owner"] = {"kind": "作者", "pid": pid(s, i), "name": s.nm(i)}
+            st["happy"] = min(1.0, st["happy"] + 0.008)
+            st["culture"] = st.get("culture", 0.0) + val
+            self.stats["pieces"] = self.stats.get("pieces", 0) + 1
+            s.gain(np.array([i]), G.F_PROD, 1.5)
+            self.credit(i, val * 0.3, "pieces", work=nm)
+            if val >= 10:
+                s.event(f"音楽家 {s.nm(i)} の「{nm}」が{st['name']}の演奏会で評判になった（価値 {val}）", level=2, person=int(i), settlement=st["id"])
 
     # ---------- 魔物使い ----------
     def _tameable_near(self, st) -> bool:
