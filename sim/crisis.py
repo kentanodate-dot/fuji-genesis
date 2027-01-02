@@ -375,6 +375,8 @@ def public(s) -> dict:
     rec = record(s)
     out = {"enabled": enabled(s), "map_revision": c["map_revision"], "implemented": IMPLEMENTED, "pending_kinds": [k for k in ALL_KINDS if k not in IMPLEMENTED],
            "history": c["history"][-10:], "ledger": c["ledger"]}
+    if rec and rec.get("kind") and rec["state"] == "予約":            # 1/2 プロデューサー指示: 予約の時点から画面に予兆（種類と発生の予定時刻だけ。場所は予告から）
+        out["current"] = {"id": rec.get("id"), "state": "予約", "kind": rec["kind"], "at": rec.get("at")}
     if rec and rec.get("kind") and rec["state"] in ("予告", "発生", "進行中", "終了"):
         r = {k: rec.get(k) for k in ("id", "state", "kind", "at", "x", "y", "t_warn", "t_start", "t_end", "effects", "result")}
         if rec.get("wave") and rec["state"] != "終了":

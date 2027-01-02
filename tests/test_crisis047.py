@@ -121,3 +121,16 @@ class CrisisTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CrisisOmenPublicTest(unittest.TestCase):
+    """1/2 プロデューサー指示: 予約の時点から画面に予兆（種類と発生の予定時刻だけ。場所は予告から）。"""
+
+    def test_reserved_is_public_without_place(self):
+        from types import SimpleNamespace
+        from sim import crisis as C
+        s = SimpleNamespace(season=4, crisis=None)
+        C.state(s)["records"]["4"] = {"id": "W-S4", "state": "予約", "kind": "隕石落下", "at": 200000, "x": 10, "y": 20}
+        cur = C.public(s)["current"]
+        self.assertEqual((cur["state"], cur["kind"], cur["at"]), ("予約", "隕石落下", 200000))
+        self.assertNotIn("x", cur)

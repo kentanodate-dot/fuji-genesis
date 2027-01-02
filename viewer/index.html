@@ -110,6 +110,8 @@
     background:linear-gradient(#141c26f2, #0b1016f2); border:2px solid #3d5168; box-shadow:0 4px 14px #0009; }
   #hud .ph { white-space:nowrap; overflow:hidden; font-size:30px; font-weight:900; line-height:1.15; letter-spacing:.02em; color:#fff; text-shadow:0 2px 4px #000; }
   #hud .sb { margin-top:4px; font-size:17px; font-weight:700; color:#dfe8f2; }
+  #hud .cr { margin-top:4px; padding:3px 6px; border-radius:6px; background:#5a1a10e0; color:#ffd2b0; font-size:15px; font-weight:900; white-space:nowrap; overflow:hidden; }
+  #hud.crisis { border-color:#ff8a3c; }
   #hud .nx { margin-top:3px; font-size:15px; white-space:nowrap; font-weight:800; color:#ffd96b; }
   #hud.p-omen { border-color:#ff9a3c; } #hud.p-omen .ph { color:#ffc06b; }
   #hud.p-end { border-color:#ff4a2a; background:linear-gradient(#3a0f0af2, #1a0806f2); } #hud.p-end .ph { color:#ff8a5c; }
@@ -1732,6 +1734,17 @@ function nyTick() {
   el.textContent = band === "on" ? "🎍 あけましておめでとう 🎍" : band === "pre" ? "🔔 まもなく年越し 🔔" : "";
   $("join").innerHTML = join ? NY_JOIN_HTML : JOIN_HTML;
 }
+function crisisLine() {                                                           // 大規模災害（047）の予兆: 予約から「○月○日 ○時ごろ〜」、予告で「あと約○分」、発生中
+  const c = cur && cur.crisis && cur.crisis.current;
+  if (!c || !c.kind || c.state === "終了") return "";
+  if (c.state === "発生" || c.state === "進行中") return `⚠ ${c.kind} 発生中`;
+  const left = (c.at || 0) - cur.t;
+  if (left <= 0) return `⚠ ${c.kind}の予兆・まもなく`;
+  const d = new Date(Date.now() + left * 1000); let h = d.getHours(), mi = d.getMinutes(), half = "";
+  if (mi >= 45) { d.setHours(h + 1); h = d.getHours(); } else if (mi >= 15) half = "半";
+  const when = `${d.getMonth() + 1}月${d.getDate()}日 ${h}時${half}ごろ〜`;
+  return c.state === "予告" ? `⚠ ${c.kind}・${when}（あと約${Math.max(1, Math.round(left / 60))}分）` : `⚠ ${c.kind}の予兆・${when}`;
+}
 function hudTick() {
   nyTick();
   if (!HUD_ON || !cur) return;
@@ -1753,8 +1766,10 @@ function hudTick() {
         : `<div class="nx">⏳ ${hm} の区切りまで あと ${Math.floor(left / 3600)}時間${String(Math.floor(left % 3600 / 60)).padStart(2, "0")}分</div>`);
     return;
   }
+  const cr = crisisLine();                                                       // 1/2: 大規模災害の予兆「○月○日 ○時ごろ〜」
   const fs = P[0].length > 13 ? 22 : P[0].length > 10 ? 25 : 30;                 // 長い出来事の名前も 1 行に収める
-  el.innerHTML = `<div class="ph" style="font-size:${fs}px">${esc(P[0])}</div><div class="sb">第${cur.season}期・人口 ${(cur.pop || 0).toLocaleString()} 人・国 ${(stats && stats.nations || []).length}</div>${nx ? `<div class="nx">⏳ ${esc(nx)}</div>` : ""}`;
+  el.innerHTML = `<div class="ph" style="font-size:${fs}px">${esc(P[0])}</div><div class="sb">第${cur.season}期・人口 ${(cur.pop || 0).toLocaleString()} 人・国 ${(stats && stats.nations || []).length}</div>${nx ? `<div class="nx">⏳ ${esc(nx)}</div>` : ""}${cr ? `<div class="cr">${esc(cr)}</div>` : ""}`;
+  el.classList.toggle("crisis", !!cr);
 }
 const heroes = new Map();                                          // 英雄・勇者・賢者など、事件台帳に名前と功績が残っている人（人物の事件だけ・魔物は除く）
 const HERO_RX = /英雄|勇者|賢者|聖女|覇者|伝説/;
