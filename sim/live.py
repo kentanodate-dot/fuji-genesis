@@ -284,12 +284,19 @@ class Live:
         return {"schema_version": SCHEMA, "world": self.world_id(), "season": N, "seq": self.seq, "t": int(s.t),
                 "year": round(s.t / 360.0, 1), "wall": round(now_w, 3), "phase": s.endtimes.phase, "cause": s.endtimes.cause, "end": self._end_times(),
                 "pop": int(a.size), "density_grid": DENSITY, "density": dens.ravel().tolist(), "people": people, "settlements": sts,
-                "ships": ships, "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
+                "ships": ships, "crisis": self._crisis_pub(), "monsters": mons, "battles": battles, "missing": ["人物の名前（未実装）"],
                 "viewers": self.viewer_status(), "viewer_rank": self.viewer_rank(), "fuji": [int(v) for v in s.world.fuji],
                 "dungeons": [{"id": d["id"], "name": d["name"], "kind": d.get("kind", "地下"), "rank": d.get("rank", "F"), "x": int(d["x"]), "y": int(d["y"]),
                               "floors": len(d["floors"]), "cleared": int(d["cleared"]), "alive": bool(d["alive"])} for d in s.dungeons.list],
                 "season_of_year": s.climate.season(), "daylight": round(s.climate.daylight(now_w), 3),   # 昼夜は演出
                 "day_phase": round((now_w % DAY_REAL_S) / DAY_REAL_S, 4), "day_period_s": DAY_REAL_S}   # 昼夜の位相（0 正午・0.5 真夜中。同じ時刻から）
+
+    def _crisis_pub(self) -> dict:
+        try:
+            from . import crisis
+            return crisis.public(self.sim)
+        except Exception:
+            return {"enabled": False}
 
     def layers(self) -> dict:
         """切り替えて見る層（60 秒ごと）: 魔力・資源（植物・鉱脈）・宗教（集落ごとの信仰）。32×32 に集めた実データ。"""
@@ -493,6 +500,15 @@ class Live:
             giant_sheep.step(s)                            # 1/1 12:00 の巨大な羊
         except Exception as ex:                            # 失敗しても世界は止めない
             print("giant_sheep:", type(ex).__name__, ex, flush=True)
+        try:
+            from . import crisis
+            crisis.step(s)                                 # 1 期 1 回の大規模災害（第 4 期から・GPT_TASK:047）
+            rev = crisis.state(s)["map_revision"]
+            if rev != getattr(self, "map_rev_out", rev):    # 永久の地形が変わった: 配信用の地形画像を書き直す
+                _atomic(self.out / "terrain.png", png.terrain_png(s.world.terrain, s.world.fuji))
+            self.map_rev_out = rev
+        except Exception as ex:                            # 失敗しても世界は止めない
+            print("crisis:", type(ex).__name__, ex, flush=True)
         self.tick_ms.append((time.perf_counter() - t0) * 1000)
         self.seq += 1
         self.events()                                      # 事件を先に（状態の seq が事件より先に進まないように）

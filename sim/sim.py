@@ -63,7 +63,7 @@ NEG_FIELDS = ("mother", "father", "fail_x", "fail_y", "cur", "weapon", "armor", 
 EVENT_TYPE = {"sim.sim": "人物", "sim.settle": "集落", "sim.nation": "国家", "sim.economy": "経済", "sim.firms": "経済", "sim.logistics": "物流",
               "sim.tech": "技術", "sim.magic": "魔法", "sim.ecology": "生態", "sim.monsters": "魔物", "sim.combat": "戦闘",
               "sim.equipment": "装備", "sim.dungeon": "ダンジョン", "sim.legend": "伝説", "sim.religion": "宗教", "sim.season": "終焉",
-              "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通", "sim.shrine": "宗教", "sim.giant_sheep": "魔物", "sim.crafts": "職業", "sim.renown": "偉人"}
+              "sim.peoples": "種族", "sim.language": "言語", "sim.ocean": "海", "sim.underground": "地下", "sim.transport": "交通", "sim.shrine": "宗教", "sim.giant_sheep": "魔物", "sim.crafts": "職業", "sim.renown": "偉人", "sim.crisis": "災害"}
 EVENT_LEVEL = {"終焉": 3, "伝説": 3, "国家": 2, "宗教": 2, "戦闘": 2, "種族": 2}
 DEATH = {0: "生きている", 1: "寿命", 2: "餓死", 3: "病死", 4: "戦死", 5: "魔物", 6: "魔法の事故", 7: "災害", 8: "魔力の枯渇", 9: "海難", 10: "落盤", 11: "殺人", 12: "刑死", 13: "終焉（区切り）"}
 VIEWER_FERT_X = 3.0                                 # コメント参加者の夫婦の子のできやすさ（12/20 承認）

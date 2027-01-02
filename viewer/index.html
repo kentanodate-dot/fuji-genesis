@@ -352,6 +352,7 @@ async function updateState() {
     if (cur && st.season !== cur.season) { terrain = await img("/data/terrain.png", terrain); prev = null; follow = null; banner(`第${st.season}期が始まった`); }
     if (BC && cur && cur.season === st.season) fxPop(cur, st);
     prev = cur; cur = st; curAt = performance.now(); lastSeq = st.seq; lastWall = st.wall;
+    syncMapRevision(st);
     drawDensity(st); updateBar(); updatePeople(); updateViewers(); updateRank();
   }
   const stale = cur && (Date.now() / 1000 - lastWall > 40);
@@ -2054,6 +2055,38 @@ function drawGiantSheep(now) {
     ctx.restore();
   }
 }
+// 1 期 1 回の大規模災害（GPT_TASK:047・state.crisis の実データだけ。?crisis=0 で消す）。永久の地形の変化は terrain.png の読み直しで見える
+const CRISIS_ON = new URLSearchParams(location.search).get("crisis") !== "0";
+function drawCrisis(now) {
+  const c = cur && cur.crisis && cur.crisis.current;
+  if (!CRISIS_ON || !c || c.state === "終了") return;
+  const [sx, sy] = toS(c.x, c.y), k = view.s;
+  ctx.save();
+  if (c.state === "予告") {                                           // 予告: 落下・襲来の予定地を静かな輪で示す（点滅しない）
+    ctx.strokeStyle = "rgba(255,230,140,0.85)"; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.arc(sx, sy, 10 * k + 4 * Math.sin(now / 900), 0, 7); ctx.stroke();
+  } else if (c.kind === "隕石落下") {
+    const age = Math.max(0, (cur.t - (c.t_start || cur.t)) / 1800);      // 衝撃波: 30 分かけて広がる
+    ctx.strokeStyle = `rgba(255,170,80,${0.8 * (1 - age)})`; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(sx, sy, (3 + 7 * Math.min(1, age)) * k, 0, 7); ctx.stroke();
+  } else if (c.kind === "大津波" && c.wave) {
+    ctx.fillStyle = "rgba(60,140,255,0.45)";
+    for (const [fx, fy] of c.wave.flooded) { const [px, py] = toS(fx, fy); ctx.fillRect(px, py, Math.ceil(k), Math.ceil(k)); }
+  }
+  ctx.setLineDash([]);
+  const e = c.effects || {};
+  const label = `⚠ ${c.kind}（${c.state}）` + (c.state === "予告" ? ` あと約${Math.max(1, Math.round((c.at - cur.t) / 60))}分` : ` 家${e.houses_lost || 0}軒 死者${e.deaths || 0}人`);
+  ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#0b1016";
+  ctx.strokeText(label, sx, sy - 14 * k - 8); ctx.fillStyle = "#fff6e0"; ctx.fillText(label, sx, sy - 14 * k - 8); ctx.textAlign = "start";
+  ctx.restore();
+}
+let lastMapRev = -1;
+async function syncMapRevision(st) {                                    // 地形が永久に変わったら自動で読み直す（次回ログイン待ちにしない）
+  const r = st.crisis && st.crisis.map_revision;
+  if (r === undefined) return;
+  if (lastMapRev >= 0 && r !== lastMapRev) { terrain = await img("/data/terrain.png?rev=" + r, terrain); banner("地形が変わった"); }
+  lastMapRev = r;
+}
 let lastDraw = 0;
 const SPRITE_Z = 2.5, ICON_Z = 1.8, SPRITE_MAX = 120, ICON_MAX = 40;   // モーションを出す寄り（基準の 2.5 倍から）・アイコンだけの寄り（1.8 倍から）・描く人数の上限
 function frame() {
@@ -2138,6 +2171,7 @@ function frame() {
   if (RUIN_ON) drawRuinLabels();                                   // 遺跡の名前（039: 空いている所だけ）
   if (BC) drawFx(now);
   drawGiantSheep(now);                                             // 巨大な羊（1/1）
+  drawCrisis(now);                                                 // 大規模災害（第 4 期から）
   drawHomes(now);                                                  // 常連の家（033-2・人の印の上に）
   drawViewerPins(now);
   if ($("tBattle").checked) {

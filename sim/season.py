@@ -347,6 +347,8 @@ def make_legacy(sim) -> dict:
                           "魔力の枯渇": s.peoples.stats["deaths_mana"], "海難": s.ocean.stats["drowned"], "落盤": s.underground.stats["deaths_cave"],
                           "殺人": s.law.stats["deaths_murder"], "刑死": s.law.stats["deaths_executed"]}}
     return {"version": 1, "season": season, "seed": s.seed,
+            "crisis": {k: (list(v) if isinstance(v, list) else dict(v) if isinstance(v, dict) else v)
+                       for k, v in getattr(s, "crisis", {}).items()},   # 大規模災害の記録（永久の地形の変更の履歴も次期へ・GPT_TASK:047）
             "world": {"terrain": w.terrain.copy(), "elev": w.elev.copy(), "fuji": w.fuji, "food_cap_end": w.food_cap.copy(),
                       "wood": w.wood.copy(), "wood_cap": w.wood_cap.copy(),
                       "land_ratio": float(w.walkable.mean())},
@@ -371,6 +373,9 @@ def apply_legacy(sim, lg: dict):
     """新しいシーズンの世界に、引き継いだものを置く。知的種族の人口は 0・原始時代（国・会社・通貨・知識はない）。"""
     s, w = sim, sim.world
     W = lg["world"]
+    if lg.get("crisis"):
+        s.crisis = lg["crisis"]                    # 過去の期の記録・履歴・地図の版を引き継ぐ（一時の描画状態 wave は records の終了済みにだけ残らない）
+        s.crisis["map_revision"] = int(s.crisis.get("map_revision", 0)) + 1
     w.terrain = W["terrain"].copy()
     w.elev = W["elev"].copy()
     w.fuji = tuple(W["fuji"])

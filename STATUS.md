@@ -1,3 +1,4 @@
+# 状況（1/2）GPT_TASK:047 大規模世界災害の第 1 段階: 土台（sim/crisis.py: 1期1回の枠・専用乱数・予告30分前・永続保存・地形の共通更新 apply_terrain と map_revision）＋実装済み 2 種（隕石落下・大津波）。第 4 期から有効（第 3 期には出ない）。残り 8 種は準備中（抽選に入れない）。反映は次の fuji-live 再起動から。止める: ~/.config/fuji-genesis/crisis.off。戻す: git revert
 # 状況（1/2）MUSE_TASK:049 準備中だった 8 職の実機能＋046 の B・C・D（偉人・師弟・名家・注文・遺物・世界遺産・博物館）を実装（sim/crafts.py・sim/renown.py・docs/JOBS049.md）。反映は 05:18 の Part 切替の再起動。案内（画面・概要欄）は配信で効果を確認してから（jobcmd.py の announce）。戻す: git revert → 次の再起動
 # 状況（1/1）GPT_TASK:046-A 名前の保存・遡及復元を博物館に反映済み（第1期16人・第2期36人の終焉の生存者を名前で表示・第2期の転生者16人の名前も補正・復元不能0）。コードは次の再起動/Part 切替から（再開時に第3期の転生者の表示名も補正）。B/C/D は未着手。戻す: data/broadcast/museum/current.json.bak-046 を current.json に戻す
 # 状況（1/1 00:40）MUSE_TASK:048 「！初詣」「！あけおめ」でひまりが挨拶する処理を本番に反映済み（ひまり入れ替え・配信は止めず）。戻す: git revert → tools/himari_swap.sh
